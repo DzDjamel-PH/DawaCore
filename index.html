@@ -14,6 +14,8 @@ h1,h2{font-family:Georgia,"Times New Roman",serif;margin:0 0 .5rem}
 main,header,nav{max-width:960px;margin:0 auto;padding:0 1rem}
 header{display:flex;align-items:center;justify-content:space-between;padding:.8rem 1rem}
 header b{font:700 1.3rem Georgia,serif}
+button.brand{background:none;border:0;padding:.2rem .1rem;font:700 1.3rem Georgia,serif;color:var(--txt);cursor:pointer;border-radius:6px}
+button.brand:hover{text-decoration:underline}
 nav{display:flex;gap:.5rem;padding-bottom:.6rem;overflow-x:auto}
 nav button{white-space:nowrap}
 @media(max-width:480px){nav{gap:.35rem}nav button{padding:.5rem .65rem}}
@@ -81,7 +83,7 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 
 <!-- Application -->
 <div id="app" hidden>
-  <header><b>PharmaHub</b><span><button id="who" class="who" title="Mon profil"></button> <button id="out">Quitter</button></span></header>
+  <header><button id="home" class="brand" title="Accueil">PharmaHub</button><span><button id="who" class="who" title="Mon profil"></button> <button id="out">Quitter</button></span></header>
   <nav id="nav"></nav>
   <main id="view"></main>
 </div>
@@ -214,7 +216,10 @@ $('#go').onclick=async()=>{
 ['#email','#pw','#fn'].forEach(s=>$(s).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#go').click()}}));
 const logout=async()=>{await db.auth.signOut();me=null;perm={};tab='med';sel.clear();editId=null;renId=null;pendingNames=0;show('auth')};
 $('#out').onclick=logout; $('#pOut').onclick=logout; $('#pRef').onclick=()=>start();
-$('#who').onclick=()=>{sel.clear();editId=null;tab='profil';render()};
+$('#who').onclick=()=>{sel.clear();editId=null;renId=null;tab='profil';render()};
+// Clic sur « PharmaHub » : on quitte l'écran consulté et on revient à l'accueil
+// (en attendant l'écran d'accueil, c'est le premier volet accessible)
+$('#home').onclick=()=>{sel.clear();editId=null;renId=null;tab='accueil';window.scrollTo(0,0);render()};
 
 async function start(){
   const {data:{session}}=await db.auth.getSession();
@@ -386,7 +391,6 @@ function viewProfil(){
     <p id="pinst" class="mut" style="margin:.2rem 0"></p>
     <label>Nouveau code PIN<input id="np" type="password" inputmode="numeric" autocomplete="one-time-code" required></label>
     <label>Mot de passe de votre compte (pour confirmer)<input id="np0" type="password" autocomplete="current-password" required></label>
-    <small class="mut">Conseil : choisissez 4 chiffres. Un code de 2 chiffres n’offre que 100 possibilités et se devine facilement ; évitez aussi votre date de naissance.</small>
     <div class="row"><button class="pri">Enregistrer le code PIN</button></div>
   </form>`:''}`;
   const pf2=$('#pinf2');
