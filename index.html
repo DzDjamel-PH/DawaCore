@@ -114,7 +114,7 @@ const CAHIERS = {
 };
 let me = null, perm = {}, tab = 'med', chan = null, mode = 'in';
 const sel = new Set();
-let editId = null;
+let editId = null, renId = null, pendingNames = 0;
 const can = (m, a) => !!perm[m + '/' + a];
 const show = id => ['auth','pending'].forEach(x => $('#'+x).hidden = x !== id) || ($('#app').hidden = id !== 'app');
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,4000)}
@@ -212,7 +212,7 @@ $('#go').onclick=async()=>{
   start();
 };
 ['#email','#pw','#fn'].forEach(s=>$(s).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#go').click()}}));
-const logout=async()=>{await db.auth.signOut();me=null;perm={};tab='med';sel.clear();editId=null;show('auth')};
+const logout=async()=>{await db.auth.signOut();me=null;perm={};tab='med';sel.clear();editId=null;renId=null;pendingNames=0;show('auth')};
 $('#out').onclick=logout; $('#pOut').onclick=logout; $('#pRef').onclick=()=>start();
 $('#who').onclick=()=>{sel.clear();editId=null;tab='profil';render()};
 
@@ -233,13 +233,29 @@ async function start(){
   render();
 }
 
+/* ---- Noms : mise à jour de l'affichage et pastille « demandes » ---- */
+function setBadge(n){pendingNames=n;const b=$('#nav button[data-t=comptes]');if(b) b.textContent='Comptes'+(n?` (${n})`:'')}
+async function refreshPending(){
+  if(!can('utilisateurs','modifier')) return setBadge(0);
+  const {data}=await db.from('name_requests').select('user_id').eq('status','en_attente');
+  setBadge((data||[]).length);
+}
+async function refreshMe(){   // le propriétaire a peut-être accepté un changement de nom
+  const {data}=await db.from('profiles').select('full_name').eq('id',me.id).single();
+  if(!data||data.full_name===me.full_name) return false;
+  me.full_name=data.full_name; $('#who').textContent=me.full_name||me.email; return true;
+}
+const NAMEERR={invalide:'Le nom doit contenir entre 1 et 60 caractères.',identique:'C’est déjà votre nom.',non_autorise:'Action non autorisée avec votre compte.',pas_de_droit:'Votre compte n’a pas le droit de faire cette action.',introuvable:'Cette demande n’existe plus ou a été modifiée.'};
+const cleanName=s=>s.trim().replace(/\s+/g,' ');
+
 /* ---- Navigation ---- */
 function render(){
   const v=can('commandes','voir');
-  const tabs=[['med','Médicaments',v],['para','Parapharmacie',v],['comptes','Comptes',can('utilisateurs','voir')]].filter(t=>t[2]);
+  const tabs=[['med','Médicaments',v],['para','Parapharmacie',v],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')]].filter(t=>t[2]);
   if(tab!=='profil' && !tabs.some(t=>t[0]===tab)) tab=tabs[0]?.[0];
   $('#nav').innerHTML=tabs.map(t=>`<button data-t="${t[0]}" class="${t[0]===tab?'on':''}">${t[1]}</button>`).join('');
-  $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel.clear();editId=null;tab=b.dataset.t;render()});
+  $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel.clear();editId=null;renId=null;tab=b.dataset.t;render()});
+  refreshPending();
   if(tab==='profil') viewProfil();
   else if(CAHIERS[tab]) viewCahier();
   else if(tab==='comptes') viewComptes();
@@ -343,6 +359,8 @@ async function loadList(){
 
 /* ---- Mon profil ---- */
 function viewProfil(){
+  const adminNom=can('utilisateurs','modifier');   // l'administrateur change son nom directement
+  refreshMe().then(ch=>{if(ch&&tab==='profil') viewProfil()});
   $('#view').innerHTML=`
   <h2>Mon profil</h2>
   <div class="card">
@@ -351,6 +369,12 @@ function viewProfil(){
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
   </div>
+  <form id="nmf" class="card"><h2>Mon nom</h2>
+    ${adminNom?'':'<div id="nmst"></div>'}
+    <label>${adminNom?'Nouveau nom':'Nom souhaité'}<input id="nmin" autocomplete="name" required></label>
+    <small class="mut">${adminNom?'Votre nom est modifié tout de suite.':'Votre demande est envoyée au propriétaire. Votre nom ne change que s’il l’accepte.'}</small>
+    <div class="row"><button class="pri">${adminNom?'Enregistrer le nom':'Envoyer la demande'}</button></div>
+  </form>
   <form id="pf" class="card"><h2>Changer mon mot de passe</h2>
     <label>Mot de passe actuel<input id="p0" type="password" autocomplete="current-password" required></label>
     <label>Nouveau mot de passe (8 caractères minimum)<input id="p1" type="password" autocomplete="new-password" required></label>
@@ -380,6 +404,33 @@ function viewProfil(){
       if(!data.ok) return toast({format:'Le code PIN doit comporter 2 à 4 chiffres.',deja_pris:'Ce code est déjà utilisé par une autre personne. Choisissez-en un autre.',trop_essais:'Trop d’essais. Réessayez dans 10 minutes.',non_autorise:'Votre compte ne peut pas avoir de code PIN.'}[data.error]||'Enregistrement refusé.');
       pf2.reset(); toast('Code PIN enregistré.'); showSt()};
   }
+  const nmf=$('#nmf');
+  const showReq=async()=>{
+    const box=$('#nmst'); if(!box) return;
+    const {data}=await db.from('name_requests').select('*').eq('user_id',me.id);
+    const r=(data||[])[0]; if(!$('#nmst')) return;
+    const recent=r&&r.decided_at&&Date.now()-new Date(r.decided_at)<7*864e5;
+    if(r&&r.status==='en_attente') box.innerHTML=`<p style="margin:.2rem 0"><span class="tag t-warn">En attente</span> Demande : <b>${esc(r.new_name)}</b><br><small class="mut">Le propriétaire doit l’accepter.</small></p><div class="row"><button type="button" id="nmx">Annuler la demande</button></div>`;
+    else if(r&&r.status==='refusee'&&recent) box.innerHTML=`<p class="t-bad" style="margin:.2rem 0">Votre demande « ${esc(r.new_name)} » a été refusée.</p><div class="row"><button type="button" id="nmx">Fermer</button></div>`;
+    else if(r&&r.status==='approuvee'&&recent) box.innerHTML=`<p class="t-ok" style="margin:.2rem 0">Votre demande a été acceptée : votre nom est maintenant <b>${esc(me.full_name)}</b>.</p><div class="row"><button type="button" id="nmx">Fermer</button></div>`;
+    else box.innerHTML='';
+    const x=$('#nmx'); if(x) x.onclick=async()=>{await db.rpc('clear_name_request'); showReq()};
+  };
+  showReq();
+  nmf.onsubmit=async e=>{e.preventDefault();
+    const nm=cleanName($('#nmin').value);
+    if(nm.length<1||nm.length>60) return toast(NAMEERR.invalide);
+    if(nm===me.full_name) return toast(NAMEERR.identique);
+    if(adminNom){
+      const {data,error}=await db.from('profiles').update({full_name:nm}).eq('id',me.id).select('id');
+      if(error) return toast('Changement impossible : '+error.message);
+      if(!data.length) return toast(NAMEERR.pas_de_droit);
+      me.full_name=nm; $('#who').textContent=nm; toast('Nom modifié.'); return viewProfil();
+    }
+    const {data,error}=await db.rpc('request_name_change',{p_name:nm});
+    if(error) return toast('Envoi impossible : '+error.message);
+    if(!data.ok) return toast(NAMEERR[data.error]||'Demande refusée.');
+    nmf.reset(); toast('Demande envoyée au propriétaire.'); showReq()};
   $('#pf').onsubmit=async e=>{e.preventDefault();
     const p0=$('#p0').value, p1=$('#p1').value, p2=$('#p2').value;
     if(p1.length<8) return toast('Le nouveau mot de passe doit contenir au moins 8 caractères.');
@@ -398,23 +449,52 @@ async function viewComptes(){
   const {data,error}=await db.from('profiles').select('*').order('created_at',{ascending:false});
   if(error) return $('#acc').innerHTML=`<div class="card t-bad">${esc(error.message)}</div>`;
   const edit=can('utilisateurs','modifier'), owner=me.role==='owner';
+  // demandes de changement de nom en attente (visibles par l'administrateur)
+  let reqs=[];
+  if(edit){const {data:rq}=await db.from('name_requests').select('*').eq('status','en_attente').order('created_at',{ascending:true}); reqs=rq||[]}
+  setBadge(reqs.length);
   // codes PIN définis : seul le propriétaire peut les connaître (sans jamais voir le code lui-même)
   let pins=null;
   if(owner){const {data:ids}=await db.rpc('pins_defined'); pins=new Set(ids||[])}
   const hasPinRole=p=>['owner','adjoint','employe'].includes(p.role);
-  $('#acc').innerHTML=data.map(p=>`<div class="card item"><div><b>${esc(p.full_name||'(sans nom)')}</b><br><small>${ROLES[p.role]} – créé le ${new Date(p.created_at).toLocaleDateString('fr-FR')}</small></div>
+  const reqHtml=reqs.length?`<div class="card station"><h2>Demandes de changement de nom (${reqs.length})</h2>${reqs.map(r=>`<div class="item" style="margin:.6rem 0"><div><b>${esc(r.old_name||'(sans nom)')}</b> → <b>${esc(r.new_name)}</b><br><small class="mut">Demandé le ${fdate(r.created_at)}</small></div>
+    <div class="acts"><button class="pri" data-a="nok" data-u="${r.user_id}" data-n="${esc(r.new_name)}">Accepter</button><button data-a="nno" data-u="${r.user_id}" data-n="${esc(r.new_name)}">Refuser</button></div></div>`).join('')}</div>`:'';
+  $('#acc').innerHTML=reqHtml+data.map(p=>`<div class="card item"><div>${p.id===renId
+    ?`<form class="rnf" data-id="${p.id}" style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center"><input class="rn-in" value="${esc(p.full_name||'')}" required aria-label="Nom du compte" style="flex:1 1 180px;width:auto"><button class="pri">Enregistrer</button><button type="button" data-a="rnx">Annuler</button></form>`
+    :`<b>${esc(p.full_name||'(sans nom)')}</b>`}<br><small>${ROLES[p.role]} – créé le ${new Date(p.created_at).toLocaleDateString('fr-FR')}</small></div>
    <div class="acts"><span class="tag ${p.approved?'t-ok':'t-warn'}">${p.approved?'Validé':'En attente'}</span>
    ${pins&&hasPinRole(p)?`<span class="tag ${pins.has(p.id)?'t-ok':'t-gray'}">${pins.has(p.id)?'PIN défini':'Pas de PIN'}</span>`:''}
+   ${edit&&(p.role!=='owner'||owner)&&p.id!==renId?`<button data-a="rn" data-id="${p.id}">Modifier le nom</button>`:''}
    ${pins&&pins.has(p.id)&&p.role!=='owner'?`<button data-a="rp" data-id="${p.id}" data-n="${esc(p.full_name||'')}">Réinitialiser le PIN</button>`:''}
    ${edit&&p.role!=='owner'?`<button data-a="ap" data-id="${p.id}" data-v="${p.approved}">${p.approved?'Désactiver':'Valider le compte'}</button>`:''}
    ${owner&&p.role!=='owner'?`<select data-a="rl" data-id="${p.id}" aria-label="Rôle">${['adjoint','employe','partenaire','poste'].map(r=>`<option value="${r}"${p.role===r?' selected':''}>${ROLES[r]}</option>`).join('')}</select>`:''}</div></div>`).join('');
+  const ri=$('#acc .rn-in'); if(ri){ri.focus();ri.select()}
+  const rf=$('#acc .rnf');
+  if(rf) rf.onsubmit=async e=>{e.preventDefault();
+    const nm=cleanName(ri.value);
+    if(nm.length<1||nm.length>60) return toast(NAMEERR.invalide);
+    const {data:upd,error}=await db.from('profiles').update({full_name:nm}).eq('id',rf.dataset.id).select('id');
+    if(error) return toast('Changement impossible : '+error.message);
+    if(!upd.length) return toast(NAMEERR.pas_de_droit);
+    if(rf.dataset.id===me.id){me.full_name=nm;$('#who').textContent=nm}
+    renId=null; toast('Nom modifié.'); viewComptes()};
   $('#acc').querySelectorAll('[data-a]').forEach(el=>el[el.tagName==='SELECT'?'onchange':'onclick']=async()=>{
-    if(el.dataset.a==='rp'){
+    const a=el.dataset.a;
+    if(a==='rn'){renId=el.dataset.id;return viewComptes()}
+    if(a==='rnx'){renId=null;return viewComptes()}
+    if(a==='nok'||a==='nno'){
+      const {data:r,error}=await db.rpc('decide_name_change',{p_user:el.dataset.u,p_new_name:el.dataset.n,p_approve:a==='nok'});
+      if(error) toast('Action impossible : '+error.message);
+      else if(!r.ok) toast(NAMEERR[r.error]||'Action refusée.');
+      else toast(a==='nok'?'Nom modifié.':'Demande refusée.');
+      return viewComptes();
+    }
+    if(a==='rp'){
       if(!confirm(`Réinitialiser le code PIN de ${el.dataset.n||'cette personne'} ? Elle devra en choisir un nouveau dans « Mon profil ».`)) return;
       const {data:ok,error}=await db.rpc('reset_user_pin',{p_user:el.dataset.id});
       toast(error?error.message:ok?'Code PIN réinitialisé.':'Action refusée.'); return viewComptes();
     }
-    const patch=el.dataset.a==='ap'?{approved:el.dataset.v!=='true'}:{role:el.value};
+    const patch=a==='ap'?{approved:el.dataset.v!=='true'}:{role:el.value};
     const {error}=await db.from('profiles').update(patch).eq('id',el.dataset.id);
     toast(error?error.message:'Modification enregistrée.'); viewComptes()});
 }
