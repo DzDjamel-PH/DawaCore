@@ -98,6 +98,7 @@ $('#go').onclick=async()=>{
   }
   start();
 };
+['#email','#pw','#fn'].forEach(s=>$(s).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#go').click()}}));
 const logout=async()=>{await db.auth.signOut();me=null;perm={};show('auth')};
 $('#out').onclick=logout; $('#pOut').onclick=logout; $('#pRef').onclick=()=>start();
 
