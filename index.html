@@ -16,13 +16,13 @@ header{display:flex;align-items:center;justify-content:space-between;padding:.8r
 header b{font:700 1.3rem Georgia,serif}
 button.brand{background:none;border:0;padding:.2rem .1rem;font:700 1.3rem Georgia,serif;color:var(--txt);cursor:pointer;border-radius:6px}
 button.brand:hover{text-decoration:underline}
-nav{display:flex;gap:.5rem;padding-bottom:.6rem;overflow-x:auto}
+nav{display:flex;flex-wrap:wrap;gap:.5rem;padding-bottom:.6rem}
 nav button{white-space:nowrap}
 @media(max-width:480px){nav{gap:.35rem}nav button{padding:.5rem .65rem}}
 @media(max-width:400px){nav button{font-size:.88rem;padding:.5rem .55rem}}
 button,input,select,textarea{font:inherit;color:inherit}
 input,select{width:100%;padding:.6rem .7rem;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
-input[type=checkbox]{width:1.35rem;height:1.35rem;padding:0;flex:none;accent-color:var(--pri)}
+input[type=checkbox],input[type=radio]{width:1.35rem;height:1.35rem;padding:0;flex:none;accent-color:var(--pri)}
 button{cursor:pointer;border:1px solid var(--line);background:var(--card);padding:.55rem .9rem;border-radius:8px}
 button.pri{background:var(--pri);color:var(--onpri);border-color:var(--pri);font-weight:600}
 button.on{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
@@ -57,6 +57,13 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 #pinin{text-align:center;font-size:1.7rem;letter-spacing:.45em;padding:.5rem}
 #pinE{min-height:1.4em;margin:.3rem 0}
 .station{border-left:6px solid var(--pri)}
+#fovf{max-width:430px!important;max-height:92vh;overflow:auto}
+.flist{max-height:34vh;overflow:auto;margin:.2rem 0 .6rem}
+.fgrp{font-weight:600;color:var(--mut);margin:.6rem 0 .2rem;font-size:.9rem}
+.fopt{display:flex!important;gap:.6rem;align-items:center;padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;margin:.3rem 0!important;cursor:pointer;background:var(--bg)}
+.fopt:has(input:checked){border-color:var(--pri);outline:2px solid var(--pri)}
+.fnew{border-top:1px solid var(--line);padding-top:.5rem;margin-top:.3rem}
+h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 </style>
 </head>
 <body>
@@ -97,6 +104,22 @@ button.danger{border-color:var(--bad);color:var(--bad)}
     <div class="row"><button class="pri" id="pinOk">Valider</button><button type="button" id="pinX">Annuler</button></div>
   </form>
 </div>
+<!-- Choix du fournisseur quand on marque « commandé » -->
+<div id="fov" class="ov" hidden role="dialog" aria-modal="true" aria-labelledby="fovT">
+  <form id="fovf" class="card" autocomplete="off">
+    <h2 id="fovT">Choisir le fournisseur</h2>
+    <p id="fovL" class="mut" style="margin:.2rem 0 .4rem"></p>
+    <div id="fovList" class="flist" role="radiogroup" aria-label="Fournisseurs"></div>
+    <div class="fnew">
+      <label>Fournisseur absent de la liste ? Saisissez-le ici
+        <input id="fovNew" placeholder="Nom du nouveau fournisseur" autocomplete="off" aria-label="Nom du nouveau fournisseur"></label>
+      <div class="row"><select id="fovType" aria-label="Type du nouveau fournisseur"><option value="grossiste">Grossiste</option><option value="laboratoire">Laboratoire</option></select></div>
+      <small class="mut">Il sera enregistré pour les prochaines fois.</small>
+    </div>
+    <p id="fovE" class="t-bad" role="alert" style="min-height:1.2em;margin:.4rem 0"></p>
+    <div class="row"><button class="pri" id="fovOk">Valider</button><button type="button" id="fovSkip">Ne pas préciser</button><button type="button" id="fovX">Annuler</button></div>
+  </form>
+</div>
 <div id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -116,7 +139,7 @@ const CAHIERS = {
 };
 let me = null, perm = {}, tab = 'med', chan = null, mode = 'in';
 const sel = new Set();
-let editId = null, renId = null, pendingNames = 0;
+let editId = null, renId = null, pendingNames = 0, fRen = null, fourn = [];
 const can = (m, a) => !!perm[m + '/' + a];
 const show = id => ['auth','pending'].forEach(x => $('#'+x).hidden = x !== id) || ($('#app').hidden = id !== 'app');
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,4000)}
@@ -131,7 +154,8 @@ const STERR = {
   pas_de_droit:'Votre compte n’a pas le droit de faire cette action.',
   ligne_commandee:'Ce produit est déjà commandé : seul le propriétaire ou l’adjoint peut le modifier.',
   introuvable:'Cette ligne n’existe plus.',
-  donnees_invalides:'Données invalides : vérifiez le produit et la quantité.'
+  donnees_invalides:'Données invalides : vérifiez les informations saisies.',
+  fournisseur_inconnu:'Ce fournisseur n’existe plus ou est archivé. Choisissez-en un autre.'
 };
 function closePin(){$('#pinov').hidden=true;$('#app').inert=false}
 // Affiche la fenêtre PIN ; renvoie le code saisi (2 à 4 chiffres) ou null si annulé.
@@ -179,14 +203,78 @@ async function actUpdate(id, prod, qte, note){
   if(!data.length){toast('Modification refusée : ce produit est peut-être déjà commandé.');return null}
   return {};
 }
-async function actStatut(ids, statut){
+/* ---- Fournisseurs (grossistes / laboratoires) ---- */
+async function loadFourn(){
+  const {data,error}=await db.from('fournisseurs').select('*').order('nom');
+  if(error) return {error};
+  fourn=(data||[]).slice().sort((x,y)=>x.nom.localeCompare(y.nom,'fr',{sensitivity:'base'}));
+  return {data:fourn};
+}
+const nomF = id => (fourn.find(f=>f.id===id)||{}).nom;
+const FERR = {pas_de_droit:'Votre compte n’a pas le droit de faire cette action.',donnees_invalides:'Nom ou type invalide : le nom doit contenir 1 à 60 caractères.'};
+function closeFov(){$('#fov').hidden=true;$('#app').inert=false}
+// Fenêtre « choisir le fournisseur » : renvoie {id}, {nouveau,type}, {skip:true} ou null si annulé.
+async function askFournisseur(o){
+  o=o||{};
+  const {error}=await loadFourn();
+  const act=fourn.filter(f=>f.actif);
+  return new Promise(res=>{
+    const ov=$('#fov'), list=$('#fovList'), nw=$('#fovNew'), er=$('#fovE');
+    $('#fovL').textContent=o.label||'';
+    er.textContent=error?'Impossible de lire la liste des fournisseurs : '+error.message:'';
+    const grp=(t,titre)=>{const l=act.filter(f=>f.type===t);
+      return l.length?`<div class="fgrp">${titre}</div>`+l.map(f=>`<label class="fopt"><input type="radio" name="fsel" value="${f.id}"${f.id===o.current?' checked':''}><span>${esc(f.nom)}</span></label>`).join(''):''};
+    list.innerHTML=grp('grossiste','Grossistes')+grp('laboratoire','Laboratoires')||'<p class="mut" style="margin:.3rem 0">Aucun fournisseur enregistré pour l’instant. Saisissez le premier ci-dessous.</p>';
+    nw.value=''; $('#fovType').value='grossiste';
+    $('#fovSkip').hidden=o.allowSkip===false;
+    ov.hidden=false; $('#app').inert=true;
+    (list.querySelector('input:checked')||list.querySelector('input')||nw).focus();
+    const end=v=>{$('#fovf').onsubmit=null;$('#fovX').onclick=null;$('#fovSkip').onclick=null;ov.onkeydown=null;nw.oninput=null;
+      list.querySelectorAll('input').forEach(i=>i.onchange=null); closeFov(); res(v)};
+    list.querySelectorAll('input').forEach(i=>i.onchange=()=>{nw.value='';er.textContent=''});
+    nw.oninput=()=>{list.querySelectorAll('input').forEach(i=>i.checked=false);er.textContent=''};
+    $('#fovf').onsubmit=e=>{e.preventDefault();
+      const txt=cleanName(nw.value);
+      if(txt){
+        if(txt.length>60){er.textContent='Le nom doit contenir au plus 60 caractères.';return}
+        const ex=act.find(f=>f.nom.toLowerCase()===txt.toLowerCase());
+        return end(ex?{id:ex.id}:{nouveau:txt,type:$('#fovType').value});
+      }
+      const r=list.querySelector('input:checked');
+      if(r) return end({id:Number(r.value)});
+      er.textContent='Choisissez un fournisseur dans la liste ou saisissez-en un nouveau.';
+    };
+    $('#fovSkip').onclick=()=>end({skip:true});
+    $('#fovX').onclick=()=>end(null);
+    ov.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();end(null)}};
+  });
+}
+// Marquer « commandé » (ou changer le fournisseur) : on demande d'abord le fournisseur.
+async function marquerCommande(ids, label, current){
+  const s=await askFournisseur({label,current});
+  if(!s) return null;
+  return actStatut(ids,'commande',s.skip?null:s);
+}
+const chez = r => r&&r.fournisseur ? ' chez '+r.fournisseur : '';
+
+async function actStatut(ids, statut, sup){
   ids=ids.map(Number);
   if(isPoste()){
     const lab=statut==='commande'?(ids.length>1?`Marquer ${ids.length} produits comme commandés`:'Marquer comme commandé'):'Annuler la commande';
-    const r=await station('station_set_statut',{p_ids:ids,p_statut:statut},lab);return r&&{count:r.count,who:r.user_name}}
-  const {data,error}=await db.from('commandes').update({statut}).in('id',ids).select('id');
+    const r=await station('station_set_statut',{p_ids:ids,p_statut:statut,p_fournisseur:sup&&sup.id?sup.id:null,p_nouveau:sup&&sup.nouveau?sup.nouveau:null,p_type:sup&&sup.type?sup.type:'grossiste'},lab);
+    return r&&{count:r.count,who:r.user_name,fournisseur:r.fournisseur}}
+  let fid=null, fnom=null;
+  if(statut==='commande'&&sup){
+    if(sup.nouveau){
+      const {data:ar,error:ae}=await db.rpc('add_fournisseur',{p_nom:sup.nouveau,p_type:sup.type});
+      if(ae){toast('Ajout du fournisseur impossible : '+ae.message);return null}
+      if(!ar.ok){toast(FERR[ar.error]||'Ajout du fournisseur refusé.');return null}
+      fid=ar.id; fnom=ar.nom;
+    }else{fid=sup.id; fnom=nomF(sup.id)}
+  }
+  const {data,error}=await db.from('commandes').update(statut==='commande'?{statut,fournisseur_id:fid}:{statut}).in('id',ids).select('id');
   if(error){toast('Action impossible : '+error.message);return null}
-  return {count:data.length};
+  return {count:data.length,fournisseur:fnom};
 }
 async function actDelete(ids){
   ids=ids.map(Number);
@@ -214,12 +302,12 @@ $('#go').onclick=async()=>{
   start();
 };
 ['#email','#pw','#fn'].forEach(s=>$(s).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#go').click()}}));
-const logout=async()=>{await db.auth.signOut();me=null;perm={};tab='med';sel.clear();editId=null;renId=null;pendingNames=0;show('auth')};
+const logout=async()=>{await db.auth.signOut();me=null;perm={};tab='med';sel.clear();editId=null;renId=null;fRen=null;pendingNames=0;show('auth')};
 $('#out').onclick=logout; $('#pOut').onclick=logout; $('#pRef').onclick=()=>start();
-$('#who').onclick=()=>{sel.clear();editId=null;renId=null;tab='profil';render()};
+$('#who').onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab='profil';render()};
 // Clic sur « PharmaHub » : on quitte l'écran consulté et on revient à l'accueil
 // (en attendant l'écran d'accueil, c'est le premier volet accessible)
-$('#home').onclick=()=>{sel.clear();editId=null;renId=null;tab='accueil';window.scrollTo(0,0);render()};
+$('#home').onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab='accueil';window.scrollTo(0,0);render()};
 
 async function start(){
   const {data:{session}}=await db.auth.getSession();
@@ -256,14 +344,15 @@ const cleanName=s=>s.trim().replace(/\s+/g,' ');
 /* ---- Navigation ---- */
 function render(){
   const v=can('commandes','voir');
-  const tabs=[['med','Médicaments',v],['para','Parapharmacie',v],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')]].filter(t=>t[2]);
+  const tabs=[['med','Médicaments',v],['para','Parapharmacie',v],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['param','Paramètres',can('parametres','voir')]].filter(t=>t[2]);
   if(tab!=='profil' && !tabs.some(t=>t[0]===tab)) tab=tabs[0]?.[0];
   $('#nav').innerHTML=tabs.map(t=>`<button data-t="${t[0]}" class="${t[0]===tab?'on':''}">${t[1]}</button>`).join('');
-  $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel.clear();editId=null;renId=null;tab=b.dataset.t;render()});
+  $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab=b.dataset.t;render()});
   refreshPending();
   if(tab==='profil') viewProfil();
   else if(CAHIERS[tab]) viewCahier();
   else if(tab==='comptes') viewComptes();
+  else if(tab==='param') viewParam();
   else $('#view').innerHTML='<div class="card">Aucun volet n’est encore accessible avec votre compte. Demandez au propriétaire de vous accorder des droits.</div>';
 }
 
@@ -287,7 +376,7 @@ function viewCahier(){
 }
 async function loadList(){
   const key=tab, c=CAHIERS[key]; if(!c) return;
-  const {data,error}=await db.from('commandes').select('*').eq('categorie',c.cat).order('created_at',{ascending:false}).limit(300);
+  const [{data,error}]=await Promise.all([db.from('commandes').select('*').eq('categorie',c.cat).order('created_at',{ascending:false}).limit(300),loadFourn()]);
   const box=$('#list'), bar=$('#bar'); if(!box||tab!==key) return;
   if(error){bar.innerHTML='';return box.innerHTML=`<div class="card t-bad">Lecture impossible : ${esc(error.message)}</div>`}
   if(!data.length){sel.clear();editId=null;bar.innerHTML='';return box.innerHTML=`<div class="card mut">Aucune ligne dans le cahier ${c.court}. Ajoutez le premier produit à commander.</div>`}
@@ -308,11 +397,11 @@ async function loadList(){
     const pick=pickable(r), tag=pick?'label':'div';
     const badge=done?`<span class="tag t-ok" title="Commandé le ${fdate(r.updated_at)}${r.modifie_par?' par '+esc(r.modifie_par):''}">✓ Commandé ${fdate(r.updated_at,{day:'2-digit',month:'2-digit'})}</span>`:'';
     const btns=(mod&&editable(r)?`<button data-a="edit" data-id="${r.id}">Modifier</button>`:'')
-      +(val?(done?`<button data-a="undo" data-id="${r.id}">Annuler</button>`:`<button class="pri" data-a="ord" data-id="${r.id}">Commandé</button>`):'');
+      +(val?(done?`<button data-a="sup" data-id="${r.id}">Fournisseur</button><button data-a="undo" data-id="${r.id}">Annuler</button>`:`<button class="pri" data-a="ord" data-id="${r.id}">Commandé</button>`):'');
     return `<${tag} class="card line${sel.has(r.id)?' sel':''}${done?' done':''}" style="border-left:6px solid ${c.col}">
     ${pick?`<input type="checkbox" class="pick" data-id="${r.id}"${sel.has(r.id)?' checked':''} aria-label="Sélectionner ${esc(r.produit)}">`:''}
     <div class="grow"><b>${esc(r.produit)}</b>${r.quantite?` × ${r.quantite}`:''}<br>
-    <small class="mut">Écrit par ${esc(r.auteur_nom||'inconnu')} le ${fdate(r.created_at)}</small>${r.modifie_par&&!done?`<br><small class="mut">Modifié par ${esc(r.modifie_par)} le ${fdate(r.updated_at)}</small>`:''}${r.note?`<br><small>${esc(r.note)}</small>`:''}</div>
+    <small class="mut">Écrit par ${esc(r.auteur_nom||'inconnu')} le ${fdate(r.created_at)}</small>${done&&r.fournisseur_id&&nomF(r.fournisseur_id)?`<br><small>Fournisseur : <b>${esc(nomF(r.fournisseur_id))}</b></small>`:''}${r.modifie_par&&!done?`<br><small class="mut">Modifié par ${esc(r.modifie_par)} le ${fdate(r.updated_at)}</small>`:''}${r.note?`<br><small>${esc(r.note)}</small>`:''}</div>
     ${badge||btns?`<div class="side">${badge}${btns?`<span class="btns">${btns}</span>`:''}</div>`:''}
   </${tag}>`}).join('');
   // boutons de chaque ligne : Modifier / Commandé / Annuler
@@ -321,10 +410,14 @@ async function loadList(){
     const a=b.dataset.a;
     if(a==='edit'){editId=Number(b.dataset.id);return loadList()}
     if(a==='cancel'){editId=null;return loadList()}
-    const r=await actStatut([b.dataset.id],a==='ord'?'commande':'a_commander');
+    const line=byId.get(Number(b.dataset.id)), lab='Produit : '+(line?line.produit:'');
+    let r;
+    if(a==='ord') r=await marquerCommande([b.dataset.id],lab);
+    else if(a==='sup') r=await marquerCommande([b.dataset.id],lab,line&&line.fournisseur_id);
+    else r=await actStatut([b.dataset.id],'a_commander');
     if(!r) return;
     if(!r.count) return toast('Action non autorisée avec votre compte.');
-    if(r.who) toast((a==='ord'?'Marqué commandé':'Commande annulée')+by(r)+'.');
+    toast((a==='ord'?'Marqué commandé'+chez(r):a==='sup'?(r.fournisseur?'Fournisseur : '+r.fournisseur:'Fournisseur retiré'):'Commande annulée')+by(r)+'.');
     loadList()});
   // formulaire de modification d'une ligne
   const ef=box.querySelector('.eform');
@@ -352,8 +445,8 @@ async function loadList(){
   $('#all').onchange=e=>{picks.forEach(p=>{p.checked=e.target.checked;const id=Number(p.dataset.id);e.target.checked?sel.add(id):sel.delete(id);p.closest('.line').classList.toggle('sel',p.checked)});upd()};
   const o=$('#ordsel'); if(o) o.onclick=async()=>{
     const ids=pending(); if(!ids.length) return;
-    const r=await actStatut(ids,'commande'); if(!r) return;
-    sel.clear(); const k=r.count; toast(`${k} ${plural(k,'produit marqué commandé','produits marqués commandés')}${by(r)}.`); loadList()};
+    const r=await marquerCommande(ids,`${ids.length} ${plural(ids.length,'produit sélectionné','produits sélectionnés')}`); if(!r) return;
+    sel.clear(); const k=r.count; toast(`${k} ${plural(k,'produit marqué commandé','produits marqués commandés')}${chez(r)}${by(r)}.`); loadList()};
   const d=$('#bulk'); if(d) d.onclick=async()=>{
     const n=sel.size; if(!n||!confirm(`Supprimer ${n} ${plural(n,'ligne','lignes')} du cahier ${c.court} ?`)) return;
     const r=await actDelete([...sel]); if(!r) return;
@@ -445,6 +538,65 @@ function viewProfil(){
     const {error}=await db.auth.updateUser({password:p1});
     if(error) return toast('Changement impossible : '+error.message);
     e.target.reset(); toast('Mot de passe modifié.')};
+}
+
+/* ---- Paramètres de l'administrateur ---- */
+async function viewParam(){
+  $('#view').innerHTML='<h2>Paramètres</h2><div id="prm"></div>';
+  await viewFourn();
+}
+// Gestion des noms de grossistes et de laboratoires
+async function viewFourn(){
+  const box=$('#prm'); if(!box) return;
+  const {error}=await loadFourn();
+  if(!$('#prm')) return;
+  if(error) return box.innerHTML=`<div class="card t-bad">Lecture impossible : ${esc(error.message)}<br><small>Avez-vous bien lancé l’étape 5 dans Supabase ?</small></div>`;
+  const mod=can('parametres','modifier');
+  const row=f=>f.id===fRen
+    ?`<div class="card"><form class="fedit" data-id="${f.id}" style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center"><input class="f-nom" value="${esc(f.nom)}" required aria-label="Nom" style="flex:1 1 180px;width:auto"><select class="f-type" aria-label="Type" style="width:auto"><option value="grossiste"${f.type==='grossiste'?' selected':''}>Grossiste</option><option value="laboratoire"${f.type==='laboratoire'?' selected':''}>Laboratoire</option></select><button class="pri">Enregistrer</button><button type="button" data-a="fx">Annuler</button></form></div>`
+    :`<div class="card item"><div><b${f.actif?'':' class="mut"'}>${esc(f.nom)}</b>${f.actif?'':' <span class="tag t-gray">Archivé</span>'}</div>
+      ${mod?`<div class="acts"><button data-a="fe" data-id="${f.id}">Modifier</button><button data-a="fa" data-id="${f.id}" data-v="${f.actif}">${f.actif?'Archiver':'Réactiver'}</button><button class="danger" data-a="fd" data-id="${f.id}" data-n="${esc(f.nom)}">Supprimer</button></div>`:''}</div>`;
+  const part=(t,titre)=>{const l=fourn.filter(f=>f.type===t);
+    return `<h3>${titre} (${l.length})</h3>`+(l.length?l.map(row).join(''):`<div class="card mut">Aucun pour l’instant.</div>`)};
+  box.innerHTML=`<div class="card"><h2>Grossistes et laboratoires</h2>
+    <p class="mut" style="margin:.2rem 0">Ces noms sont proposés quand on marque un produit « commandé ». Ils serviront aussi dans les autres volets (bons de commande, remises).</p>
+    ${mod?`<form id="ff" class="row"><input id="fnom" placeholder="Nom du fournisseur" required aria-label="Nom du fournisseur" style="flex:1 1 100%"><select id="ftype" aria-label="Type"><option value="grossiste">Grossiste</option><option value="laboratoire">Laboratoire</option></select><button class="pri">Ajouter</button></form>`:''}
+    <small class="mut">Un fournisseur déjà utilisé dans le cahier ne peut pas être supprimé : archivez-le, il n’apparaîtra plus dans les choix.</small>
+    </div>${part('grossiste','Grossistes')}${part('laboratoire','Laboratoires')}`;
+  const fe=$('#prm .f-nom'); if(fe){fe.focus();fe.select()}
+  const ff=$('#ff');
+  if(ff) ff.onsubmit=async e=>{e.preventDefault();
+    const nm=cleanName($('#fnom').value);
+    if(nm.length<1||nm.length>60) return toast('Le nom doit contenir entre 1 et 60 caractères.');
+    const {data:r,error:er}=await db.rpc('add_fournisseur',{p_nom:nm,p_type:$('#ftype').value});
+    if(er) return toast('Ajout impossible : '+er.message);
+    if(!r.ok) return toast(FERR[r.error]||'Ajout refusé.');
+    toast(r.existed?(r.reactivated?'Ce fournisseur existait (archivé) : il est de nouveau disponible.':'Ce fournisseur existe déjà.'):'Fournisseur ajouté.');
+    viewFourn()};
+  const ed=$('#prm .fedit');
+  if(ed) ed.onsubmit=async e=>{e.preventDefault();
+    const nm=cleanName(ed.querySelector('.f-nom').value);
+    if(nm.length<1||nm.length>60) return toast('Le nom doit contenir entre 1 et 60 caractères.');
+    const {data:u,error:er}=await db.from('fournisseurs').update({nom:nm,type:ed.querySelector('.f-type').value}).eq('id',ed.dataset.id).select('id');
+    if(er) return toast(er.code==='23505'?'Ce nom existe déjà dans la liste.':'Modification impossible : '+er.message);
+    if(!u.length) return toast(FERR.pas_de_droit);
+    fRen=null; toast('Fournisseur modifié.'); viewFourn()};
+  box.querySelectorAll('button[data-a]').forEach(b=>b.onclick=async()=>{
+    const a=b.dataset.a, id=Number(b.dataset.id);
+    if(a==='fe'){fRen=id;return viewFourn()}
+    if(a==='fx'){fRen=null;return viewFourn()}
+    if(a==='fa'){
+      const {error:er}=await db.from('fournisseurs').update({actif:b.dataset.v!=='true'}).eq('id',id);
+      toast(er?er.message:b.dataset.v==='true'?'Fournisseur archivé.':'Fournisseur réactivé.'); return viewFourn();
+    }
+    if(a==='fd'){
+      if(!confirm(`Supprimer « ${b.dataset.n} » de la liste ?`)) return;
+      const {data:g,error:er}=await db.from('fournisseurs').delete().eq('id',id).select('id');
+      if(er) toast(er.code==='23503'?'Ce fournisseur est utilisé dans le cahier de commandes : archivez-le plutôt.':'Suppression impossible : '+er.message);
+      else toast(g.length?'Fournisseur supprimé.':FERR.pas_de_droit);
+      return viewFourn();
+    }
+  });
 }
 
 /* ---- Comptes ---- */
