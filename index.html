@@ -21,13 +21,14 @@ nav button{white-space:nowrap}
 @media(max-width:480px){nav{gap:.35rem}nav button{padding:.5rem .65rem}}
 @media(max-width:400px){nav button{font-size:.88rem;padding:.5rem .55rem}}
 button,input,select,textarea{font:inherit;color:inherit}
-input,select{width:100%;padding:.6rem .7rem;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+input,select,textarea{width:100%;padding:.6rem .7rem;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+textarea{resize:vertical;min-height:4.5rem}
 input[type=checkbox],input[type=radio]{width:1.35rem;height:1.35rem;padding:0;flex:none;accent-color:var(--pri)}
 button{cursor:pointer;border:1px solid var(--line);background:var(--card);padding:.55rem .9rem;border-radius:8px}
 button.pri{background:var(--pri);color:var(--onpri);border-color:var(--pri);font-weight:600}
 button.on{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
 button.who{background:none;border:0;padding:.3rem .5rem;text-decoration:underline;color:var(--txt)}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
 .card{background:var(--card);border-radius:12px;padding:1rem;margin:.6rem 0}
 .card label{display:block;margin:.5rem 0}
 .box{max-width:420px;margin:8vh auto;padding:0 1rem}
@@ -64,6 +65,16 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 .fopt:has(input:checked){border-color:var(--pri);outline:2px solid var(--pri)}
 .fnew{border-top:1px solid var(--line);padding-top:.5rem;margin-top:.3rem}
 h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
+#hovf{max-width:430px!important;max-height:92vh;overflow:auto}
+.hsec .hh{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;margin-top:1rem}.hsec .hh h3{margin:0}
+.hhello{display:flex;justify-content:space-between;gap:.8rem;flex-wrap:wrap;align-items:center}
+.hgo{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.7rem}
+.acard{border-left:6px solid var(--pri)}.acard.imp{border-left-color:var(--bad)}.acard.old{opacity:.7}
+.acard p{margin:.4rem 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.alert{border-left:6px solid var(--warn)}
+.pbar{height:.75rem;background:var(--bg);border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:.45rem 0 .2rem}.pbar>i{display:block;height:100%;background:var(--pri)}.pbar.ok>i{background:var(--ok)}
+.task{display:flex;gap:.8rem;align-items:flex-start;flex-wrap:wrap}.task .acts{flex:1 0 100%;padding-left:2.15rem}.task .grow{flex:1;min-width:0;overflow-wrap:anywhere}.task.done b{text-decoration:line-through;opacity:.7}.task input[type=checkbox]{margin-top:.15rem}
+.tsub{font-weight:600;color:var(--mut);margin:.7rem 0 .2rem;font-size:.9rem}
 </style>
 </head>
 <body>
@@ -120,6 +131,15 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
     <div class="row"><button class="pri" id="fovOk">Valider</button><button type="button" id="fovSkip">Ne pas préciser</button><button type="button" id="fovX">Annuler</button></div>
   </form>
 </div>
+<!-- Fenêtre de saisie (annonces, objectifs, produits, tâches) -->
+<div id="hov" class="ov" hidden role="dialog" aria-modal="true" aria-labelledby="hovT">
+  <form id="hovf" class="card" autocomplete="off">
+    <h2 id="hovT"></h2>
+    <div id="hovFields"></div>
+    <p id="hovE" class="t-bad" role="alert" style="min-height:1.2em;margin:.4rem 0"></p>
+    <div class="row"><button class="pri" id="hovOk">Enregistrer</button><button type="button" id="hovX">Annuler</button></div>
+  </form>
+</div>
 <div id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -137,7 +157,7 @@ const CAHIERS = {
   med:  {cat:'medicament',    titre:'Médicaments',   court:'médicaments',   col:'var(--med)'},
   para: {cat:'parapharmacie', titre:'Parapharmacie', court:'parapharmacie', col:'var(--para)'}
 };
-let me = null, perm = {}, tab = 'med', chan = null, mode = 'in';
+let me = null, perm = {}, tab = 'accueil', chan = null, mode = 'in';
 const sel = new Set();
 let editId = null, renId = null, pendingNames = 0, fRen = null, fourn = [];
 const can = (m, a) => !!perm[m + '/' + a];
@@ -175,7 +195,7 @@ function askPin(label, err){return new Promise(res=>{
   ov.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();end(null)}};
 })}
 // Appelle une fonction « station_* » du serveur avec le PIN ; renvoie la réponse (ok) ou null.
-async function station(fn, args, label){
+async function station(fn, args, label, errs){
   let err='';
   try{
     for(;;){
@@ -185,7 +205,7 @@ async function station(fn, args, label){
       if(data&&data.ok) return data;
       const code=data&&data.error;
       if(code==='pin_invalide'){err='Code PIN incorrect.';continue}
-      toast(STERR[code]||'Action refusée.');return null;
+      toast((errs&&errs[code])||STERR[code]||'Action refusée.');return null;
     }
   }finally{closePin()}
 }
@@ -302,11 +322,10 @@ $('#go').onclick=async()=>{
   start();
 };
 ['#email','#pw','#fn'].forEach(s=>$(s).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#go').click()}}));
-const logout=async()=>{await db.auth.signOut();me=null;perm={};tab='med';sel.clear();editId=null;renId=null;fRen=null;pendingNames=0;show('auth')};
+const logout=async()=>{await db.auth.signOut();me=null;perm={};tab='accueil';H=null;sel.clear();editId=null;renId=null;fRen=null;pendingNames=0;show('auth')};
 $('#out').onclick=logout; $('#pOut').onclick=logout; $('#pRef').onclick=()=>start();
 $('#who').onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab='profil';render()};
 // Clic sur « PharmaHub » : on quitte l'écran consulté et on revient à l'accueil
-// (en attendant l'écran d'accueil, c'est le premier volet accessible)
 $('#home').onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab='accueil';window.scrollTo(0,0);render()};
 
 async function start(){
@@ -322,7 +341,13 @@ async function start(){
   // avec le code PIN et les droits de la personne identifiée.
   if(isPoste()&&perm['commandes/voir']) ['ajouter','modifier','supprimer','valider'].forEach(a=>perm['commandes/'+a]=1);
   show('app');
-  if(!chan) chan=db.channel('cmd').on('postgres_changes',{event:'*',schema:'public',table:'commandes'},()=>{if(CAHIERS[tab]&&editId===null) loadList()}).subscribe();
+  if(!chan){
+    const hRef=()=>{clearTimeout(hRef.t);hRef.t=setTimeout(()=>{if(tab==='accueil'&&$('#hov').hidden) loadAccueil()},400)};
+    chan=db.channel('cmd').on('postgres_changes',{event:'*',schema:'public',table:'commandes'},()=>{if(CAHIERS[tab]&&editId===null) loadList(); else hRef()});
+    ['annonces','objectifs','produits_a_travailler','taches','taches_faites'].forEach(t=>chan.on('postgres_changes',{event:'*',schema:'public',table:t},hRef));
+    chan.subscribe();
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me&&tab==='accueil') hRef()});   // nouveau jour, nouvelles tâches
+  }
   render();
 }
 
@@ -344,12 +369,13 @@ const cleanName=s=>s.trim().replace(/\s+/g,' ');
 /* ---- Navigation ---- */
 function render(){
   const v=can('commandes','voir');
-  const tabs=[['med','Médicaments',v],['para','Parapharmacie',v],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['param','Paramètres',can('parametres','voir')]].filter(t=>t[2]);
+  const tabs=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['param','Paramètres',can('parametres','voir')]].filter(t=>t[2]);
   if(tab!=='profil' && !tabs.some(t=>t[0]===tab)) tab=tabs[0]?.[0];
   $('#nav').innerHTML=tabs.map(t=>`<button data-t="${t[0]}" class="${t[0]===tab?'on':''}">${t[1]}</button>`).join('');
   $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab=b.dataset.t;render()});
   refreshPending();
   if(tab==='profil') viewProfil();
+  else if(tab==='accueil') viewAccueil();
   else if(CAHIERS[tab]) viewCahier();
   else if(tab==='comptes') viewComptes();
   else if(tab==='param') viewParam();
@@ -597,6 +623,280 @@ async function viewFourn(){
       return viewFourn();
     }
   });
+}
+
+/* ---- Accueil : annonces, objectifs, produits à travailler, tâches du jour, alertes ---- */
+let H = null;   // dernières données de l'accueil
+const TZ = 'Africa/Algiers';
+const todayDZ = () => new Intl.DateTimeFormat('en-CA', {timeZone:TZ, year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date());
+const addDays = (s, n) => {const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10)};
+const dowOf = s => new Date(s + 'T00:00:00Z').getUTCDay();
+const dayDiff = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 864e5);
+const fday = s => s ? s.split('-').reverse().join('/') : '';
+const ftime = d => new Date(d).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit', timeZone:TZ});
+const fnum = n => Number(n).toLocaleString('fr-FR', {maximumFractionDigits:2});
+const REPET = {aucune:'Une seule fois', jour:'Tous les jours', semaine:'Toutes les semaines'};
+const TERR = {
+  pas_de_droit:'Cette tâche est assignée à une autre personne.',
+  introuvable:'Cette tâche n’existe plus.',
+  pas_encore:'Cette tâche n’est pas encore à faire.',
+  pas_aujourdhui:'Cette tâche n’est pas à faire aujourd’hui.',
+  non_autorise:'Ce compte doit utiliser un code PIN.'
+};
+function closeHov(){$('#hov').hidden = true; $('#app').inert = false}
+// Fenêtre de saisie générique. fields : [{k,label,type,value,req,max,opts,hint}] ; renvoie {k:valeur} ou null si annulé.
+function askForm(o){return new Promise(res => {
+  const ov = $('#hov'), box = $('#hovFields'), er = $('#hovE');
+  $('#hovT').textContent = o.title; $('#hovOk').textContent = o.ok || 'Enregistrer'; er.textContent = '';
+  box.innerHTML = o.fields.map(f => {
+    const id = 'hf_' + f.k, v = f.value ?? '';
+    if(f.type === 'check') return `<label class="fopt"><input type="checkbox" id="${id}"${f.value ? ' checked' : ''}><span>${esc(f.label)}</span></label>`;
+    let inp;
+    if(f.type === 'textarea') inp = `<textarea id="${id}" rows="3" maxlength="${f.max || 1000}">${esc(v)}</textarea>`;
+    else if(f.type === 'select') inp = `<select id="${id}">${f.opts.map(([val, lab]) => `<option value="${esc(val)}"${String(val) === String(v) ? ' selected' : ''}>${esc(lab)}</option>`).join('')}</select>`;
+    else inp = `<input id="${id}" type="${f.type || 'text'}" value="${esc(v)}"${f.max ? ` maxlength="${f.max}"` : ''}${f.type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ''}>`;
+    return `<label>${esc(f.label)}${inp}${f.hint ? `<small class="mut">${esc(f.hint)}</small>` : ''}</label>`;
+  }).join('');
+  ov.hidden = false; $('#app').inert = true;
+  const first = box.querySelector('input:not([type=checkbox]),textarea,select'); if(first) first.focus();
+  const end = v => {$('#hovf').onsubmit = null; $('#hovX').onclick = null; ov.onkeydown = null; closeHov(); res(v)};
+  $('#hovf').onsubmit = e => {
+    e.preventDefault();
+    const vals = {};
+    for(const f of o.fields){
+      const el = $('#hf_' + f.k); let v;
+      if(f.type === 'check') v = el.checked;
+      else if(f.type === 'number') v = el.value === '' ? null : Number(el.value);
+      else if(f.type === 'textarea') v = el.value.trim() || null;
+      else if(f.type === 'select' || f.type === 'date') v = el.value || null;
+      else v = cleanName(el.value) || null;
+      if(f.req && (v === null || v === '')){er.textContent = f.label + ' : à remplir.'; el.focus(); return}
+      if(f.type === 'number' && v !== null && !Number.isFinite(v)){er.textContent = f.label + ' : nombre invalide.'; el.focus(); return}
+      vals[f.k] = v;
+    }
+    const bad = o.check && o.check(vals); if(bad){er.textContent = bad; return}
+    end(vals);
+  };
+  $('#hovX').onclick = () => end(null);
+  ov.onkeydown = e => {if(e.key === 'Escape'){e.preventDefault(); end(null)}};
+})}
+async function saveRow(table, id, vals, okMsg){
+  const {data, error} = id
+    ? await db.from(table).update(vals).eq('id', id).select('id')
+    : await db.from(table).insert(vals);
+  if(error){toast('Enregistrement impossible : ' + error.message); return false}
+  if(id && !(data || []).length){toast('Action non autorisée avec votre compte.'); return false}
+  toast(okMsg); return true;
+}
+async function deleteRow(table, id, msg, okMsg){
+  if(!confirm(msg)) return false;
+  const {data, error} = await db.from(table).delete().eq('id', id).select('id');
+  if(error){toast('Suppression impossible : ' + error.message); return false}
+  toast((data || []).length ? okMsg : 'Action non autorisée avec votre compte.'); return !!(data || []).length;
+}
+function viewAccueil(){
+  $('#view').innerHTML = '<div class="card mut">Chargement…</div>';
+  loadAccueil();
+}
+async function loadAccueil(){
+  const key = 'accueil'; if(tab !== key) return;
+  const today = todayDZ(), partner = me.role === 'partenaire';
+  const P = {ann: db.from('annonces').select('*').limit(100)};
+  if(!partner){
+    P.obj = db.from('objectifs').select('*').limit(100);
+    P.prod = db.from('produits_a_travailler').select('*').limit(100);
+    P.tac = db.from('taches').select('*').limit(300);
+    P.fait = db.from('taches_faites').select('*').gte('jour', addDays(today, -90)).limit(2000);
+    P.team = db.rpc('team_members');
+    if(can('commandes', 'voir')) P.cmd = db.from('commandes').select('categorie,created_at').eq('statut', 'a_commander').limit(1000);
+    if(can('utilisateurs', 'voir')) P.acc = db.from('profiles').select('id').eq('approved', false);
+    if(can('utilisateurs', 'modifier')) P.nr = db.from('name_requests').select('user_id').eq('status', 'en_attente');
+  }
+  const ks = Object.keys(P), out = await Promise.all(ks.map(k => P[k])), R = {};
+  ks.forEach((k, i) => R[k] = out[i]);
+  if(tab !== key) return;
+  const bad = ks.map(k => R[k].error).find(Boolean);
+  if(bad) return $('#view').innerHTML = `<div class="card t-bad">Lecture impossible : ${esc(bad.message)}<br><small>Avez-vous bien lancé l’étape 6 dans Supabase ?</small></div>`;
+  H = {today, partner, R};
+  drawAccueil();
+}
+// tâche due aujourd'hui ?
+function dueToday(t, today){
+  if(t.date_debut > today) return false;
+  if(t.repetition === 'aucune') return t.date_debut === today;
+  if(t.repetition === 'jour') return true;
+  return dowOf(t.date_debut) === dowOf(today);
+}
+function drawAccueil(){
+  const {today, partner, R} = H, isP = isPoste();
+  const add = !isP && can('accueil', 'ajouter'), mod = !isP && can('accueil', 'modifier'), del = !isP && can('accueil', 'supprimer');
+  const team = (R.team && R.team.data) || [], tname = id => (team.find(m => m.id === id) || {}).full_name;
+  const btn = (a, id, txt, cls) => `<button${cls ? ` class="${cls}"` : ''} data-h="${a}"${id != null ? ` data-id="${id}"` : ''}>${txt}</button>`;
+  const addBtn = a => add ? btn(a, null, '+ Ajouter', 'pri') : '';
+  const sec = (idv, titre, a, body) => `<section class="hsec" id="${idv}"><div class="hh"><h3>${titre}</h3>${addBtn(a)}</div>${body}</section>`;
+  const none = t => `<div class="card mut">${t}</div>`;
+  const cmd = (R.cmd && R.cmd.data) || [];
+  const first = (me.full_name || '').split(' ')[0] || '';
+  const dateTxt = new Date().toLocaleDateString('fr-FR', {weekday:'long', day:'numeric', month:'long', timeZone:TZ});
+  let html = `<div class="card"><div class="hhello"><div><h2 style="margin:0">${isP ? 'Poste de la pharmacie' : 'Bonjour' + (first ? ' ' + esc(first) : '')}</h2><span class="mut">${dateTxt.charAt(0).toUpperCase() + dateTxt.slice(1)}</span></div></div>`;
+  if(R.cmd) html += `<div class="hgo">${Object.entries(CAHIERS).map(([k, c]) => {const n = cmd.filter(r => r.categorie === c.cat).length;
+    return `<button data-go="${k}" style="border-left:6px solid ${c.col}">${c.titre} : ${n ? n + ' à commander' : 'rien à commander'}</button>`}).join('')}</div>`;
+  html += '</div>';
+
+  // ----- Annonces (la pharmacie partenaire ne voit que celles qui lui sont destinées) -----
+  const anns = (R.ann.data || []).slice().sort((a, b) => (b.epingle - a.epingle) || ((b.niveau === 'important') - (a.niveau === 'important')) || (b.created_at > a.created_at ? 1 : -1));
+  const annHtml = anns.map(a => {
+    const ended = a.expire_le && a.expire_le < today;
+    return `<div class="card acard${a.niveau === 'important' ? ' imp' : ''}${ended ? ' old' : ''}"><div class="item"><div><b>${esc(a.titre)}</b>
+      ${a.niveau === 'important' ? ' <span class="tag t-bad">Important</span>' : ''}${a.epingle ? ' <span class="tag t-gray">Épinglée</span>' : ''}${ended ? ' <span class="tag t-gray">Terminée</span>' : ''}
+      <br><small class="mut">Par ${esc(a.auteur_nom || 'inconnu')} le ${fdate(a.created_at, {day:'2-digit', month:'2-digit', year:'numeric'})}${a.expire_le && !ended ? ` · jusqu’au ${fday(a.expire_le)}` : ''}${!partner && a.pour_partenaires ? ' · visible par les partenaires' : ''}</small></div>
+      ${(mod || del) ? `<div class="acts">${mod ? btn('ann-edit', a.id, 'Modifier') : ''}${del ? btn('ann-del', a.id, 'Supprimer', 'danger') : ''}</div>` : ''}</div>
+      ${a.texte ? `<p>${esc(a.texte)}</p>` : ''}</div>`}).join('');
+  if(anns.length || add) html += sec('h-ann', 'Annonces', 'ann-add', annHtml || none('Aucune annonce pour l’instant.'));
+  else if(partner) html += sec('h-ann', 'Annonces', 'ann-add', none('Aucune annonce pour l’instant.'));
+
+  if(!partner){
+    // ----- Alertes automatiques -----
+    const late = (R.tac.data || []).filter(t => t.repetition === 'aucune' && t.date_debut < today && t.date_debut >= addDays(today, -90)
+      && !(R.fait.data || []).some(f => f.tache_id === t.id && f.jour === t.date_debut) && (!t.assigne_a || t.assigne_a === me.id || mod));
+    const alerts = [];
+    if(R.cmd) Object.entries(CAHIERS).forEach(([k, c]) => {
+      const old = cmd.filter(r => r.categorie === c.cat && Date.now() - new Date(r.created_at) > 3 * 864e5).length;
+      if(old) alerts.push({txt:`${old} ${plural(old, 'produit attend', 'produits attendent')} d’être commandé${old > 1 ? 's' : ''} depuis plus de 3 jours (${c.court}).`, go:k});
+    });
+    if(late.length) alerts.push({txt:`${late.length} ${plural(late.length, 'tâche en retard', 'tâches en retard')}.`, scroll:'h-tac'});
+    const na = R.acc ? R.acc.data.length : 0, nn = R.nr ? R.nr.data.length : 0;
+    if(na) alerts.push({txt:`${na} ${plural(na, 'compte attend', 'comptes attendent')} votre validation.`, go:'comptes'});
+    if(nn) alerts.push({txt:`${nn} ${plural(nn, 'demande de changement de nom', 'demandes de changement de nom')} à traiter.`, go:'comptes'});
+    if(alerts.length) html += `<h3>Alertes</h3>` + alerts.map(a => `<div class="card alert item" style="align-items:center"><span>⚠ ${a.txt}</span>${a.go ? `<button data-go="${a.go}">Ouvrir</button>` : `<button data-scroll="${a.scroll}">Voir</button>`}</div>`).join('');
+
+    // ----- À faire aujourd'hui -----
+    const tacs = R.tac.data || [], fait = R.fait.data || [];
+    const doneOf = t => fait.find(f => f.tache_id === t.id && f.jour === (t.repetition === 'aucune' ? t.date_debut : today));
+    const todo = tacs.filter(t => dueToday(t, today)), lateAll = late;
+    const rank = t => (t.assigne_a === me.id ? 0 : !t.assigne_a ? 1 : 2);
+    const sortT = (a, b) => (!!doneOf(a) - !!doneOf(b)) || (rank(a) - rank(b)) || (a.id - b.id);
+    const taskRow = (t, isLate) => {
+      const d = doneOf(t), mine = !t.assigne_a || t.assigne_a === me.id || mod;
+      const who = !t.assigne_a ? 'Toute l’équipe' : t.assigne_a === me.id ? 'Pour vous' : 'Pour ' + esc(tname(t.assigne_a) || 'une autre personne');
+      const canUntick = isP || (d && (d.fait_par === me.id || mod));
+      const dis = isP ? '' : (d ? (canUntick ? '' : ' disabled') : (mine ? '' : ' disabled'));
+      return `<div class="card task${d ? ' done' : ''}"><input type="checkbox" data-tick="${t.id}"${d ? ' checked' : ''}${dis} aria-label="Tâche faite : ${esc(t.titre)}">
+        <div class="grow"><b>${esc(t.titre)}</b>${isLate && !d ? ` <span class="tag t-warn">En retard depuis le ${fday(t.date_debut)}</span>` : ''}<br>
+        <small class="mut">${who}${t.repetition !== 'aucune' ? ' · ' + REPET[t.repetition].toLowerCase() : ''}</small>${t.detail ? `<br><small>${esc(t.detail)}</small>` : ''}
+        ${d ? `<br><small class="t-ok">✓ Fait par ${esc(d.fait_par_nom || 'inconnu')} à ${ftime(d.fait_le)}</small>` : ''}</div>
+        ${(mod || del) ? `<div class="acts">${mod ? btn('tac-edit', t.id, 'Modifier') : ''}${del ? btn('tac-del', t.id, 'Supprimer', 'danger') : ''}</div>` : ''}</div>`;
+    };
+    const nbDone = todo.filter(doneOf).length;
+    let tHtml = '';
+    if(isP) tHtml += '<div class="card station"><small class="mut">Cochez une tâche : votre code PIN personnel sera demandé.</small></div>';
+    if(lateAll.length) tHtml += `<div class="tsub">En retard</div>` + lateAll.sort(sortT).map(t => taskRow(t, true)).join('');
+    if(todo.length) tHtml += (lateAll.length ? '<div class="tsub">Aujourd’hui</div>' : '') + todo.sort(sortT).map(t => taskRow(t, false)).join('');
+    if(mod || del) tHtml += `<details style="margin:.6rem 0"><summary class="mut" style="cursor:pointer">Toutes les tâches programmées (${tacs.length})</summary>${tacs.length ? tacs.slice().sort((a, b) => a.id - b.id).map(t => `<div class="card item"><div><b>${esc(t.titre)}</b><br><small class="mut">${!t.assigne_a ? 'Toute l’équipe' : 'Pour ' + esc(tname(t.assigne_a) || 'une autre personne')} · ${REPET[t.repetition].toLowerCase()} · à partir du ${fday(t.date_debut)}</small></div><div class="acts">${mod ? btn('tac-edit', t.id, 'Modifier') : ''}${del ? btn('tac-del', t.id, 'Supprimer', 'danger') : ''}</div></div>`).join('') : none('Aucune tâche.')}</details>`;
+    const tTitle = 'À faire aujourd’hui' + (todo.length ? ` <small class="mut" style="font-family:system-ui">(${nbDone}/${todo.length})</small>` : '');
+    if(todo.length || lateAll.length || add) html += sec('h-tac', tTitle, 'tac-add', tHtml || none('Rien à faire pour aujourd’hui.'));
+
+    // ----- Objectifs -----
+    const objs = (R.obj.data || []).slice().sort((a, b) => (b.actif - a.actif) || (b.created_at > a.created_at ? 1 : -1));
+    const objHtml = objs.map(o => {
+      const cible = o.cible == null ? null : Number(o.cible), act = Number(o.actuel), pct = cible ? Math.round(act / cible * 100) : null;
+      const left = o.echeance ? dayDiff(today, o.echeance) : null;
+      return `<div class="card acard${o.actif ? '' : ' old'}"><div class="item"><div><b>${esc(o.titre)}</b>${o.actif ? '' : ' <span class="tag t-gray">Archivé</span>'}${pct !== null && pct >= 100 ? ' <span class="tag t-ok">✓ Atteint</span>' : ''}</div>
+        ${mod ? `<div class="acts">${btn('obj-upd', o.id, 'Mettre à jour')}${btn('obj-edit', o.id, 'Modifier')}${btn('obj-arch', o.id, o.actif ? 'Archiver' : 'Réactiver')}${del ? btn('obj-del', o.id, 'Supprimer', 'danger') : ''}</div>` : ''}</div>
+        ${cible ? `<div class="pbar${pct >= 100 ? ' ok' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(pct, 100)}" aria-label="${esc(o.titre)}"><i style="width:${Math.min(pct, 100)}%"></i></div>` : ''}
+        <small>${fnum(act)}${cible ? ' / ' + fnum(cible) : ''}${o.unite ? ' ' + esc(o.unite) : ''}${pct !== null ? ` (${pct} %)` : ''}</small>
+        ${o.echeance ? `<br><small class="mut">${left < 0 ? 'Échéance dépassée (' + fday(o.echeance) + ')' : left === 0 ? 'Échéance : aujourd’hui' : `Jusqu’au ${fday(o.echeance)} · encore ${left} ${plural(left, 'jour', 'jours')}`}</small>` : ''}</div>`}).join('');
+    if(objs.length || add) html += sec('h-obj', 'Objectifs', 'obj-add', objHtml || none('Aucun objectif pour l’instant.'));
+
+    // ----- Produits à travailler -----
+    const prods = (R.prod.data || []).slice().sort((a, b) => (b.created_at > a.created_at ? 1 : -1));
+    const prodHtml = prods.map(p => {
+      const ended = p.jusqu_au && p.jusqu_au < today;
+      return `<div class="card acard${ended ? ' old' : ''}"><div class="item"><div><b>${esc(p.nom)}</b>${ended ? ' <span class="tag t-gray">Terminé</span>' : ''}${p.note ? `<br><small>${esc(p.note)}</small>` : ''}${p.jusqu_au && !ended ? `<br><small class="mut">Jusqu’au ${fday(p.jusqu_au)}</small>` : ''}</div>
+        ${(mod || del) ? `<div class="acts">${mod ? btn('prod-edit', p.id, 'Modifier') : ''}${del ? btn('prod-del', p.id, 'Supprimer', 'danger') : ''}</div>` : ''}</div></div>`}).join('');
+    if(prods.length || add) html += sec('h-prod', 'Produits à travailler', 'prod-add', prodHtml || none('Aucun produit à mettre en avant pour l’instant.'));
+
+    if(!anns.length && !todo.length && !lateAll.length && !objs.length && !prods.length && !alerts.length && !add)
+      html += none('Rien à signaler pour l’instant.');
+  }
+  $('#view').innerHTML = html;
+  const v = $('#view');
+  v.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {sel.clear(); editId = null; tab = b.dataset.go; window.scrollTo(0, 0); render()});
+  v.querySelectorAll('[data-scroll]').forEach(b => b.onclick = () => {const e = document.getElementById(b.dataset.scroll); if(e) e.scrollIntoView({behavior:'smooth', block:'start'})});
+  v.querySelectorAll('[data-h]').forEach(b => b.onclick = () => homeAction(b.dataset.h, b.dataset.id ? Number(b.dataset.id) : null));
+  v.querySelectorAll('[data-tick]').forEach(c => c.onchange = () => tickTache(Number(c.dataset.tick), c.checked));
+}
+async function tickTache(id, fait){
+  const t = ((H.R.tac && H.R.tac.data) || []).find(x => x.id === id), lab = (fait ? 'Cocher « ' : 'Décocher « ') + (t ? t.titre : '') + ' »';
+  let r;
+  if(isPoste()) r = await station('station_set_tache_faite', {p_tache:id, p_fait:fait}, lab, TERR);
+  else{
+    const {data, error} = await db.rpc('set_tache_faite', {p_tache:id, p_fait:fait});
+    if(error) toast('Action impossible : ' + error.message);
+    else if(!data.ok) toast(TERR[data.error] || 'Action refusée.');
+    else r = data;
+  }
+  if(r) toast((fait ? 'Tâche cochée' : 'Tâche décochée') + (isPoste() && r.user_name ? ' par ' + r.user_name : '') + '.');
+  loadAccueil();
+}
+async function homeAction(a, id){
+  const R = H.R, today = H.today;
+  const find = k => ((R[k] && R[k].data) || []).find(x => x.id === id);
+  let done = false;   // (réservé : on recharge toujours l'accueil à la fin)
+  if(a === 'ann-add' || a === 'ann-edit'){
+    const x = a === 'ann-edit' ? find('ann') : null; if(a === 'ann-edit' && !x) return loadAccueil();
+    const v = await askForm({title: x ? 'Modifier l’annonce' : 'Nouvelle annonce', fields:[
+      {k:'titre', label:'Titre', value:x && x.titre, req:true, max:100},
+      {k:'texte', label:'Texte (facultatif)', type:'textarea', value:x && x.texte, max:1000},
+      {k:'niveau', label:'Importance', type:'select', value:x ? x.niveau : 'normal', opts:[['normal', 'Normale'], ['important', 'Importante (en rouge)']]},
+      {k:'epingle', label:'Épingler en haut de la liste', type:'check', value:x && x.epingle},
+      {k:'expire_le', label:'Masquer après le (facultatif)', type:'date', value:x && x.expire_le, hint:'Après cette date, l’annonce disparaît pour l’équipe.'},
+      {k:'pour_partenaires', label:'Visible aussi par les pharmacies partenaires', type:'check', value:x && x.pour_partenaires}]});
+    if(v) done = await saveRow('annonces', x && x.id, v, x ? 'Annonce modifiée.' : 'Annonce publiée.');
+  }else if(a === 'ann-del'){
+    const x = find('ann'); if(x) done = await deleteRow('annonces', id, `Supprimer l’annonce « ${x.titre} » ?`, 'Annonce supprimée.');
+  }else if(a === 'obj-add' || a === 'obj-edit'){
+    const x = a === 'obj-edit' ? find('obj') : null; if(a === 'obj-edit' && !x) return loadAccueil();
+    const v = await askForm({title: x ? 'Modifier l’objectif' : 'Nouvel objectif', fields:[
+      {k:'titre', label:'Objectif', value:x && x.titre, req:true, max:100},
+      {k:'cible', label:'À atteindre (facultatif)', type:'number', value:x && x.cible, hint:'Par exemple 30. Sans nombre, l’objectif s’affiche sans barre.'},
+      {k:'actuel', label:'Déjà atteint', type:'number', value:x ? x.actuel : 0},
+      {k:'unite', label:'Unité (facultatif)', value:x && x.unite, max:20, hint:'Par exemple : boîtes, DA, %'},
+      {k:'echeance', label:'Date limite (facultatif)', type:'date', value:x && x.echeance}],
+      check:v => (v.cible !== null && v.cible <= 0) ? 'Le nombre à atteindre doit être supérieur à 0.' : (v.actuel === null || v.actuel < 0) ? 'Indiquez ce qui est déjà atteint (0 ou plus).' : ''});
+    if(v) done = await saveRow('objectifs', x && x.id, v, x ? 'Objectif modifié.' : 'Objectif ajouté.');
+  }else if(a === 'obj-upd'){
+    const x = find('obj'); if(!x) return loadAccueil();
+    const v = await askForm({title:'Mettre à jour : ' + x.titre, ok:'Mettre à jour', fields:[{k:'actuel', label:'Déjà atteint' + (x.unite ? ' (' + x.unite + ')' : ''), type:'number', value:x.actuel}],
+      check:v => (v.actuel === null || v.actuel < 0) ? 'Indiquez un nombre (0 ou plus).' : ''});
+    if(v) done = await saveRow('objectifs', x.id, v, 'Objectif mis à jour.');
+  }else if(a === 'obj-arch'){
+    const x = find('obj'); if(x) done = await saveRow('objectifs', x.id, {actif:!x.actif}, x.actif ? 'Objectif archivé.' : 'Objectif réactivé.');
+  }else if(a === 'obj-del'){
+    const x = find('obj'); if(x) done = await deleteRow('objectifs', id, `Supprimer l’objectif « ${x.titre} » ?`, 'Objectif supprimé.');
+  }else if(a === 'prod-add' || a === 'prod-edit'){
+    const x = a === 'prod-edit' ? find('prod') : null; if(a === 'prod-edit' && !x) return loadAccueil();
+    const v = await askForm({title: x ? 'Modifier le produit' : 'Produit à travailler', fields:[
+      {k:'nom', label:'Produit', value:x && x.nom, req:true, max:100},
+      {k:'note', label:'Note (facultatif)', value:x && x.note, max:200, hint:'Par exemple : à proposer avec chaque ordonnance.'},
+      {k:'jusqu_au', label:'Jusqu’au (facultatif)', type:'date', value:x && x.jusqu_au}]});
+    if(v) done = await saveRow('produits_a_travailler', x && x.id, v, x ? 'Produit modifié.' : 'Produit ajouté.');
+  }else if(a === 'prod-del'){
+    const x = find('prod'); if(x) done = await deleteRow('produits_a_travailler', id, `Retirer « ${x.nom} » de la liste ?`, 'Produit retiré.');
+  }else if(a === 'tac-add' || a === 'tac-edit'){
+    const x = a === 'tac-edit' ? find('tac') : null; if(a === 'tac-edit' && !x) return loadAccueil();
+    const team = ((R.team && R.team.data) || []);
+    const v = await askForm({title: x ? 'Modifier la tâche' : 'Nouvelle tâche', fields:[
+      {k:'titre', label:'Tâche', value:x && x.titre, req:true, max:120},
+      {k:'detail', label:'Précisions (facultatif)', value:x && x.detail, max:300},
+      {k:'assigne_a', label:'Pour qui ?', type:'select', value:x ? (x.assigne_a || '') : '', opts:[['', 'Toute l’équipe'], ...team.map(m => [m.id, m.full_name || '(sans nom)'])]},
+      {k:'repetition', label:'Répétition', type:'select', value:x ? x.repetition : 'aucune', opts:Object.entries(REPET)},
+      {k:'date_debut', label:'Date (ou début de la répétition)', type:'date', value:x ? x.date_debut : today, req:true, hint:'Pour « Toutes les semaines », le jour de la semaine est celui de cette date.'}]});
+    if(v){ v.assigne_a = v.assigne_a || null; done = await saveRow('taches', x && x.id, v, x ? 'Tâche modifiée.' : 'Tâche ajoutée.'); }
+  }else if(a === 'tac-del'){
+    const x = find('tac'); if(x) done = await deleteRow('taches', id, `Supprimer la tâche « ${x.titre} » ?` + (x.repetition !== 'aucune' ? '\nElle ne sera plus proposée les jours suivants.' : ''), 'Tâche supprimée.');
+  }
+  loadAccueil();
 }
 
 /* ---- Comptes ---- */
