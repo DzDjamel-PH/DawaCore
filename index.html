@@ -75,6 +75,13 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 .pbar{height:.75rem;background:var(--bg);border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:.45rem 0 .2rem}.pbar>i{display:block;height:100%;background:var(--pri)}.pbar.ok>i{background:var(--ok)}
 .task{display:flex;gap:.8rem;align-items:flex-start;flex-wrap:wrap}.task .acts{flex:1 0 100%;padding-left:2.15rem}.task .grow{flex:1;min-width:0;overflow-wrap:anywhere}.task.done b{text-decoration:line-through;opacity:.7}.task input[type=checkbox]{margin-top:.15rem}
 .tsub{font-weight:600;color:var(--mut);margin:.7rem 0 .2rem;font-size:.9rem}
+.rem{border-left:6px solid var(--warn)}.rem.closed{border-left-color:var(--ok)}
+.rrow{display:flex;justify-content:space-between;align-items:center;gap:.5rem .8rem;flex-wrap:wrap;padding:.4rem 0;border-top:1px solid var(--line)}
+.rrow .rl{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere}.rrow .rr{text-align:right;margin-left:auto}
+.rrow .acts button{padding:.3rem .6rem}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rfilt{display:flex;gap:.4rem;flex-wrap:wrap;margin:.6rem 0}
+.amt2{display:flex;gap:.4rem}.amt2 select{width:5.2rem;flex:none}
 </style>
 </head>
 <body>
@@ -369,7 +376,7 @@ const cleanName=s=>s.trim().replace(/\s+/g,' ');
 /* ---- Navigation ---- */
 function render(){
   const v=can('commandes','voir');
-  const tabs=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['param','Paramètres',can('parametres','voir')]].filter(t=>t[2]);
+  const tabs=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['remises','Remises',can('remises','voir')&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['param','Paramètres',can('parametres','voir')]].filter(t=>t[2]);
   if(tab!=='profil' && !tabs.some(t=>t[0]===tab)) tab=tabs[0]?.[0];
   $('#nav').innerHTML=tabs.map(t=>`<button data-t="${t[0]}" class="${t[0]===tab?'on':''}">${t[1]}</button>`).join('');
   $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab=b.dataset.t;render()});
@@ -377,6 +384,7 @@ function render(){
   if(tab==='profil') viewProfil();
   else if(tab==='accueil') viewAccueil();
   else if(CAHIERS[tab]) viewCahier();
+  else if(tab==='remises') viewRemises();
   else if(tab==='comptes') viewComptes();
   else if(tab==='param') viewParam();
   else $('#view').innerHTML='<div class="card">Aucun volet n’est encore accessible avec votre compte. Demandez au propriétaire de vous accorder des droits.</div>';
@@ -650,6 +658,8 @@ function askForm(o){return new Promise(res => {
   $('#hovT').textContent = o.title; $('#hovOk').textContent = o.ok || 'Enregistrer'; er.textContent = '';
   box.innerHTML = o.fields.map(f => {
     const id = 'hf_' + f.k, v = f.value ?? '';
+    if(f.type === 'sep') return `<div class="fgrp">${esc(f.label)}</div>${f.hint ? `<small class="mut">${esc(f.hint)}</small>` : ''}`;
+    if(f.type === 'amount') return `<label>${esc(f.label)}<span class="amt2"><input id="${id}" type="number" min="0" step="any" inputmode="decimal" value="${esc(v)}" placeholder="Aucune"><select id="${id}_u" aria-label="Unité">${[['montant', 'DA'], ['pourcentage', '%']].map(([a, b]) => `<option value="${a}"${a === (f.unit || 'montant') ? ' selected' : ''}>${b}</option>`).join('')}</select></span>${f.hint ? `<small class="mut">${esc(f.hint)}</small>` : ''}</label>`;
     if(f.type === 'check') return `<label class="fopt"><input type="checkbox" id="${id}"${f.value ? ' checked' : ''}><span>${esc(f.label)}</span></label>`;
     let inp;
     if(f.type === 'textarea') inp = `<textarea id="${id}" rows="3" maxlength="${f.max || 1000}">${esc(v)}</textarea>`;
@@ -664,14 +674,16 @@ function askForm(o){return new Promise(res => {
     e.preventDefault();
     const vals = {};
     for(const f of o.fields){
+      if(f.type === 'sep') continue;
       const el = $('#hf_' + f.k); let v;
+      if(f.type === 'amount'){vals[f.k + '_u'] = $('#hf_' + f.k + '_u').value}
       if(f.type === 'check') v = el.checked;
-      else if(f.type === 'number') v = el.value === '' ? null : Number(el.value);
+      else if(f.type === 'number' || f.type === 'amount') v = el.value === '' ? null : Number(el.value);
       else if(f.type === 'textarea') v = el.value.trim() || null;
       else if(f.type === 'select' || f.type === 'date') v = el.value || null;
       else v = cleanName(el.value) || null;
       if(f.req && (v === null || v === '')){er.textContent = f.label + ' : à remplir.'; el.focus(); return}
-      if(f.type === 'number' && v !== null && !Number.isFinite(v)){er.textContent = f.label + ' : nombre invalide.'; el.focus(); return}
+      if((f.type === 'number' || f.type === 'amount') && v !== null && !Number.isFinite(v)){er.textContent = f.label + ' : nombre invalide.'; el.focus(); return}
       vals[f.k] = v;
     }
     const bad = o.check && o.check(vals); if(bad){er.textContent = bad; return}
@@ -708,6 +720,7 @@ async function loadAccueil(){
     P.tac = db.from('taches').select('*').limit(300);
     P.fait = db.from('taches_faites').select('*').gte('jour', addDays(today, -90)).limit(2000);
     P.team = db.rpc('team_members');
+    if(can('remises', 'voir')) P.rem = db.from('remise_operations').select('id').eq('statut', 'en_cours').limit(1000);
     if(can('commandes', 'voir')) P.cmd = db.from('commandes').select('categorie,created_at').eq('statut', 'a_commander').limit(1000);
     if(can('utilisateurs', 'voir')) P.acc = db.from('profiles').select('id').eq('approved', false);
     if(can('utilisateurs', 'modifier')) P.nr = db.from('name_requests').select('user_id').eq('status', 'en_attente');
@@ -715,7 +728,7 @@ async function loadAccueil(){
   const ks = Object.keys(P), out = await Promise.all(ks.map(k => P[k])), R = {};
   ks.forEach((k, i) => R[k] = out[i]);
   if(tab !== key) return;
-  const bad = ks.map(k => R[k].error).find(Boolean);
+  const bad = ks.filter(k => k !== 'rem').map(k => R[k].error).find(Boolean);   // « rem » : facultatif (étape 7)
   if(bad) return $('#view').innerHTML = `<div class="card t-bad">Lecture impossible : ${esc(bad.message)}<br><small>Avez-vous bien lancé l’étape 6 dans Supabase ?</small></div>`;
   H = {today, partner, R};
   drawAccueil();
@@ -741,6 +754,7 @@ function drawAccueil(){
   let html = `<div class="card"><div class="hhello"><div><h2 style="margin:0">${isP ? 'Poste de la pharmacie' : 'Bonjour' + (first ? ' ' + esc(first) : '')}</h2><span class="mut">${dateTxt.charAt(0).toUpperCase() + dateTxt.slice(1)}</span></div></div>`;
   if(R.cmd) html += `<div class="hgo">${Object.entries(CAHIERS).map(([k, c]) => {const n = cmd.filter(r => r.categorie === c.cat).length;
     return `<button data-go="${k}" style="border-left:6px solid ${c.col}">${c.titre} : ${n ? n + ' à commander' : 'rien à commander'}</button>`}).join('')}</div>`;
+  if(R.rem && !R.rem.error && !isP) html += `<div class="hgo" style="margin-top:.4rem"><button data-go="remises" style="border-left:6px solid var(--warn)">Remises : ${R.rem.data.length ? R.rem.data.length + ' ' + plural(R.rem.data.length, 'opération en cours', 'opérations en cours') : 'aucune opération en cours'}</button></div>`;
   html += '</div>';
 
   // ----- Annonces (la pharmacie partenaire ne voit que celles qui lui sont destinées) -----
@@ -897,6 +911,186 @@ async function homeAction(a, id){
     const x = find('tac'); if(x) done = await deleteRow('taches', id, `Supprimer la tâche « ${x.titre} » ?` + (x.repetition !== 'aucune' ? '\nElle ne sera plus proposée les jours suivants.' : ''), 'Tâche supprimée.');
   }
   loadAccueil();
+}
+
+/* ---- Suivi des remises (étape 7) ---- */
+let RM = null, rmChan = null, rmFilter = 'en_cours', rmQ = '';
+const RMERR = {
+  pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', introuvable:'Cette opération n’existe plus.',
+  cloturee:'Cette opération est clôturée : rouvrez-la pour la modifier.', deja_cloturee:'Cette opération est déjà clôturée.', pas_cloturee:'Cette opération n’est pas clôturée.',
+  laboratoire_invalide:'Choisissez un laboratoire de la liste.', grossiste_invalide:'Choisissez un grossiste de la liste.',
+  parts_invalides:'Vérifiez les remises : une valeur supérieure à 0 (et 100 % au plus).', donnees_invalides:'Données invalides : vérifiez la référence et les montants.',
+  recu_manquant:'Pour chaque remise, indiquez le numéro de l’avoir (ou du bon) et/ou le montant reçu.',
+  aucune_facture:'Ajoutez d’abord au moins une facture : une remise en pourcentage se calcule sur leur total net.'};
+// les 4 façons dont une remise peut arriver : (qui, sous quelle forme)
+const RSLOTS = [['laboratoire', 'avoir_financier', 'Laboratoire – avoir financier sur facture'], ['laboratoire', 'bon_achat', 'Laboratoire – bon d’achat'],
+                ['grossiste', 'avoir_financier', 'Grossiste – avoir financier sur facture'], ['grossiste', 'bon_achat', 'Grossiste – bon d’achat']];
+const RFORME = {avoir_financier:'avoir financier', bon_achat:'bon d’achat'};
+const RSRC = {laboratoire:'Laboratoire', grossiste:'Grossiste'};
+const da = n => fnum(n) + ' DA';
+function viewRemises(){
+  $('#view').innerHTML = `<h2>Suivi des remises</h2>
+    <div id="rhead"></div><div id="rlist"><div class="card mut">Chargement…</div></div>`;
+  if(!rmChan){
+    rmChan = db.channel('rem');
+    ['remise_operations', 'remise_parts', 'remise_factures'].forEach(t => rmChan.on('postgres_changes', {event:'*', schema:'public', table:t}, () => {
+      clearTimeout(viewRemises.t); viewRemises.t = setTimeout(() => {if(tab === 'remises' && $('#hov').hidden) loadRemises()}, 400)}));
+    rmChan.subscribe();
+  }
+  loadRemises();
+}
+async function loadRemises(){
+  if(tab !== 'remises') return;
+  const [o, p, f, fo] = await Promise.all([
+    db.from('remise_operations').select('*').order('date_commande', {ascending:false}).order('id', {ascending:false}).limit(500),
+    db.from('remise_parts').select('*').order('id').limit(2500),
+    db.from('remise_factures').select('*').order('date_facture', {nullsFirst:false}).order('id').limit(4000),
+    loadFourn()]);
+  if(tab !== 'remises') return;
+  const bad = o.error || p.error || f.error || fo.error;
+  if(bad) return $('#view').innerHTML = `<h2>Suivi des remises</h2><div class="card t-bad">Lecture impossible : ${esc(bad.message)}<br><small>Avez-vous bien lancé l’étape 7 dans Supabase ?</small></div>`;
+  const slot = x => RSLOTS.findIndex(r => r[0] === x.source && r[1] === x.forme);
+  RM = {ops:o.data || [], parts:(p.data || []).slice().sort((x, y) => slot(x) - slot(y) || x.id - y.id),
+        facts:(f.data || []).slice().sort((x, y) => String(x.date_facture || '').localeCompare(String(y.date_facture || '')) || x.id - y.id)};
+  drawRemises();
+}
+const rmFacts = id => RM.facts.filter(f => f.operation_id === id);
+const rmTotal = id => rmFacts(id).reduce((t, f) => t + Number(f.montant_net), 0);
+// montant attendu d'une part : figé à la clôture, sinon calculé sur le total net des factures reçues jusque-là
+const rmAttendu = (p, total) => p.attendu_final != null ? Number(p.attendu_final) : p.mode === 'pourcentage' ? Math.round(Number(p.valeur) * total + 1e-6) / 100 : Number(p.valeur);
+const rmCalc = p => p.mode === 'pourcentage' ? fnum(p.valeur) + ' % du total net' : 'montant fixe';
+function drawRemises(){
+  const add = can('remises', 'ajouter');
+  const hadFocus = document.activeElement && document.activeElement.id === 'rq', caret = hadFocus ? document.activeElement.selectionStart : 0;
+  const ops = RM.ops, open = ops.filter(o => o.statut === 'en_cours');
+  const attOpen = open.reduce((t, o) => {const tot = rmTotal(o.id); return t + RM.parts.filter(p => p.operation_id === o.id).reduce((u, p) => u + rmAttendu(p, tot), 0)}, 0);
+  const cnt = {en_cours:open.length, cloturee:ops.length - open.length, tout:ops.length};
+  $('#rhead').innerHTML = `
+    <div class="card"><div class="item" style="align-items:center"><div>${open.length
+        ? `<b>${open.length} ${plural(open.length, 'opération en cours', 'opérations en cours')}</b><br><small class="mut">Remises attendues : <span class="num">${da(attOpen)}</span> (calculées sur les factures reçues jusqu’ici)</small>`
+        : '<b>Aucune opération en cours</b>'}</div>
+      ${add ? '<button class="pri" data-r="op-add">+ Nouvelle opération</button>' : ''}</div></div>
+    <div class="rfilt">${[['en_cours', 'En cours'], ['cloturee', 'Clôturées'], ['tout', 'Toutes']].map(([k, l]) => `<button data-rf="${k}" class="${rmFilter === k ? 'on' : ''}">${l} (${cnt[k]})</button>`).join('')}</div>
+    <input id="rq" type="search" placeholder="Chercher (référence, laboratoire, grossiste)" aria-label="Chercher une opération" value="${esc(rmQ)}">`;
+  $('#rhead').querySelectorAll('[data-r]').forEach(b => b.onclick = () => remAction(b.dataset.r, null));
+  $('#rhead').querySelectorAll('[data-rf]').forEach(b => b.onclick = () => {rmFilter = b.dataset.rf; drawRemises()});
+  $('#rq').oninput = e => {rmQ = e.target.value; drawRemList()};
+  if(hadFocus){$('#rq').focus(); try{$('#rq').setSelectionRange(caret, caret)}catch(e){}}
+  drawRemList();
+}
+function drawRemList(){
+  const add = can('remises', 'ajouter'), mod = can('remises', 'modifier'), val = can('remises', 'valider'), del = can('remises', 'supprimer');
+  const q = rmQ.trim().toLowerCase();
+  const list = RM.ops.filter(o => (rmFilter === 'tout' || o.statut === rmFilter) &&
+    (!q || [o.reference, nomF(o.laboratoire_id), nomF(o.grossiste_id), o.note].some(x => String(x || '').toLowerCase().includes(q))));
+  const b = (a, id, t, c) => `<button${c ? ` class="${c}"` : ''} data-r="${a}" data-id="${id}">${t}</button>`;
+  $('#rlist').innerHTML = list.map(o => {
+    const closed = o.statut === 'cloturee', facts = rmFacts(o.id), total = rmTotal(o.id), parts = RM.parts.filter(p => p.operation_id === o.id);
+    const partsHtml = parts.map(p => {
+      const att = rmAttendu(p, total), rec = p.recu_montant == null ? null : Number(p.recu_montant);
+      const right = `<span class="num">${da(att)}</span><br><small class="mut">attendu</small>`;
+      let extra = '';
+      if(closed){
+        const diff = rec == null ? null : Math.round((rec - att) * 100) / 100;
+        extra = `<br><small>${p.recu_reference ? `N° ${esc(p.recu_reference)}` : ''}${p.recu_reference && rec != null ? ' · ' : ''}${rec != null ? `reçu : <span class="num">${da(rec)}</span>` : ''}</small>` +
+          (diff !== null ? (Math.abs(diff) < 0.5 ? ' <span class="tag t-ok">conforme</span>' : ` <span class="tag ${diff < 0 ? 't-bad' : 't-warn'}">${diff < 0 ? 'manque ' + da(-diff) : 'en plus ' + da(diff)}</span>`) : '');
+      }
+      return `<div class="rrow"><div class="rl"><b>${RSRC[p.source]}</b> – ${RFORME[p.forme]}<br><small class="mut">${rmCalc(p)}</small>${extra}</div><div class="rr">${right}</div></div>`;
+    }).join('');
+    const factsHtml = facts.map(f => `<div class="rrow"><div class="rl">Facture <b>${esc(f.numero)}</b>${f.date_facture ? `<br><small class="mut">du ${fday(f.date_facture)}</small>` : ''}</div>
+      <div class="rr"><span class="num">${da(f.montant_net)}</span></div>
+      ${!closed && mod ? `<div class="acts">${b('fa-edit', f.id, 'Modifier')}${b('fa-del', f.id, 'Retirer', 'danger')}</div>` : ''}</div>`).join('');
+    return `<div class="card rem${closed ? ' closed' : ''}">
+      <div class="item"><div><b>${esc(o.reference)}</b> <span class="tag ${closed ? 't-ok' : 't-warn'}">${closed ? 'Clôturée' : 'En cours'}</span>
+        <br><small class="mut">${esc(nomF(o.laboratoire_id) || 'Laboratoire ?')} · via ${esc(nomF(o.grossiste_id) || 'grossiste ?')} · commande du ${fday(o.date_commande)}${o.auteur_nom ? ' · par ' + esc(o.auteur_nom) : ''}</small>
+        ${closed && o.cloture_le ? `<br><small class="mut">Clôturée le ${fdate(o.cloture_le, {day:'2-digit', month:'2-digit', year:'numeric'})}${o.cloture_par_nom ? ' par ' + esc(o.cloture_par_nom) : ''}</small>` : ''}
+        ${o.note ? `<br><small>${esc(o.note)}</small>` : ''}</div>
+        <div class="acts">${!closed && val ? b('op-close', o.id, 'Clôturer', 'pri') : ''}${closed && val ? b('op-open', o.id, 'Rouvrir') : ''}${!closed && mod ? b('op-edit', o.id, 'Modifier') : ''}${del ? b('op-del', o.id, 'Supprimer', 'danger') : ''}</div></div>
+      <div class="tsub">Factures reçues${facts.length ? ` (${facts.length})` : ''}</div>
+      ${factsHtml || '<div class="rrow mut">Aucune facture enregistrée.</div>'}
+      <div class="rrow"><div class="rl"><b>Total net</b></div><div class="rr"><b class="num">${da(total)}</b></div>${!closed && add ? `<div class="acts">${b('fa-add', o.id, '+ Facture', 'pri')}</div>` : ''}</div>
+      <div class="tsub">Remises ${closed ? '' : 'attendues '}(${parts.length})</div>${partsHtml}</div>`;
+  }).join('') || `<div class="card mut">${RM.ops.length ? 'Aucune opération ne correspond.' : 'Aucune opération pour l’instant.' + (can('remises', 'ajouter') ? ' Créez-en une avec « + Nouvelle opération ».' : '')}</div>`;
+  $('#rlist').querySelectorAll('[data-r]').forEach(x => x.onclick = () => remAction(x.dataset.r, Number(x.dataset.id)));
+}
+async function remRpc(fn, args, okMsg){
+  const {data, error} = await db.rpc(fn, args);
+  if(error){toast('Action impossible : ' + error.message); return false}
+  if(!data || !data.ok){toast(RMERR[data && data.error] || 'Action refusée.'); return false}
+  toast(okMsg); return true;
+}
+async function remAction(a, id){
+  const op = id != null && a.startsWith('op-') ? RM.ops.find(o => o.id === id) : null;
+  const fa = id != null && a.startsWith('fa-') && a !== 'fa-add' ? RM.facts.find(f => f.id === id) : null;
+  const opF = a === 'fa-add' ? RM.ops.find(o => o.id === id) : fa ? RM.ops.find(o => o.id === fa.operation_id) : null;
+  if((a !== 'op-add' && ((a.startsWith('op-') && !op) || (a === 'fa-add' && !opF) || (a.startsWith('fa-') && a !== 'fa-add' && !fa)))) return loadRemises();
+  if(a === 'op-add' || a === 'op-edit'){
+    const labs = fourn.filter(f => f.type === 'laboratoire' && (f.actif || (op && f.id === op.laboratoire_id)));
+    const gros = fourn.filter(f => f.type === 'grossiste' && (f.actif || (op && f.id === op.grossiste_id)));
+    if(!labs.length || !gros.length) return toast('Il faut au moins un laboratoire et un grossiste dans la liste (Paramètres).');
+    const cur = op ? RM.parts.filter(p => p.operation_id === op.id) : [];
+    const fields = [
+      {k:'reference', label:'Référence de l’opération', value:op && op.reference, req:true, max:100, hint:'Par exemple le numéro du bon de commande spécial.'},
+      {k:'lab', label:'Laboratoire', type:'select', value:op ? op.laboratoire_id : '', req:true, opts:[['', 'Choisir…'], ...labs.map(l => [l.id, l.nom])]},
+      {k:'gro', label:'Grossiste (où la commande est passée)', type:'select', value:op ? op.grossiste_id : '', req:true, opts:[['', 'Choisir…'], ...gros.map(l => [l.id, l.nom])]},
+      {k:'date', label:'Date de la commande', type:'date', value:op ? op.date_commande : todayDZ(), req:true},
+      {k:'note', label:'Note (facultatif)', value:op && op.note, max:300},
+      {k:'s0', type:'sep', label:'Remises prévues', hint:'Remplissez seulement celles qui existent, en DA ou en % du total net des factures. Laissez vide les autres.'}];
+    RSLOTS.forEach(([src, forme, lab], i) => {
+      const p = cur.find(x => x.source === src && x.forme === forme);
+      fields.push({k:'p' + i, type:'amount', label:lab, value:p ? p.valeur : '', unit:p ? p.mode : (src === 'laboratoire' ? 'pourcentage' : 'montant')});
+    });
+    const v = await askForm({title:op ? 'Modifier l’opération' : 'Nouvelle opération de remise', fields, check:v => {
+      const n = RSLOTS.filter((_, i) => v['p' + i] !== null).length;
+      if(!n) return 'Indiquez au moins une remise prévue.';
+      for(let i = 0; i < RSLOTS.length; i++){const x = v['p' + i]; if(x === null) continue;
+        if(x <= 0) return RSLOTS[i][2] + ' : la valeur doit être supérieure à 0.';
+        if(v['p' + i + '_u'] === 'pourcentage' && x > 100) return RSLOTS[i][2] + ' : un pourcentage ne dépasse pas 100.'}
+      return '';
+    }});
+    if(!v) return;
+    const parts = RSLOTS.map(([src, forme], i) => v['p' + i] === null ? null : {source:src, forme, mode:v['p' + i + '_u'], valeur:v['p' + i]}).filter(Boolean);
+    await remRpc('remise_save', {p_id:op ? op.id : null, p_reference:v.reference, p_laboratoire:Number(v.lab), p_grossiste:Number(v.gro), p_date:v.date, p_note:v.note, p_parts:parts}, op ? 'Opération modifiée.' : 'Opération créée.');
+  }else if(a === 'op-del'){
+    await deleteRow('remise_operations', op.id, `Supprimer l’opération « ${op.reference} » avec ses factures et ses remises ?\nCette action est définitive.`, 'Opération supprimée.');
+  }else if(a === 'op-open'){
+    if(confirm(`Rouvrir l’opération « ${op.reference} » ? Elle redeviendra modifiable (les numéros et montants reçus sont conservés).`))
+      await remRpc('remise_rouvrir', {p_id:op.id}, 'Opération rouverte.');
+  }else if(a === 'op-close'){
+    const parts = RM.parts.filter(p => p.operation_id === op.id), total = rmTotal(op.id);
+    if(!parts.length) return loadRemises();
+    if(!total && parts.some(p => p.mode === 'pourcentage')) return toast(RMERR.aucune_facture);
+    const fields = [{k:'s', type:'sep', label:`Total net des ${rmFacts(op.id).length} factures : ${da(total)}`, hint:'La remise attendue est calculée une dernière fois sur ce total. Contrôlez les factures avant de continuer. Pour chaque remise, indiquez le numéro de l’avoir (ou du bon) et/ou le montant reçu.'}];
+    parts.forEach((p, i) => {
+      fields.push({k:'s' + i, type:'sep', label:`${RSRC[p.source]} – ${RFORME[p.forme]} : attendu ${da(rmAttendu({...p, attendu_final:null}, total))}`});
+      fields.push({k:'r' + i, label:'Numéro de l’avoir / du bon', value:p.recu_reference, max:60});
+      fields.push({k:'m' + i, type:'number', label:'Montant reçu (DA)', value:p.recu_montant == null ? '' : p.recu_montant});
+    });
+    const v = await askForm({title:`Clôturer « ${op.reference} »`, ok:'Clôturer', fields, check:v => {
+      for(let i = 0; i < parts.length; i++){
+        if(v['r' + i] === null && v['m' + i] === null) return `${RSRC[parts[i].source]} – ${RFORME[parts[i].forme]} : indiquez le numéro ou le montant reçu.`;
+        if(v['m' + i] !== null && v['m' + i] < 0) return 'Un montant reçu ne peut pas être négatif.';
+      }
+      return '';
+    }});
+    if(!v) return;
+    await remRpc('remise_cloturer', {p_id:op.id, p_recus:parts.map((p, i) => ({part_id:p.id, montant:v['m' + i], reference:v['r' + i]}))}, 'Opération clôturée.');
+  }else if(a === 'fa-add' || a === 'fa-edit'){
+    const v = await askForm({title:fa ? 'Modifier la facture' : `Nouvelle facture – ${opF.reference}`, fields:[
+      {k:'numero', label:'Numéro de la facture', value:fa && fa.numero, req:true, max:50},
+      {k:'date_facture', label:'Date de la facture', type:'date', value:fa ? fa.date_facture : todayDZ()},
+      {k:'montant_net', label:'Montant net (DA)', type:'number', value:fa ? fa.montant_net : '', req:true, hint:'Le total net de la facture, celui sur lequel la remise s’applique.'}],
+      check:v => v.montant_net <= 0 ? 'Le montant net doit être supérieur à 0.' : ''});
+    if(!v) return;
+    const row = {numero:v.numero, date_facture:v.date_facture, montant_net:v.montant_net};
+    const {data, error} = fa ? await db.from('remise_factures').update(row).eq('id', fa.id).select('id') : await db.from('remise_factures').insert({...row, operation_id:opF.id}).select('id');
+    if(error) toast(error.code === '23505' ? 'Cette facture est déjà enregistrée dans cette opération.' : error.code === '42501' ? 'Action non autorisée (opération clôturée ou droit manquant).' : 'Enregistrement impossible : ' + error.message);
+    else if(!(data || []).length) toast('Action non autorisée (opération clôturée ou droit manquant).');
+    else toast(fa ? 'Facture modifiée.' : 'Facture ajoutée.');
+  }else if(a === 'fa-del'){
+    await deleteRow('remise_factures', fa.id, `Retirer la facture ${fa.numero} (${da(fa.montant_net)}) de l’opération ?`, 'Facture retirée.');
+  }
+  loadRemises();
 }
 
 /* ---- Comptes ---- */
