@@ -82,6 +82,26 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .rfilt{display:flex;gap:.4rem;flex-wrap:wrap;margin:.6rem 0}
 .amt2{display:flex;gap:.4rem}.amt2 select{width:5.2rem;flex:none}
+.msg{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:.8rem;align-items:start}
+.mlist{display:flex;flex-direction:column;gap:.35rem}
+.conv{display:block;width:100%;text-align:left;padding:.55rem .7rem}
+.conv .top{display:flex;justify-content:space-between;gap:.5rem;align-items:center}
+.conv .pv{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.85rem;opacity:.85}
+.conv small{opacity:.8}
+.badge{background:var(--bad);color:#fff;border-radius:99px;padding:0 .5rem;font-size:.8rem;font-weight:700;min-width:1.4rem;text-align:center}
+.mhead{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:0}.mhead .grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.mhead .acts button{padding:.35rem .7rem}
+#mbox{overflow-y:auto;max-height:calc(100vh - 19rem);min-height:38vh;padding:.3rem .1rem;display:flex;flex-direction:column;gap:.3rem}
+.mday{text-align:center;color:var(--mut);font-size:.8rem;margin:.5rem 0 .1rem}
+.mb{max-width:88%;align-self:flex-start}.mb.mine{align-self:flex-end}
+.bub{background:var(--card);border-radius:12px;padding:.45rem .7rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.mb.mine .bub{background:var(--pri);color:var(--onpri)}
+.mb small{display:block;color:var(--mut);font-size:.75rem;margin:0 .3rem .1rem}.mb.mine small{text-align:right}
+.mb .del{background:none;border:0;padding:0;color:var(--mut);font-size:.75rem;text-decoration:underline}
+.mmore{align-self:center;padding:.3rem .8rem;font-size:.85rem}
+.mcomp{display:flex;gap:.5rem;align-items:flex-end;margin-top:.5rem}.mcomp textarea{min-height:2.8rem;max-height:9rem}.mcomp button{flex:none}
+@media(max-width:759px){.msg{grid-template-columns:1fr}.msg.th aside{display:none}.msg:not(.th) section{display:none}#mbox{max-height:calc(100vh - 17rem)}}
+@media(min-width:760px){.mback{display:none}}
 </style>
 </head>
 <body>
@@ -347,7 +367,10 @@ async function start(){
   // Poste pharmacie : les boutons sont visibles, mais chaque action est vérifiée par le serveur
   // avec le code PIN et les droits de la personne identifiée.
   if(isPoste()&&perm['commandes/voir']) ['ajouter','modifier','supprimer','valider'].forEach(a=>perm['commandes/'+a]=1);
+  if(isPoste()&&perm['messagerie/voir']) perm['messagerie/ajouter']=1;   // messages de l'équipe : le PIN décide
   show('app');
+  MS = {convs:[], members:[], active:null, msgs:[], more:false, gm:[], err:null}; msgUnread = 0;
+  if(can('messagerie','voir')){msgWatch(); refreshUnread()}
   if(!chan){
     const hRef=()=>{clearTimeout(hRef.t);hRef.t=setTimeout(()=>{if(tab==='accueil'&&$('#hov').hidden) loadAccueil()},400)};
     chan=db.channel('cmd').on('postgres_changes',{event:'*',schema:'public',table:'commandes'},()=>{if(CAHIERS[tab]&&editId===null) loadList(); else hRef()});
@@ -376,7 +399,7 @@ const cleanName=s=>s.trim().replace(/\s+/g,' ');
 /* ---- Navigation ---- */
 function render(){
   const v=can('commandes','voir');
-  const tabs=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['remises','Remises',can('remises','voir')&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['param','Paramètres',can('parametres','voir')]].filter(t=>t[2]);
+  const tabs=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['remises','Remises',can('remises','voir')&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['param','Paramètres',can('parametres','voir')]].filter(t=>t[2]);
   if(tab!=='profil' && !tabs.some(t=>t[0]===tab)) tab=tabs[0]?.[0];
   $('#nav').innerHTML=tabs.map(t=>`<button data-t="${t[0]}" class="${t[0]===tab?'on':''}">${t[1]}</button>`).join('');
   $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab=b.dataset.t;render()});
@@ -384,6 +407,7 @@ function render(){
   if(tab==='profil') viewProfil();
   else if(tab==='accueil') viewAccueil();
   else if(CAHIERS[tab]) viewCahier();
+  else if(tab==='msg') viewMessagerie();
   else if(tab==='remises') viewRemises();
   else if(tab==='comptes') viewComptes();
   else if(tab==='param') viewParam();
@@ -720,6 +744,7 @@ async function loadAccueil(){
     P.tac = db.from('taches').select('*').limit(300);
     P.fait = db.from('taches_faites').select('*').gte('jour', addDays(today, -90)).limit(2000);
     P.team = db.rpc('team_members');
+    if(can('messagerie', 'voir') && !isPoste()) P.msg = db.rpc('conversation_overview');
     if(can('remises', 'voir')) P.rem = db.from('remise_operations').select('id').eq('statut', 'en_cours').limit(1000);
     if(can('commandes', 'voir')) P.cmd = db.from('commandes').select('categorie,created_at').eq('statut', 'a_commander').limit(1000);
     if(can('utilisateurs', 'voir')) P.acc = db.from('profiles').select('id').eq('approved', false);
@@ -728,7 +753,7 @@ async function loadAccueil(){
   const ks = Object.keys(P), out = await Promise.all(ks.map(k => P[k])), R = {};
   ks.forEach((k, i) => R[k] = out[i]);
   if(tab !== key) return;
-  const bad = ks.filter(k => k !== 'rem').map(k => R[k].error).find(Boolean);   // « rem » : facultatif (étape 7)
+  const bad = ks.filter(k => k !== 'rem' && k !== 'msg').map(k => R[k].error).find(Boolean);   // « rem » : facultatif (étape 7)
   if(bad) return $('#view').innerHTML = `<div class="card t-bad">Lecture impossible : ${esc(bad.message)}<br><small>Avez-vous bien lancé l’étape 6 dans Supabase ?</small></div>`;
   H = {today, partner, R};
   drawAccueil();
@@ -754,7 +779,11 @@ function drawAccueil(){
   let html = `<div class="card"><div class="hhello"><div><h2 style="margin:0">${isP ? 'Poste de la pharmacie' : 'Bonjour' + (first ? ' ' + esc(first) : '')}</h2><span class="mut">${dateTxt.charAt(0).toUpperCase() + dateTxt.slice(1)}</span></div></div>`;
   if(R.cmd) html += `<div class="hgo">${Object.entries(CAHIERS).map(([k, c]) => {const n = cmd.filter(r => r.categorie === c.cat).length;
     return `<button data-go="${k}" style="border-left:6px solid ${c.col}">${c.titre} : ${n ? n + ' à commander' : 'rien à commander'}</button>`}).join('')}</div>`;
-  if(R.rem && !R.rem.error && !isP) html += `<div class="hgo" style="margin-top:.4rem"><button data-go="remises" style="border-left:6px solid var(--warn)">Remises : ${R.rem.data.length ? R.rem.data.length + ' ' + plural(R.rem.data.length, 'opération en cours', 'opérations en cours') : 'aucune opération en cours'}</button></div>`;
+  const ex = [];
+  if(R.msg && !R.msg.error && !isP){const n = (R.msg.data || []).reduce((t, c) => t + (c.unread || 0), 0);
+    ex.push(`<button data-go="msg" style="border-left:6px solid var(--bad)">Messagerie : ${n ? n + ' ' + plural(n, 'message non lu', 'messages non lus') : 'aucun message non lu'}</button>`)}
+  if(R.rem && !R.rem.error && !isP) ex.push(`<button data-go="remises" style="border-left:6px solid var(--warn)">Remises : ${R.rem.data.length ? R.rem.data.length + ' ' + plural(R.rem.data.length, 'opération en cours', 'opérations en cours') : 'aucune opération en cours'}</button>`);
+  if(ex.length) html += `<div class="hgo" style="margin-top:.4rem">${ex.join('')}</div>`;
   html += '</div>';
 
   // ----- Annonces (la pharmacie partenaire ne voit que celles qui lui sont destinées) -----
@@ -911,6 +940,216 @@ async function homeAction(a, id){
     const x = find('tac'); if(x) done = await deleteRow('taches', id, `Supprimer la tâche « ${x.titre} » ?` + (x.repetition !== 'aucune' ? '\nElle ne sera plus proposée les jours suivants.' : ''), 'Tâche supprimée.');
   }
   loadAccueil();
+}
+
+/* ---- Messagerie interne (étape 8) ---- */
+let MS = {convs:[], members:[], active:null, msgs:[], more:false, gm:[], err:null}, msgUnread = 0, msgChan = null;
+const MSPAGE = 60;
+const MERR = {
+  pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', destinataire_invalide:'Cette personne ne peut pas recevoir de message.',
+  titre_invalide:'Le nom du groupe doit contenir de 1 à 60 caractères.', membres_invalides:'Choisissez au moins une autre personne de l’équipe pour le groupe.',
+  introuvable:'Cette conversation n’existe plus.', donnees_invalides:'Message vide ou trop long (2000 caractères au plus).'};
+const dayOf = d => new Intl.DateTimeFormat('en-CA', {timeZone:TZ, year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date(d));
+const msgWhen = d => {const a = dayOf(d); return a === todayDZ() ? ftime(d) : fday(a).slice(0, 5)};
+const dayLabel = a => a === todayDZ() ? 'Aujourd’hui' : a === addDays(todayDZ(), -1) ? 'Hier' : fday(a);
+const nameOf = id => (MS.members.find(m => m.id === id) || {}).full_name;
+const convTitle = c => c.conv_type === 'equipe' ? 'Équipe' : c.conv_type === 'groupe' ? c.conv_titre : (nameOf(c.other_id) || 'Discussion privée');
+const ROLEL = {owner:' (propriétaire)', adjoint:' (adjoint)', employe:''};
+function updateMsgBadge(){
+  const b = $('#nav button[data-t=msg]'); if(b) b.textContent = 'Messagerie' + (msgUnread ? ` (${msgUnread})` : '');
+  document.title = (msgUnread ? `(${msgUnread}) ` : '') + 'PharmaHub';
+}
+async function refreshUnread(){
+  if(!me || !can('messagerie', 'voir')) return;
+  const {data, error} = await db.rpc('conversation_overview');
+  if(error){MS.err = error.message; MS.convs = []; msgUnread = 0}
+  else{MS.err = null; MS.convs = data || []; msgUnread = MS.convs.reduce((t, c) => t + (c.unread || 0), 0)}
+  updateMsgBadge();
+  if(tab === 'msg') drawConvList();
+}
+function msgWatch(){
+  if(msgChan) return;
+  msgChan = db.channel('msg');
+  ['messages', 'conversations', 'conversation_members'].forEach(t => msgChan.on('postgres_changes', {event:'*', schema:'public', table:t}, () => {
+    clearTimeout(msgWatch.t);
+    msgWatch.t = setTimeout(async () => {
+      await refreshUnread();
+      if(tab === 'msg' && MS.active && $('#hov').hidden) loadThread('auto');
+      else if(tab === 'accueil' && $('#hov').hidden) loadAccueil();
+    }, 350);
+  }));
+  msgChan.subscribe();
+  document.addEventListener('visibilitychange', () => {
+    if(document.hidden || !me || !can('messagerie', 'voir')) return;
+    refreshUnread(); if(tab === 'msg' && MS.active) markRead();
+  });
+}
+async function viewMessagerie(){
+  MS.active = null; MS.msgs = []; MS.gm = [];
+  $('#view').innerHTML = '<div id="msg" class="msg"><aside id="mlist" class="mlist"></aside><section id="mthread" class="mth"></section></div>';
+  drawThreadShell();
+  const [, m] = await Promise.all([refreshUnread(), db.rpc('messaging_members')]);
+  if(tab !== 'msg') return;
+  if(MS.err) return $('#view').innerHTML = `<h2>Messagerie</h2><div class="card t-bad">Lecture impossible : ${esc(MS.err)}<br><small>Avez-vous bien lancé l’étape 8 dans Supabase ?</small></div>`;
+  MS.members = (m && m.data) || [];
+  drawConvList();
+  if(window.matchMedia('(min-width:760px)').matches && MS.convs.length) openConv(MS.convs[0].conv_id);
+}
+function drawConvList(){
+  const L = $('#mlist'); if(!L) return;
+  const newDm = can('messagerie', 'ajouter') && !isPoste(), newGr = can('messagerie', 'modifier') && !isPoste();
+  L.innerHTML = ((newDm || newGr) ? `<div class="row" style="margin:0 0 .2rem">${newDm ? '<button class="pri" data-m="dm">+ Discussion</button>' : ''}${newGr ? '<button data-m="grp">+ Groupe</button>' : ''}</div>` : '') +
+    MS.convs.map(c => `<button class="conv${c.conv_id === MS.active ? ' on' : ''}" data-c="${c.conv_id}">
+      <span class="top"><b>${esc(convTitle(c))}</b>${c.unread ? `<span class="badge" aria-label="${c.unread} non lus">${c.unread}</span>` : ''}</span>
+      <span class="pv">${c.last_text ? esc((c.last_author ? c.last_author.split(' ')[0] + ' : ' : '') + c.last_text) : 'Aucun message'}</span>
+      <small>${c.last_at ? msgWhen(c.last_at) : ''}</small></button>`).join('');
+  L.querySelectorAll('[data-c]').forEach(b => b.onclick = () => openConv(Number(b.dataset.c)));
+  L.querySelectorAll('[data-m]').forEach(b => b.onclick = () => msgAction(b.dataset.m));
+}
+async function openConv(id){
+  MS.active = id; MS.msgs = []; MS.gm = []; MS.more = false;
+  const w = $('#msg'); if(w) w.classList.add('th');
+  window.scrollTo(0, 0);
+  drawConvList(); drawThreadShell();
+  await loadThread('bottom');
+}
+function drawThreadShell(){
+  const T = $('#mthread'); if(!T) return;
+  const c = MS.convs.find(x => x.conv_id === MS.active);
+  if(!c){T.innerHTML = '<div class="card mut">Choisissez une conversation.</div>'; return}
+  const poste = isPoste(), write = can('messagerie', 'ajouter'), grp = c.conv_type === 'groupe';
+  T.innerHTML = `<div class="card mhead"><button class="mback" data-m="back" aria-label="Retour aux conversations">←</button>
+      <div class="grow"><b>${esc(convTitle(c))}</b><br><small class="mut" id="msub">${c.conv_type === 'equipe' ? 'Tout le personnel' : ''}</small></div>
+      ${grp && !poste ? `<div class="acts">${can('messagerie', 'modifier') ? '<button data-m="grp-edit">Modifier</button>' : ''}${can('messagerie', 'supprimer') ? '<button class="danger" data-m="grp-del">Supprimer</button>' : ''}</div>` : ''}</div>
+    <div id="mbox" aria-live="polite" tabindex="0" aria-label="Messages"></div>
+    ${write ? `<form id="mform" class="mcomp"><textarea id="mtxt" rows="2" maxlength="2000" placeholder="Votre message…" aria-label="Votre message"></textarea><button class="pri">Envoyer</button></form>${poste ? '<small class="mut">Chaque envoi demande votre code PIN.</small>' : ''}` : '<div class="card mut">Lecture seule.</div>'}`;
+  T.querySelectorAll('[data-m]').forEach(b => b.onclick = () => msgAction(b.dataset.m));
+  const f = $('#mform');
+  if(f){
+    f.onsubmit = e => {e.preventDefault(); sendMsg()};
+    $('#mtxt').onkeydown = e => {if(e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(pointer:fine)').matches){e.preventDefault(); sendMsg()}};
+  }
+  drawThread('bottom');
+}
+async function loadThread(how){
+  const id = MS.active; if(!id) return;
+  const lim = Math.max(MSPAGE, MS.msgs.length);
+  const c = MS.convs.find(x => x.conv_id === id);
+  const jobs = [db.from('messages').select('*').eq('conversation_id', id).order('id', {ascending:false}).limit(lim)];
+  if(c && c.conv_type === 'groupe') jobs.push(db.from('conversation_members').select('user_id').eq('conversation_id', id));
+  const [r, g] = await Promise.all(jobs);
+  if(MS.active !== id || tab !== 'msg') return;
+  if(r.error) return toast('Lecture impossible : ' + r.error.message);
+  const rows = r.data || [];
+  MS.msgs = rows.slice().reverse(); MS.more = rows.length === lim;
+  if(g && !g.error) MS.gm = (g.data || []).map(x => x.user_id);
+  const sub = $('#msub');
+  if(sub && c && c.conv_type === 'groupe') sub.textContent = MS.gm.map(u => nameOf(u) || 'Utilisateur').join(', ');
+  drawThread(how === 'auto' ? undefined : how);
+  markRead();
+}
+async function loadOlder(){
+  const first = MS.msgs[0], id = MS.active; if(!first) return;
+  const {data, error} = await db.from('messages').select('*').eq('conversation_id', id).lt('id', first.id).order('id', {ascending:false}).limit(MSPAGE);
+  if(error || MS.active !== id) return;
+  MS.msgs = [...(data || []).reverse(), ...MS.msgs]; MS.more = (data || []).length === MSPAGE;
+  drawThread('older');
+}
+function drawThread(how){
+  const box = $('#mbox'); if(!box) return;
+  const c = MS.convs.find(x => x.conv_id === MS.active), direct = c && c.conv_type === 'direct', poste = isPoste();
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80, h0 = box.scrollHeight, t0 = box.scrollTop;
+  let last = '';
+  box.innerHTML = (MS.more ? '<button class="mmore" data-m="older">Messages plus anciens</button>' : '') +
+    (MS.msgs.map(m => {
+      const d = dayOf(m.created_at), head = d !== last ? `<div class="mday">${dayLabel(d)}</div>` : ''; last = d;
+      const mine = !poste && m.auteur_id === me.id;
+      const del = poste || (mine && can('messagerie', 'ajouter')) || can('messagerie', 'supprimer');
+      return head + `<div class="mb${mine ? ' mine' : ''}"><small>${!mine && !direct ? esc(m.auteur_nom || 'Inconnu') + ' · ' : ''}${ftime(m.created_at)}${del ? ` · <button class="del" data-del="${m.id}">Supprimer</button>` : ''}</small><div class="bub">${esc(m.texte)}</div></div>`;
+    }).join('') || '<div class="mday">Aucun message pour l’instant.</div>');
+  box.querySelectorAll('[data-m=older]').forEach(b => b.onclick = loadOlder);
+  box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => delMsg(Number(b.dataset.del)));
+  if(how === 'bottom' || (how === undefined && atBottom)) box.scrollTop = box.scrollHeight;
+  else if(how === 'older') box.scrollTop = t0 + (box.scrollHeight - h0);
+  else box.scrollTop = t0;
+}
+async function markRead(){
+  const id = MS.active; if(!id || isPoste() || document.hidden) return;
+  const c = MS.convs.find(x => x.conv_id === id); if(c && !c.unread) return;
+  await db.rpc('mark_conversation_read', {p_conv:id});
+  await refreshUnread();
+}
+async function sendMsg(){
+  const ta = $('#mtxt'); if(!ta || MS.sending) return;
+  const t = ta.value.trim(); if(!t) return;
+  if(t.length > 2000) return toast(MERR.donnees_invalides);
+  const id = MS.active; MS.sending = true; const btn = $('#mform button'); if(btn) btn.disabled = true;
+  try{
+    if(isPoste()){
+      const r = await station('station_send_message', {p_conversation:id, p_texte:t}, 'Envoyer ce message à l’équipe', MERR);
+      if(!r) return;
+      toast('Message envoyé par ' + r.user_name + '.');
+    }else{
+      const {error} = await db.from('messages').insert({conversation_id:id, texte:t});
+      if(error) return toast('Envoi impossible : ' + error.message);
+    }
+    ta.value = '';
+    if(MS.active === id) await loadThread('bottom');
+  }finally{MS.sending = false; const b2 = $('#mform button'); if(b2) b2.disabled = false}
+}
+async function delMsg(id){
+  if(!confirm('Supprimer ce message ?' + (isPoste() ? '\nVotre code PIN sera demandé.' : ''))) return;
+  if(isPoste()){
+    const r = await station('station_delete_message', {p_id:id}, 'Supprimer ce message', MERR);
+    if(!r) return;
+    toast('Message supprimé par ' + r.user_name + '.');
+  }else{
+    const {data, error} = await db.from('messages').delete().eq('id', id).select('id');
+    if(error) return toast('Suppression impossible : ' + error.message);
+    if(!(data || []).length) return toast('Action non autorisée avec votre compte.');
+    toast('Message supprimé.');
+  }
+  await loadThread();
+  refreshUnread();
+}
+async function msgAction(a){
+  if(a === 'back'){MS.active = null; const w = $('#msg'); if(w) w.classList.remove('th'); drawConvList(); drawThreadShell(); refreshUnread(); return}
+  if(a === 'dm'){
+    const others = MS.members.filter(m => m.id !== me.id);
+    if(!others.length) return toast('Aucune autre personne n’a accès à la messagerie.');
+    const v = await askForm({title:'Nouvelle discussion', ok:'Ouvrir', fields:[
+      {k:'u', label:'Avec qui ?', type:'select', req:true, opts:[['', 'Choisir…'], ...others.map(m => [m.id, (m.full_name || '(sans nom)') + (ROLEL[m.role] || '')])]}]});
+    if(!v) return;
+    const {data, error} = await db.rpc('open_direct', {p_user:v.u});
+    if(error) return toast('Action impossible : ' + error.message);
+    if(!data.ok) return toast(MERR[data.error] || 'Action refusée.');
+    await refreshUnread(); openConv(data.id);
+  }else if(a === 'grp' || a === 'grp-edit'){
+    const edit = a === 'grp-edit', c = MS.convs.find(x => x.conv_id === MS.active);
+    const others = MS.members.filter(m => m.id !== me.id);
+    if(!others.length) return toast('Aucune autre personne n’a accès à la messagerie.');
+    const v = await askForm({title:edit ? 'Modifier le groupe' : 'Nouveau groupe', fields:[
+      {k:'titre', label:'Nom du groupe', value:edit && c ? c.conv_titre : '', req:true, max:60},
+      {k:'s', type:'sep', label:'Membres', hint:'Vous en faites partie automatiquement.'},
+      ...others.map(m => ({k:'u_' + m.id, type:'check', label:(m.full_name || '(sans nom)') + (ROLEL[m.role] || ''), value:edit && MS.gm.includes(m.id)}))],
+      check:v => others.some(m => v['u_' + m.id]) ? '' : 'Choisissez au moins une autre personne.'});
+    if(!v) return;
+    const ids = others.filter(m => v['u_' + m.id]).map(m => m.id);
+    const {data, error} = await db.rpc('group_save', {p_id:edit ? MS.active : null, p_titre:v.titre, p_members:ids});
+    if(error) return toast('Action impossible : ' + error.message);
+    if(!data.ok) return toast(MERR[data.error] || 'Action refusée.');
+    toast(edit ? 'Groupe modifié.' : 'Groupe créé.');
+    await refreshUnread(); openConv(data.id);
+  }else if(a === 'grp-del'){
+    const c = MS.convs.find(x => x.conv_id === MS.active); if(!c) return;
+    if(!confirm(`Supprimer le groupe « ${c.conv_titre} » et tous ses messages ?\nCette action est définitive.`)) return;
+    const {data, error} = await db.from('conversations').delete().eq('id', c.conv_id).select('id');
+    if(error) return toast('Suppression impossible : ' + error.message);
+    if(!(data || []).length) return toast('Action non autorisée avec votre compte.');
+    toast('Groupe supprimé.');
+    MS.active = null; const w = $('#msg'); if(w) w.classList.remove('th');
+    await refreshUnread(); drawThreadShell();
+  }
 }
 
 /* ---- Suivi des remises (étape 7) ---- */
