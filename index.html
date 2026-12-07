@@ -50,6 +50,11 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 .acts{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center}
 #toast{position:fixed;left:50%;bottom:1.2rem;transform:translateX(-50%);background:var(--txt);color:var(--bg);padding:.7rem 1rem;border-radius:10px;max-width:90vw;z-index:9}
 .mut{color:var(--mut)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:1rem;z-index:20}
+.ov .card{width:100%;max-width:340px;margin:0}
+#pinin{text-align:center;font-size:1.7rem;letter-spacing:.45em;padding:.5rem}
+#pinE{min-height:1.4em;margin:.3rem 0}
+.station{border-left:6px solid var(--pri)}
 </style>
 </head>
 <body>
@@ -80,6 +85,16 @@ button.danger{border-color:var(--bad);color:var(--bad)}
   <nav id="nav"></nav>
   <main id="view"></main>
 </div>
+<!-- Saisie du code PIN (poste de la pharmacie) -->
+<div id="pinov" class="ov" hidden role="dialog" aria-modal="true" aria-labelledby="pinT">
+  <form id="pinf" class="card" autocomplete="off">
+    <h2 id="pinT">Code PIN</h2>
+    <p id="pinL" class="mut" style="margin:.2rem 0 .8rem"></p>
+    <input id="pinin" type="password" inputmode="numeric" autocomplete="one-time-code" aria-label="Code PIN (2 à 4 chiffres)">
+    <p id="pinE" class="t-bad" role="alert"></p>
+    <div class="row"><button class="pri" id="pinOk">Valider</button><button type="button" id="pinX">Annuler</button></div>
+  </form>
+</div>
 <div id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -92,7 +107,7 @@ const SUPABASE_KEY = 'sb_publishable_IRlAim8T5jIy-WRzonclJw_2WLJYxub';
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ROLES = {owner:'Propriétaire', adjoint:'Adjoint', employe:'Employé', partenaire:'Partenaire'};
+const ROLES = {owner:'Propriétaire', adjoint:'Adjoint', employe:'Employé', partenaire:'Partenaire', poste:'Poste pharmacie'};
 const CAHIERS = {
   med:  {cat:'medicament',    titre:'Médicaments',   court:'médicaments',   col:'var(--med)'},
   para: {cat:'parapharmacie', titre:'Parapharmacie', court:'parapharmacie', col:'var(--para)'}
@@ -106,6 +121,78 @@ function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeou
 const msg = e => /Invalid login/i.test(e.message) ? 'E-mail ou mot de passe incorrect.' : e.message;
 const fdate = (d, o) => new Date(d).toLocaleString('fr-FR', o || {dateStyle:'short', timeStyle:'short'});
 const plural = (n, a, b) => n > 1 ? b : a;
+
+/* ---- Poste de la pharmacie : chaque action demande le code PIN de la personne ---- */
+const isPoste = () => !!me && me.role === 'poste';
+const STERR = {
+  non_autorise:'Ce compte n’est pas autorisé à utiliser un code PIN.',
+  pas_de_droit:'Votre compte n’a pas le droit de faire cette action.',
+  ligne_commandee:'Ce produit est déjà commandé : seul le propriétaire ou l’adjoint peut le modifier.',
+  introuvable:'Cette ligne n’existe plus.',
+  donnees_invalides:'Données invalides : vérifiez le produit et la quantité.'
+};
+function closePin(){$('#pinov').hidden=true;$('#app').inert=false}
+// Affiche la fenêtre PIN ; renvoie le code saisi (2 à 4 chiffres) ou null si annulé.
+function askPin(label, err){return new Promise(res=>{
+  const ov=$('#pinov'), inp=$('#pinin');
+  $('#pinL').textContent=label||''; $('#pinE').textContent=err||'';
+  inp.disabled=false; $('#pinOk').disabled=false; $('#pinX').disabled=false; inp.value='';
+  ov.hidden=false; $('#app').inert=true; inp.focus();
+  const end=v=>{$('#pinf').onsubmit=null;$('#pinX').onclick=null;ov.onkeydown=null;inp.oninput=null;
+    if(v===null) closePin(); else {inp.disabled=true;$('#pinOk').disabled=true;$('#pinX').disabled=true}   // reste affichée pendant l'envoi
+    res(v)};
+  inp.oninput=()=>{inp.value=inp.value.replace(/\D/g,'').slice(0,4)};
+  $('#pinf').onsubmit=e=>{e.preventDefault();const v=inp.value;
+    if(!/^\d{2,4}$/.test(v)){$('#pinE').textContent='Le code PIN comporte 2 à 4 chiffres.';inp.focus();return}
+    end(v)};
+  $('#pinX').onclick=()=>end(null);
+  ov.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();end(null)}};
+})}
+// Appelle une fonction « station_* » du serveur avec le PIN ; renvoie la réponse (ok) ou null.
+async function station(fn, args, label){
+  let err='';
+  try{
+    for(;;){
+      const pin=await askPin(label,err); if(pin===null) return null;
+      const {data,error}=await db.rpc(fn,{p_pin:pin,...args});
+      if(error){toast('Action impossible : '+error.message);return null}
+      if(data&&data.ok) return data;
+      const code=data&&data.error;
+      if(code==='pin_invalide'){err='Code PIN incorrect.';continue}
+      toast(STERR[code]||'Action refusée.');return null;
+    }
+  }finally{closePin()}
+}
+const by = r => r&&r.who ? ' par '+r.who : '';
+async function actAdd(c, prod, qte, note){
+  if(isPoste()){const r=await station('station_add_commande',{p_categorie:c.cat,p_produit:prod,p_quantite:qte,p_note:note},`Ajouter « ${prod} »`);return r&&{who:r.user_name}}
+  const {error}=await db.from('commandes').insert({categorie:c.cat,produit:prod,quantite:qte,note});
+  if(error){toast('Ajout impossible : '+error.message);return null}
+  return {};
+}
+async function actUpdate(id, prod, qte, note){
+  if(isPoste()){const r=await station('station_update_commande',{p_id:Number(id),p_produit:prod,p_quantite:qte,p_note:note},`Modifier « ${prod} »`);return r&&{who:r.user_name}}
+  const {data,error}=await db.from('commandes').update({produit:prod,quantite:qte,note}).eq('id',id).select('id');
+  if(error){toast('Modification impossible : '+error.message);return null}
+  if(!data.length){toast('Modification refusée : ce produit est peut-être déjà commandé.');return null}
+  return {};
+}
+async function actStatut(ids, statut){
+  ids=ids.map(Number);
+  if(isPoste()){
+    const lab=statut==='commande'?(ids.length>1?`Marquer ${ids.length} produits comme commandés`:'Marquer comme commandé'):'Annuler la commande';
+    const r=await station('station_set_statut',{p_ids:ids,p_statut:statut},lab);return r&&{count:r.count,who:r.user_name}}
+  const {data,error}=await db.from('commandes').update({statut}).in('id',ids).select('id');
+  if(error){toast('Action impossible : '+error.message);return null}
+  return {count:data.length};
+}
+async function actDelete(ids){
+  ids=ids.map(Number);
+  if(isPoste()){const r=await station('station_delete_commandes',{p_ids:ids},`Supprimer ${ids.length} ${plural(ids.length,'ligne','lignes')}`);return r&&{count:r.count,who:r.user_name}}
+  const {data,error}=await db.from('commandes').delete().in('id',ids).select('id');
+  if(error){toast('Suppression impossible : '+error.message);return null}
+  return {count:data.length};
+}
 
 /* ---- Connexion ---- */
 function setMode(m){mode=m;$('#nameRow').hidden=m==='in';$('#go').textContent=m==='in'?'Se connecter':'Créer mon compte';
@@ -138,6 +225,9 @@ async function start(){
   if(!p.approved){$('#pendName').textContent=p.full_name;return show('pending')}
   const {data:rows}=await db.rpc('effective_permissions');
   perm={}; (rows||[]).forEach(r=>{if(r.r_allowed) perm[r.r_module+'/'+r.r_action]=1});
+  // Poste pharmacie : les boutons sont visibles, mais chaque action est vérifiée par le serveur
+  // avec le code PIN et les droits de la personne identifiée.
+  if(isPoste()&&perm['commandes/voir']) ['ajouter','modifier','supprimer','valider'].forEach(a=>perm['commandes/'+a]=1);
   show('app');
   if(!chan) chan=db.channel('cmd').on('postgres_changes',{event:'*',schema:'public',table:'commandes'},()=>{if(CAHIERS[tab]&&editId===null) loadList()}).subscribe();
   render();
@@ -161,6 +251,7 @@ function viewCahier(){
   const c=CAHIERS[tab];
   $('#view').innerHTML=`
   <h2 style="border-left:6px solid ${c.col};padding-left:.6rem">Cahier de commandes – ${c.titre}</h2>
+  ${isPoste()?'<div class="card station"><b>Poste de la pharmacie</b><br><small class="mut">Chaque action (ajouter, modifier, supprimer, commandé) demande votre code PIN personnel.</small></div>':''}
   ${can('commandes','ajouter')?`<form id="f" class="card" style="border-left:6px solid ${c.col}">
     <input id="prod" placeholder="Nom du produit" aria-label="Nom du produit" required>
     <div class="row"><input id="qte" type="number" min="1" placeholder="Quantité" aria-label="Quantité (facultatif)"><input id="note" placeholder="Note" aria-label="Note (facultatif)"></div>
@@ -168,9 +259,9 @@ function viewCahier(){
     <div class="row"><button class="pri">Ajouter au cahier ${c.court}</button></div></form>`:''}
   <div id="bar"></div><div id="list"></div>`;
   const f=$('#f'); if(f) f.onsubmit=async e=>{e.preventDefault();
-    const {error}=await db.from('commandes').insert({categorie:c.cat,produit:$('#prod').value.trim(),quantite:$('#qte').value?+$('#qte').value:null,note:$('#note').value.trim()||null});
-    if(error) return toast('Ajout impossible : '+error.message);
-    f.reset(); $('#prod').focus(); toast('Ligne ajoutée.'); loadList()};
+    const r=await actAdd(c,$('#prod').value.trim(),$('#qte').value?+$('#qte').value:null,$('#note').value.trim()||null);
+    if(!r) return;
+    f.reset(); $('#prod').focus(); toast('Ligne ajoutée'+by(r)+'.'); loadList()};
   loadList();
 }
 async function loadList(){
@@ -209,19 +300,19 @@ async function loadList(){
     const a=b.dataset.a;
     if(a==='edit'){editId=Number(b.dataset.id);return loadList()}
     if(a==='cancel'){editId=null;return loadList()}
-    const {data:upd,error}=await db.from('commandes').update({statut:a==='ord'?'commande':'a_commander'}).eq('id',b.dataset.id).select('id');
-    if(error) return toast('Action impossible : '+error.message);
-    if(!upd.length) return toast('Action non autorisée avec votre compte.');
+    const r=await actStatut([b.dataset.id],a==='ord'?'commande':'a_commander');
+    if(!r) return;
+    if(!r.count) return toast('Action non autorisée avec votre compte.');
+    if(r.who) toast((a==='ord'?'Marqué commandé':'Commande annulée')+by(r)+'.');
     loadList()});
   // formulaire de modification d'une ligne
   const ef=box.querySelector('.eform');
   if(ef){
     ef.onsubmit=async e=>{e.preventDefault();
       const q=ef.querySelector('.e-qte').value;
-      const {data:upd,error}=await db.from('commandes').update({produit:ef.querySelector('.e-prod').value.trim(),quantite:q?+q:null,note:ef.querySelector('.e-note').value.trim()||null}).eq('id',ef.dataset.id).select('id');
-      if(error) return toast('Modification impossible : '+error.message);
-      if(!upd.length) return toast('Modification refusée : ce produit est peut-être déjà commandé.');
-      editId=null; toast('Ligne modifiée.'); loadList()};
+      const r=await actUpdate(ef.dataset.id,ef.querySelector('.e-prod').value.trim(),q?+q:null,ef.querySelector('.e-note').value.trim()||null);
+      if(!r) return;
+      editId=null; toast('Ligne modifiée'+by(r)+'.'); loadList()};
     ef.querySelector('.e-prod').focus();
   }
   // sélection multiple : supprimer / marquer comme commandés
@@ -240,14 +331,13 @@ async function loadList(){
   $('#all').onchange=e=>{picks.forEach(p=>{p.checked=e.target.checked;const id=Number(p.dataset.id);e.target.checked?sel.add(id):sel.delete(id);p.closest('.line').classList.toggle('sel',p.checked)});upd()};
   const o=$('#ordsel'); if(o) o.onclick=async()=>{
     const ids=pending(); if(!ids.length) return;
-    const {data:upd2,error}=await db.from('commandes').update({statut:'commande'}).in('id',ids).select('id');
-    if(error) return toast('Action impossible : '+error.message);
-    sel.clear(); const k=upd2.length; toast(`${k} ${plural(k,'produit marqué commandé','produits marqués commandés')}.`); loadList()};
+    const r=await actStatut(ids,'commande'); if(!r) return;
+    sel.clear(); const k=r.count; toast(`${k} ${plural(k,'produit marqué commandé','produits marqués commandés')}${by(r)}.`); loadList()};
   const d=$('#bulk'); if(d) d.onclick=async()=>{
     const n=sel.size; if(!n||!confirm(`Supprimer ${n} ${plural(n,'ligne','lignes')} du cahier ${c.court} ?`)) return;
-    const {data:gone,error}=await db.from('commandes').delete().in('id',[...sel]).select('id');
-    if(error) return toast('Suppression impossible : '+error.message);
-    sel.clear(); const k=gone.length; toast(`${k} ${plural(k,'ligne supprimée','lignes supprimées')}.`); loadList()};
+    const r=await actDelete([...sel]); if(!r) return;
+    sel.clear(); const k=r.count;
+    toast(k?`${k} ${plural(k,'ligne supprimée','lignes supprimées')}${by(r)}.`:'Aucune ligne supprimée : un produit déjà commandé ne peut être supprimé que par le propriétaire ou l’adjoint.'); loadList()};
   upd();
 }
 
@@ -266,7 +356,30 @@ function viewProfil(){
     <label>Nouveau mot de passe (8 caractères minimum)<input id="p1" type="password" autocomplete="new-password" required></label>
     <label>Confirmer le nouveau mot de passe<input id="p2" type="password" autocomplete="new-password" required></label>
     <div class="row"><button class="pri">Enregistrer le mot de passe</button></div>
-  </form>`;
+  </form>
+  ${['owner','adjoint','employe'].includes(me.role)?`<form id="pinf2" class="card"><h2>Mon code PIN</h2>
+    <p class="mut" style="margin:.2rem 0">Ce code de 2 à 4 chiffres vous identifie sur le poste de la pharmacie (PC). Il ne sert pas sur votre téléphone.</p>
+    <p id="pinst" class="mut" style="margin:.2rem 0"></p>
+    <label>Nouveau code PIN<input id="np" type="password" inputmode="numeric" autocomplete="one-time-code" required></label>
+    <label>Mot de passe de votre compte (pour confirmer)<input id="np0" type="password" autocomplete="current-password" required></label>
+    <small class="mut">Conseil : choisissez 4 chiffres. Un code de 2 chiffres n’offre que 100 possibilités et se devine facilement ; évitez aussi votre date de naissance.</small>
+    <div class="row"><button class="pri">Enregistrer le code PIN</button></div>
+  </form>`:''}`;
+  const pf2=$('#pinf2');
+  if(pf2){
+    const showSt=async()=>{const {data}=await db.rpc('my_pin_status'); const s=$('#pinst'); if(s) s.innerHTML=data?'<span class="t-ok">✓ Vous avez un code PIN.</span>':'<span class="t-warn">Aucun code PIN défini : vous ne pourrez pas agir depuis le poste de la pharmacie.</span>'};
+    showSt();
+    $('#np').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,4)};
+    pf2.onsubmit=async e=>{e.preventDefault();
+      const np=$('#np').value, pw=$('#np0').value;
+      if(!/^\d{2,4}$/.test(np)) return toast('Le code PIN doit comporter 2 à 4 chiffres.');
+      const {error:e1}=await db.auth.signInWithPassword({email:me.email,password:pw});
+      if(e1) return toast(/Invalid login/i.test(e1.message)?'Mot de passe incorrect.':e1.message);
+      const {data,error}=await db.rpc('set_my_pin',{p_pin:np});
+      if(error) return toast('Enregistrement impossible : '+error.message);
+      if(!data.ok) return toast({format:'Le code PIN doit comporter 2 à 4 chiffres.',deja_pris:'Ce code est déjà utilisé par une autre personne. Choisissez-en un autre.',trop_essais:'Trop d’essais. Réessayez dans 10 minutes.',non_autorise:'Votre compte ne peut pas avoir de code PIN.'}[data.error]||'Enregistrement refusé.');
+      pf2.reset(); toast('Code PIN enregistré.'); showSt()};
+  }
   $('#pf').onsubmit=async e=>{e.preventDefault();
     const p0=$('#p0').value, p1=$('#p1').value, p2=$('#p2').value;
     if(p1.length<8) return toast('Le nouveau mot de passe doit contenir au moins 8 caractères.');
@@ -285,11 +398,22 @@ async function viewComptes(){
   const {data,error}=await db.from('profiles').select('*').order('created_at',{ascending:false});
   if(error) return $('#acc').innerHTML=`<div class="card t-bad">${esc(error.message)}</div>`;
   const edit=can('utilisateurs','modifier'), owner=me.role==='owner';
+  // codes PIN définis : seul le propriétaire peut les connaître (sans jamais voir le code lui-même)
+  let pins=null;
+  if(owner){const {data:ids}=await db.rpc('pins_defined'); pins=new Set(ids||[])}
+  const hasPinRole=p=>['owner','adjoint','employe'].includes(p.role);
   $('#acc').innerHTML=data.map(p=>`<div class="card item"><div><b>${esc(p.full_name||'(sans nom)')}</b><br><small>${ROLES[p.role]} – créé le ${new Date(p.created_at).toLocaleDateString('fr-FR')}</small></div>
    <div class="acts"><span class="tag ${p.approved?'t-ok':'t-warn'}">${p.approved?'Validé':'En attente'}</span>
+   ${pins&&hasPinRole(p)?`<span class="tag ${pins.has(p.id)?'t-ok':'t-gray'}">${pins.has(p.id)?'PIN défini':'Pas de PIN'}</span>`:''}
+   ${pins&&pins.has(p.id)&&p.role!=='owner'?`<button data-a="rp" data-id="${p.id}" data-n="${esc(p.full_name||'')}">Réinitialiser le PIN</button>`:''}
    ${edit&&p.role!=='owner'?`<button data-a="ap" data-id="${p.id}" data-v="${p.approved}">${p.approved?'Désactiver':'Valider le compte'}</button>`:''}
-   ${owner&&p.role!=='owner'?`<select data-a="rl" data-id="${p.id}" aria-label="Rôle">${['adjoint','employe','partenaire'].map(r=>`<option value="${r}"${p.role===r?' selected':''}>${ROLES[r]}</option>`).join('')}</select>`:''}</div></div>`).join('');
+   ${owner&&p.role!=='owner'?`<select data-a="rl" data-id="${p.id}" aria-label="Rôle">${['adjoint','employe','partenaire','poste'].map(r=>`<option value="${r}"${p.role===r?' selected':''}>${ROLES[r]}</option>`).join('')}</select>`:''}</div></div>`).join('');
   $('#acc').querySelectorAll('[data-a]').forEach(el=>el[el.tagName==='SELECT'?'onchange':'onclick']=async()=>{
+    if(el.dataset.a==='rp'){
+      if(!confirm(`Réinitialiser le code PIN de ${el.dataset.n||'cette personne'} ? Elle devra en choisir un nouveau dans « Mon profil ».`)) return;
+      const {data:ok,error}=await db.rpc('reset_user_pin',{p_user:el.dataset.id});
+      toast(error?error.message:ok?'Code PIN réinitialisé.':'Action refusée.'); return viewComptes();
+    }
     const patch=el.dataset.a==='ap'?{approved:el.dataset.v!=='true'}:{role:el.value};
     const {error}=await db.from('profiles').update(patch).eq('id',el.dataset.id);
     toast(error?error.message:'Modification enregistrée.'); viewComptes()});
