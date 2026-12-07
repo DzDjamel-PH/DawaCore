@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PharmaHub</title>
+<style>
+:root{--bg:#FAF3E3;--card:#EFE2C8;--pri:#8B6B4A;--onpri:#fff;--txt:#3E2C20;--mut:#7a6552;--line:#d9c9a8;--ok:#2e7d32;--warn:#b86e00;--bad:#c62828;--gray:#7d7d7d}
+@media(prefers-color-scheme:dark){:root{--bg:#241b14;--card:#33271d;--pri:#c9a47c;--onpri:#241b14;--txt:#f3e9d8;--mut:#b9a58e;--line:#4a3a2c;--ok:#6fbf73;--warn:#e9a23b;--bad:#ef7a7a;--gray:#a5a5a5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+[hidden]{display:none!important}
+h1,h2{font-family:Georgia,"Times New Roman",serif;margin:0 0 .5rem}
+main,header,nav{max-width:960px;margin:0 auto;padding:0 1rem}
+header{display:flex;align-items:center;justify-content:space-between;padding:.8rem 1rem}
+header b{font:700 1.3rem Georgia,serif}
+nav{display:flex;gap:.5rem;padding-bottom:.6rem;overflow-x:auto}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select{width:100%;padding:.6rem .7rem;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);padding:.55rem .9rem;border-radius:8px}
+button.pri{background:var(--pri);color:var(--onpri);border-color:var(--pri);font-weight:600}
+button.on{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.card{background:var(--card);border-radius:12px;padding:1rem;margin:.6rem 0}
+.box{max-width:420px;margin:8vh auto;padding:0 1rem}
+.row{display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0}.row>*{flex:1 1 140px}
+.item{display:flex;justify-content:space-between;gap:.8rem;align-items:flex-start;flex-wrap:wrap}
+.item small{color:var(--mut)}
+.tag{display:inline-block;padding:.1rem .6rem;border-radius:99px;border:1.5px solid;font-size:.85rem;white-space:nowrap}
+.t-gray{color:var(--gray)}.t-ok{color:var(--ok)}.t-warn{color:var(--warn)}.t-bad{color:var(--bad)}
+.acts{display:flex;gap:.4rem;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:1.2rem;transform:translateX(-50%);background:var(--txt);color:var(--bg);padding:.7rem 1rem;border-radius:10px;max-width:90vw;z-index:9}
+.mut{color:var(--mut)}
+</style>
+</head>
+<body>
+
+<!-- Connexion / inscription -->
+<section id="auth" class="box" hidden>
+  <h1>PharmaHub</h1>
+  <p class="mut">Connectez-vous ou créez votre compte. Le propriétaire valide chaque nouveau compte.</p>
+  <div class="row"><button id="mIn" class="on">Connexion</button><button id="mUp">Nouveau compte</button></div>
+  <div class="card">
+    <div id="nameRow" hidden><label>Votre nom complet<input id="fn" autocomplete="name"></label></div>
+    <label>Adresse e-mail<input id="email" type="email" autocomplete="email"></label>
+    <label>Mot de passe (8 caractères minimum)<input id="pw" type="password" autocomplete="current-password"></label>
+    <div class="row"><button id="go" class="pri">Se connecter</button></div>
+  </div>
+</section>
+
+<!-- Compte en attente -->
+<section id="pending" class="box" hidden>
+  <h1>Compte en attente</h1>
+  <p>Merci <b id="pendName"></b>. Votre compte doit être validé par le propriétaire avant que vous puissiez utiliser PharmaHub.</p>
+  <div class="row"><button id="pRef">Vérifier à nouveau</button><button id="pOut">Se déconnecter</button></div>
+</section>
+
+<!-- Application -->
+<div id="app" hidden>
+  <header><b>PharmaHub</b><span><span id="who" class="mut"></span> <button id="out">Quitter</button></span></header>
+  <nav id="nav"></nav>
+  <main id="view"></main>
+</div>
+<div id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// === Réglages : adresse du projet Supabase et clé publique ===
+const SUPABASE_URL = 'https://oumofjsvturjbyuirhfh.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_IRlAim8T5jIy-WRzonclJw_2WLJYxub';
+// =============================================================
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ROLES = {owner:'Propriétaire', adjoint:'Adjoint', employe:'Employé', partenaire:'Partenaire'};
+const CATS = {medicament:'Médicaments', parapharmacie:'Parapharmacie'};
+let me = null, perm = {}, tab = 'commandes', filt = {cat:'', st:''}, chan = null, mode = 'in';
+const can = (m, a) => !!perm[m + '/' + a];
+const show = id => ['auth','pending'].forEach(x => $('#'+x).hidden = x !== id) || ($('#app').hidden = id !== 'app');
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,4000)}
+const msg = e => /Invalid login/i.test(e.message) ? 'E-mail ou mot de passe incorrect.' : e.message;
+
+/* ---- Connexion ---- */
+function setMode(m){mode=m;$('#nameRow').hidden=m==='in';$('#go').textContent=m==='in'?'Se connecter':'Créer mon compte';
+  $('#mIn').classList.toggle('on',m==='in');$('#mUp').classList.toggle('on',m==='up');
+  $('#pw').autocomplete=m==='in'?'current-password':'new-password'}
+$('#mIn').onclick=()=>setMode('in'); $('#mUp').onclick=()=>setMode('up');
+$('#go').onclick=async()=>{
+  const email=$('#email').value.trim(), password=$('#pw').value;
+  if(!email||!password) return toast('Saisissez votre e-mail et votre mot de passe.');
+  if(mode==='in'){
+    const {error}=await db.auth.signInWithPassword({email,password}); if(error) return toast(msg(error));
+  }else{
+    const full_name=$('#fn').value.trim(); if(!full_name) return toast('Saisissez votre nom complet.');
+    const {data,error}=await db.auth.signUp({email,password,options:{data:{full_name}}}); if(error) return toast(msg(error));
+    if(!data.session) return toast('Compte créé. Confirmez votre e-mail, puis connectez-vous.');
+  }
+  start();
+};
+const logout=async()=>{await db.auth.signOut();me=null;perm={};show('auth')};
+$('#out').onclick=logout; $('#pOut').onclick=logout; $('#pRef').onclick=()=>start();
+
+async function start(){
+  const {data:{session}}=await db.auth.getSession();
+  if(!session) return show('auth');
+  const {data:p,error}=await db.from('profiles').select('*').eq('id',session.user.id).single();
+  if(error||!p){toast('Profil introuvable. Réessayez dans un instant.');return show('auth')}
+  me=p; $('#who').textContent=p.full_name||session.user.email;
+  if(!p.approved){$('#pendName').textContent=p.full_name;return show('pending')}
+  const {data:rows}=await db.rpc('effective_permissions');
+  perm={}; (rows||[]).forEach(r=>{if(r.r_allowed) perm[r.r_module+'/'+r.r_action]=1});
+  show('app');
+  if(!chan) chan=db.channel('cmd').on('postgres_changes',{event:'*',schema:'public',table:'commandes'},()=>{if(tab==='commandes') loadList()}).subscribe();
+  render();
+}
+
+/* ---- Navigation ---- */
+function render(){
+  const tabs=[['commandes','Cahier de commandes',can('commandes','voir')],['comptes','Comptes',can('utilisateurs','voir')]].filter(t=>t[2]);
+  if(!tabs.some(t=>t[0]===tab)) tab=tabs[0]?.[0];
+  $('#nav').innerHTML=tabs.map(t=>`<button data-t="${t[0]}" class="${t[0]===tab?'on':''}">${t[1]}</button>`).join('');
+  $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+  if(tab==='commandes') viewCommandes(); else if(tab==='comptes') viewComptes();
+  else $('#view').innerHTML='<div class="card">Aucun volet n’est encore accessible avec votre compte. Demandez au propriétaire de vous accorder des droits.</div>';
+}
+
+/* ---- Cahier de commandes ---- */
+function viewCommandes(){
+  $('#view').innerHTML=`
+  ${can('commandes','ajouter')?`<form id="f" class="card"><h2>Nouvelle ligne</h2>
+    <div class="row"><select id="cat"><option value="medicament">Médicaments</option><option value="parapharmacie">Parapharmacie</option></select>
+    <input id="prod" placeholder="Produit" required><input id="qte" type="number" min="1" placeholder="Quantité (facultatif)"></div>
+    <div class="row"><input id="note" placeholder="Note (facultatif)"><button class="pri">Ajouter au cahier</button></div></form>`:''}
+  <div class="row" id="chips"></div><div id="list"></div>`;
+  const f=$('#f'); if(f) f.onsubmit=async e=>{e.preventDefault();
+    const {error}=await db.from('commandes').insert({categorie:$('#cat').value,produit:$('#prod').value.trim(),quantite:$('#qte').value?+$('#qte').value:null,note:$('#note').value.trim()||null});
+    if(error) return toast('Ajout impossible : '+error.message);
+    f.reset(); toast('Ligne ajoutée.'); loadList()};
+  const chips=[['cat','',"Toutes"],['cat','medicament',CATS.medicament],['cat','parapharmacie',CATS.parapharmacie],['st','a_commander','À commander'],['st','commande','Commandé']];
+  $('#chips').innerHTML=chips.map(c=>`<button data-k="${c[0]}" data-v="${c[1]}" class="${filt[c[0]]===c[1]&&(c[1]||!filt[c[0]])?'on':''}">${c[2]}</button>`).join('');
+  $('#chips').querySelectorAll('button').forEach(b=>b.onclick=()=>{filt[b.dataset.k]=filt[b.dataset.k]===b.dataset.v?'':b.dataset.v;viewCommandes()});
+  loadList();
+}
+async function loadList(){
+  let q=db.from('commandes').select('*').order('created_at',{ascending:false}).limit(200);
+  if(filt.cat) q=q.eq('categorie',filt.cat); if(filt.st) q=q.eq('statut',filt.st);
+  const {data,error}=await q; const box=$('#list'); if(!box) return;
+  if(error) return box.innerHTML=`<div class="card t-bad">Lecture impossible : ${esc(error.message)}</div>`;
+  if(!data.length) return box.innerHTML='<div class="card mut">Aucune ligne pour le moment. Ajoutez le premier produit à commander.</div>';
+  box.innerHTML=data.map(c=>{const done=c.statut==='commande';
+    return `<div class="card item"><div><b>${esc(c.produit)}</b>${c.quantite?` × ${c.quantite}`:''}<br>
+    <small>${CATS[c.categorie]} – écrit par ${esc(c.auteur_nom||'inconnu')} le ${new Date(c.created_at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}</small>${c.note?`<br><small>${esc(c.note)}</small>`:''}</div>
+    <div class="acts"><span class="tag ${done?'t-ok':'t-gray'}">${done?'Commandé':'À commander'}</span>
+    ${can('commandes','modifier')?`<button data-a="tog" data-id="${c.id}" data-s="${c.statut}">${done?'Remettre à commander':'Marquer commandé'}</button>`:''}
+    ${can('commandes','supprimer')?`<button data-a="del" data-id="${c.id}">Supprimer</button>`:''}</div></div>`}).join('');
+  box.querySelectorAll('button[data-a]').forEach(b=>b.onclick=async()=>{
+    if(b.dataset.a==='del'){ if(!confirm('Supprimer cette ligne ?')) return;
+      const {error}=await db.from('commandes').delete().eq('id',b.dataset.id); if(error) toast(error.message);
+    }else{ const {error}=await db.from('commandes').update({statut:b.dataset.s==='commande'?'a_commander':'commande'}).eq('id',b.dataset.id); if(error) toast(error.message)}
+    loadList()});
+}
+
+/* ---- Comptes ---- */
+async function viewComptes(){
+  $('#view').innerHTML='<div id="acc"></div>';
+  const {data,error}=await db.from('profiles').select('*').order('created_at',{ascending:false});
+  if(error) return $('#acc').innerHTML=`<div class="card t-bad">${esc(error.message)}</div>`;
+  const edit=can('utilisateurs','modifier'), owner=me.role==='owner';
+  $('#acc').innerHTML=data.map(p=>`<div class="card item"><div><b>${esc(p.full_name||'(sans nom)')}</b><br><small>${ROLES[p.role]} – créé le ${new Date(p.created_at).toLocaleDateString('fr-FR')}</small></div>
+   <div class="acts"><span class="tag ${p.approved?'t-ok':'t-warn'}">${p.approved?'Validé':'En attente'}</span>
+   ${edit&&p.role!=='owner'?`<button data-a="ap" data-id="${p.id}" data-v="${p.approved}">${p.approved?'Désactiver':'Valider le compte'}</button>`:''}
+   ${owner&&p.role!=='owner'?`<select data-a="rl" data-id="${p.id}" aria-label="Rôle">${['adjoint','employe','partenaire'].map(r=>`<option value="${r}"${p.role===r?' selected':''}>${ROLES[r]}</option>`).join('')}</select>`:''}</div></div>`).join('');
+  $('#acc').querySelectorAll('[data-a]').forEach(el=>el[el.tagName==='SELECT'?'onchange':'onclick']=async()=>{
+    const patch=el.dataset.a==='ap'?{approved:el.dataset.v!=='true'}:{role:el.value};
+    const {error}=await db.from('profiles').update(patch).eq('id',el.dataset.id);
+    toast(error?error.message:'Modification enregistrée.'); viewComptes()});
+}
+
+setMode('in'); start();
+</script>
+</body>
+</html>
