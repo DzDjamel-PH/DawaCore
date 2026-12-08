@@ -170,6 +170,8 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 @media(max-width:560px){.slip{padding:.7rem .6rem}.slipt{font-size:.86rem}.slipt th,.slipt td{padding:.3rem .22rem}.slipt td:first-child{overflow-wrap:anywhere}}
 #printSlip{display:none}
 @media print{body.pr>*:not(#printSlip){display:none!important}body.pr #printSlip{display:block!important;padding:0}body.pr .slip{border:0;max-width:none;margin:0}.slipe{display:none!important}}
+
+.cqr{border-left:5px solid var(--line)}.cq-remis{border-left-color:var(--warn)}.cq-enc{border-left-color:var(--ok)}
 </style>
 </head>
 <body>
@@ -417,7 +419,7 @@ $('#go').onclick=async()=>{
   start();
 };
 ['#email','#pw','#fn'].forEach(s=>$(s).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#go').click()}}));
-const logout=async()=>{pendPoll(false);await db.auth.signOut();me=null;perm={};tab='accueil';H=null;sel.clear();editId=null;renId=null;fRen=null;pendingNames=0;show('auth')};
+const logout=async()=>{pendPoll(false);await db.auth.signOut();me=null;perm={};tab='accueil';H=null;sel.clear();editId=null;renId=null;fRen=null;pendingNames=0;CQ=cqFresh();DR=drFresh();show('auth')};
 $('#out').onclick=logout; $('#pOut').onclick=logout; $('#pRef').onclick=()=>start(true);
 $('#who').onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab='profil';render()};
 // Clic sur « PharmaHub » : on quitte l'écran consulté et on revient à l'accueil
@@ -455,7 +457,7 @@ async function start(manual){
   if(isPoste()&&perm['messagerie/voir']) perm['messagerie/ajouter']=1;   // messages de l'équipe : le PIN décide
   await loadCfg();   // réglages de l'administrateur (interrupteur du pointage, tolérance…)
   show('app');
-  MS = {convs:[], members:[], active:null, msgs:[], more:false, gm:[], err:null}; msgUnread = 0;
+  MS = {convs:[], members:[], active:null, msgs:[], more:false, gm:[], err:null}; msgUnread = 0; CQ = cqFresh(); DR = drFresh();
   if(can('messagerie','voir')){msgWatch(); refreshUnread()}
   PT = {recent:[], month:[], members:[], ec:[], ecT:[], ecMap:new Map(), ym:null, who:null, whoNow:null, pres:null, last:null, hs:[], hsp:[], ph:{j:'', d:'', f:'', n:''}, loaded:false}; HR = {members:[], ver:[], cren:[]}; HS = {rows:[], pending:[], members:[], rates:[], ec:new Map(), ym:null, who:'all', whoNow:'all', loaded:false}; PA = {ym:null, view:'list', members:[], fiches:[], hsAll:[], params:{}, bareme:[], entete:{}, edit:null, detail:null, mine:[], loaded:false, tok:0}; DM = {rows:[], names:{}, members:[], cal:[], f:{who:'all', type:'all', st:'all'}, loaded:false}; DJ = [];
   ECH = {rows:[], fl:{}, partners:[], pn:{}, f:{type:'all', st:'ouvert', who:'all', q:''}, open:new Set(), avant:null, first:true, loaded:false}; echNew = 0;
@@ -489,7 +491,7 @@ const cleanName=s=>s.trim().replace(/\s+/g,' ');
 /* ---- Navigation ---- */
 function render(){
   const v=can('commandes','voir');
-  const tabs=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['param','Paramètres',can('parametres','voir')]].filter(t=>t[2]);
+  const tabs=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['param','Paramètres',can('parametres','voir')]].filter(t=>t[2]);
   if(tab!=='profil' && !tabs.some(t=>t[0]===tab)) tab=tabs[0]?.[0];
   $('#nav').innerHTML=tabs.map(t=>`<button data-t="${t[0]}" class="${t[0]===tab?'on':''}">${t[1]}</button>`).join('');
   $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab=b.dataset.t;render()});
@@ -510,6 +512,8 @@ function render(){
   else if(tab==='achats') viewAchats();
   else if(tab==='surstock') viewSurstock();
   else if(tab==='comptes') viewComptes();
+  else if(tab==='droits') viewDroits();
+  else if(tab==='cheques') viewCheques();
   else if(tab==='param') viewParam();
   else $('#view').innerHTML='<div class="card">Aucun volet n’est encore accessible avec votre compte. Demandez au propriétaire de vous accorder des droits.</div>';
 }
@@ -854,7 +858,8 @@ function askForm(o){return new Promise(res => {
     let inp;
     if(f.type === 'textarea') inp = `<textarea id="${id}" rows="3" maxlength="${f.max || 1000}">${esc(v)}</textarea>`;
     else if(f.type === 'select') inp = `<select id="${id}">${f.opts.map(([val, lab]) => `<option value="${esc(val)}"${String(val) === String(v) ? ' selected' : ''}>${esc(lab)}</option>`).join('')}</select>`;
-    else inp = `<input id="${id}" type="${f.type || 'text'}" value="${esc(v)}"${f.max ? ` maxlength="${f.max}"` : ''}${f.type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ''}>`;
+    else if(f.type === 'photo') inp = `<input id="${id}" type="file" accept="image/*">`;
+    else inp = `<input id="${id}" type="${f.type || 'text'}" value="${esc(v)}"${f.max ? ` maxlength="${f.max}"` : ''}${f.type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ''}${f.list ? ` list="${id}_dl" autocomplete="off"` : ''}>${f.list ? `<datalist id="${id}_dl">${f.list.map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>` : ''}`;
     return `<label>${esc(f.label)}${inp}${f.hint ? `<small class="mut">${esc(f.hint)}</small>` : ''}</label>`;
   }).join('');
   o.fields.forEach(f => {if(f.type === 'week') weekInit(f)});
@@ -868,6 +873,7 @@ function askForm(o){return new Promise(res => {
       if(f.type === 'sep') continue;
       if(f.type === 'week'){const w = weekCollect(f); if(w.error){er.textContent = w.error; return} vals[f.k] = w.list; continue}
       const el = $('#hf_' + f.k); let v;
+      if(f.type === 'photo'){vals[f.k] = el.files && el.files[0] || null; continue}
       if(f.type === 'amount'){vals[f.k + '_u'] = $('#hf_' + f.k + '_u').value}
       if(f.type === 'check') v = el.checked;
       else if(f.type === 'number' || f.type === 'amount') v = el.value === '' ? null : Number(el.value);
@@ -4311,6 +4317,7 @@ async function viewComptes(){
    ${edit&&(p.role!=='owner'||owner)&&p.id!==renId?`<button data-a="rn" data-id="${p.id}">Modifier le nom</button>`:''}
    ${pins&&pins.has(p.id)&&p.role!=='owner'?`<button data-a="rp" data-id="${p.id}" data-n="${esc(p.full_name||'')}">Réinitialiser le PIN</button>`:''}
    ${edit&&p.role!=='owner'?`<button data-a="ap" data-id="${p.id}" data-v="${p.approved}">${p.approved?'Désactiver':'Valider le compte'}</button>`:''}
+   ${can('droits','voir')&&p.role!=='owner'&&p.role!=='poste'?`<button data-a="dr" data-id="${p.id}">Droits d’accès</button>`:''}
    ${owner&&p.role!=='owner'?`<select data-a="rl" data-id="${p.id}" aria-label="Rôle">${['adjoint','employe','partenaire','poste'].map(r=>`<option value="${r}"${p.role===r?' selected':''}>${ROLES[r]}</option>`).join('')}</select>`:''}</div></div>`).join('');
   const ri=$('#acc .rn-in'); if(ri){ri.focus();ri.select()}
   const rf=$('#acc .rnf');
@@ -4326,6 +4333,7 @@ async function viewComptes(){
     const a=el.dataset.a;
     if(a==='rn'){renId=el.dataset.id;return viewComptes()}
     if(a==='rnx'){renId=null;return viewComptes()}
+    if(a==='dr'){DR.user=el.dataset.id;DR.mode='user';tab='droits';return render()}
     if(a==='nok'||a==='nno'){
       const {data:r,error}=await db.rpc('decide_name_change',{p_user:el.dataset.u,p_new_name:el.dataset.n,p_approve:a==='nok'});
       if(error) toast('Action impossible : '+error.message);
@@ -4341,6 +4349,549 @@ async function viewComptes(){
     const patch=a==='ap'?{approved:el.dataset.v!=='true'}:{role:el.value};
     const {data:upd,error}=await db.from('profiles').update(patch).eq('id',el.dataset.id).select('id');
     toast(error?error.message:(!upd||!upd.length)?'Modification refusée : ce compte n’a pas les droits du propriétaire. Déconnectez-vous puis reconnectez-vous avec le compte propriétaire.':'Modification enregistrée.'); viewComptes()});
+}
+
+
+/* ---- Droits d'accès détaillés (étape 17) ---- */
+const DR_ACTS = ['voir', 'ajouter', 'modifier', 'supprimer', 'valider'];
+const DR_ALAB = {voir:'Voir', ajouter:'Ajouter', modifier:'Modifier', supprimer:'Supprimer', valider:'Valider'};
+// Ce que signifie chaque case, volet par volet (une action absente de la liste n'a pas de sens pour ce volet)
+const DR_M = {
+  accueil:{voir:'Voir l’accueil (annonces, objectifs, tâches du jour)', ajouter:'Publier une annonce, un objectif ou une tâche', modifier:'Modifier les annonces, objectifs et tâches', supprimer:'Supprimer des annonces, objectifs et tâches'},
+  commandes:{voir:'Voir les cahiers de commandes', ajouter:'Noter un produit à commander', modifier:'Modifier une ligne (tant qu’elle n’est pas commandée)', supprimer:'Supprimer une ligne (tant qu’elle n’est pas commandée)', valider:'Marquer « commandé », et modifier une ligne déjà commandée'},
+  echanges:{voir:'Voir les échanges entre pharmacies', ajouter:'Publier une offre ou un besoin, répondre', modifier:'Modifier les publications et les réponses', supprimer:'Supprimer des publications', valider:'Choisir l’audience, décider des réponses, gérer les pharmacies partenaires'},
+  bons_commande:{voir:'Voir les bons de commande', ajouter:'Créer un bon de commande', modifier:'Modifier un bon, importer le stock et les ventes', supprimer:'Supprimer un bon', valider:'Gérer les statistiques de ventes importées'},
+  surstock:{voir:'Voir les listes de surstock et de sous-stock', ajouter:'Publier des produits dans les échanges'},
+  remises:{voir:'Voir les opérations de remises', ajouter:'Créer une opération, saisir des factures', modifier:'Modifier les factures et les opérations', supprimer:'Supprimer une opération', valider:'Clôturer ou rouvrir une opération'},
+  cheques:{voir:'Voir la liste des chèques', ajouter:'Enregistrer un chèque', modifier:'Modifier un chèque, le marquer « remis », gérer la liste des bénéficiaires', supprimer:'Supprimer un chèque', valider:'Marquer un chèque « encaissé »'},
+  cheques_comptes:{voir:'Voir les soldes bancaires et les alimentations', ajouter:'Ajouter une alimentation (saisie ou fichier Excel), créer une banque', modifier:'Modifier les alimentations, le solde de départ, les banques', supprimer:'Supprimer des alimentations et des banques'},
+  pointage:{voir:'Voir le pointage', ajouter:'Pointer ses propres arrivées et départs', modifier:'Corriger le pointage de l’équipe', supprimer:'Supprimer des pointages', valider:'Voir toute l’équipe et valider les écarts'},
+  horaires:{voir:'Voir les horaires de l’équipe', modifier:'Modifier les horaires', supprimer:'Supprimer des horaires', valider:'Voir les écarts entre horaires et pointage'},
+  heures_supp:{voir:'Voir ses heures supplémentaires', ajouter:'Déclarer ou pointer ses heures supplémentaires', modifier:'Saisir ou corriger les heures de toute l’équipe', supprimer:'Supprimer des déclarations', valider:'Valider ou refuser les heures supplémentaires'},
+  paie:{voir:'Voir la paie : rémunérations, fiches, calculatrice', ajouter:'Créer des fiches de paie', modifier:'Modifier barèmes, en-tête et rémunérations', supprimer:'Supprimer des fiches et des salariés', valider:'Publier ou retirer une fiche de paie'},
+  mes_fiches:{voir:'Voir ses propres fiches de paie publiées'},
+  demandes:{voir:'Voir les demandes (congé, absence, documents)', ajouter:'Faire une demande', modifier:'Saisir ou modifier une demande pour quelqu’un', supprimer:'Supprimer une demande', valider:'Accepter ou refuser les demandes'},
+  messagerie:{voir:'Lire les messages', ajouter:'Écrire des messages, créer des discussions', modifier:'Gérer les groupes', supprimer:'Supprimer des messages et des conversations'},
+  utilisateurs:{voir:'Voir la liste des comptes', modifier:'Valider les comptes, changer les noms'},
+  droits:{voir:'Consulter les droits de tout le monde (sans pouvoir les changer)'},
+  parametres:{voir:'Voir les paramètres', modifier:'Changer les paramètres de l’application'}
+};
+const DRERR = {
+  pas_de_droit:'Seul le propriétaire peut changer les droits.', donnees_invalides:'Choix invalide.', module_inconnu:'Ce volet n’existe pas.', introuvable:'Cette personne n’existe plus.',
+  proprietaire:'Le propriétaire a tous les droits, toujours : rien à régler.',
+  poste:'Le poste de la pharmacie ne reçoit que des droits de lecture, sur les volets non sensibles. Les actions se font avec le code PIN de chaque personne.'};
+const drFresh = () => ({data:null, mode:'user', user:null, role:'adjoint', err:null});
+let DR = drFresh();
+const drName = id => {const u = DR.data && DR.data.users.find(x => x.id === id); return u ? (u.full_name || '(sans nom)') : null};
+const drModLabel = k => {const m = DR.data && DR.data.modules.find(x => x.key === k); return m ? m.label : k};
+const drRoleVal = (role, m, a) => {const r = DR.data.roles.find(x => x.role === role && x.module === m && x.action === a); return !!(r && r.allowed)};
+const drCustom = (uid, m, a) => DR.data.custom.find(x => x.user_id === uid && x.module === m && x.action === a);
+function drEff(u, m, a){
+  if(u.role === 'owner') return {v:true, src:'owner'};
+  if(!u.approved) return {v:false, src:'pending'};
+  const c = drCustom(u.id, m, a);
+  return c ? {v:!!c.allowed, src:'perso'} : {v:drRoleVal(u.role, m, a), src:'role'};
+}
+// le journal garde les noms internes des volets : on les traduit
+const drDetail = s => String(s || '').replace(/\b([a-z_]+) \/ (voir|ajouter|modifier|supprimer|valider)\b/g, (x, k, a) => DR.data.modules.some(m => m.key === k) ? drModLabel(k) + ' – ' + a : x);
+function viewDroits(){
+  $('#view').innerHTML = '<h2>Droits d’accès</h2><p class="mut" style="margin:.2rem 0 .6rem">Cochez ce que chaque personne a le droit de faire, volet par volet. Chaque changement est enregistré tout de suite et noté dans le journal.</p><div id="drbox"><div class="card mut">Chargement…</div></div>';
+  loadDroits(false);
+}
+async function loadDroits(keep){
+  const y = window.scrollY;
+  const {data, error} = await db.rpc('droits_apercu');
+  if(tab !== 'droits') return;
+  if(error || !data || !data.ok){DR.data = null; DR.err = error ? error.message : (data && data.error === 'pas_de_droit' ? 'Votre compte n’a pas le droit de consulter les droits.' : 'Réponse inattendue.'); return drDraw()}
+  DR.err = null; DR.data = data;
+  if(!DR.user || !data.users.some(u => u.id === DR.user)){const f = data.users.find(u => u.role !== 'owner' && u.role !== 'poste') || data.users[0]; DR.user = f ? f.id : null}
+  drDraw(); if(keep) window.scrollTo(0, y);
+}
+// Une carte par volet : une case par action (getter(a) → {v, src}, editable(a) → bool)
+function drCard(mod, getter, editable, roleVal, only){
+  const lab = DR_M[mod.key] || {};
+  const acts = DR_ACTS.filter(a => (!only || only.includes(a)) && (lab[a] || getter(a).v || !Object.keys(lab).length));
+  if(!acts.length) return '';
+  const cnt = acts.filter(a => getter(a).v).length;
+  return `<div class="card"><div class="item"><b>${esc(mod.label)}</b><span class="acts">${mod.protected ? '<span class="tag t-warn">Zone sensible</span>' : ''}<span class="tag ${cnt ? 't-ok' : 't-gray'}">${cnt}/${acts.length}</span></span></div>
+    ${acts.map(a => {const g = getter(a), dis = !editable(mod, a);
+      return `<label class="fopt"><input type="checkbox" data-dr="${esc(mod.key)}|${a}"${g.v ? ' checked' : ''}${dis ? ' disabled' : ''}><span>${esc(lab[a] || DR_ALAB[a])}${g.src === 'perso' ? ` <span class="tag t-warn">personnalisé</span> <small class="mut">(le rôle : ${roleVal(a) ? 'oui' : 'non'})</small>` : ''}</span></label>`}).join('')}</div>`;
+}
+function drUserView(owner){
+  const us = DR.data.users, u = us.find(x => x.id === DR.user) || us[0];
+  if(!u) return '<div class="card mut">Aucun compte.</div>';
+  const opts = us.map(x => `<option value="${esc(x.id)}"${x.id === u.id ? ' selected' : ''}>${esc(x.full_name || '(sans nom)')} – ${esc(ROLES[x.role] || x.role)}${x.approved ? '' : ' (en attente)'}</option>`).join('');
+  const head = `<div class="card"><label>Personne<select id="drUser">${opts}</select></label>`;
+  if(u.role === 'owner') return head + '<p class="mut" style="margin:.4rem 0 0">Le propriétaire a tous les droits, toujours.</p></div>';
+  if(u.role === 'poste') return head + '<p class="mut" style="margin:.4rem 0 0">Le poste de la pharmacie ne fait que consulter. Chaque action se fait avec le code PIN de la personne, selon ses propres droits. Ce que le poste peut voir se règle dans « Modèles de rôles » (Poste pharmacie).</p></div>';
+  const nC = DR.data.custom.filter(c => c.user_id === u.id).length;
+  const vis = DR.data.modules.filter(m => drEff(u, m.key, 'voir').v).map(m => m.label);
+  return head + `<p style="margin:.5rem 0 0"><b>${esc(ROLES[u.role] || u.role)}</b>${u.approved ? '' : ' · <span class="t-warn">compte non validé : aucun droit tant qu’il n’est pas validé</span>'}</p>
+    <p class="mut" style="margin:.3rem 0 0"><small>${nC ? `${nC} ${plural(nC, 'droit personnalisé', 'droits personnalisés')} (différent du modèle du rôle).` : 'Aucun droit personnalisé : les droits du rôle s’appliquent.'}</small></p>
+    <p style="margin:.4rem 0 0"><small>Peut voir : ${vis.length ? esc(vis.join(', ')) : 'rien'}.</small></p>
+    ${owner && nC ? '<div class="row"><button id="drReset">Revenir aux droits du rôle</button></div>' : ''}</div>`
+    + DR.data.modules.map(m => drCard(m, a => drEff(u, m.key, a), () => owner && u.approved, a => drRoleVal(u.role, m.key, a))).join('');
+}
+function drRoleView(owner){
+  const roles = [['adjoint', 'Adjoint'], ['employe', 'Employé'], ['partenaire', 'Partenaire'], ['poste', 'Poste pharmacie']], r = DR.role;
+  const n = DR.data.users.filter(x => x.role === r).length;
+  const head = `<div class="card"><label>Rôle<select id="drRole">${roles.map(x => `<option value="${x[0]}"${x[0] === r ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></label>
+    <p class="mut" style="margin:.4rem 0 0"><small>Ces droits s’appliquent à ${n ? `${n} ${plural(n, 'personne', 'personnes')} (` + esc(DR.data.users.filter(x => x.role === r).map(x => x.full_name || '(sans nom)').join(', ')) + ')' : 'toutes les personnes qui auront ce rôle'}, sauf à celles qui ont un droit personnalisé.</small></p>
+    ${r === 'poste' ? '<p class="mut" style="margin:.4rem 0 0"><small>Le poste de la pharmacie ne reçoit que des droits de lecture, sur les volets non sensibles.</small></p>' : ''}</div>`;
+  const mods = DR.data.modules.filter(m => r !== 'poste' || !m.protected);
+  return head + mods.map(m => drCard(m, a => ({v:drRoleVal(r, m.key, a), src:'role'}), (mm, a) => owner && (r !== 'poste' || a === 'voir'), () => false, r === 'poste' ? ['voir'] : null)).join('');
+}
+function drLogView(){
+  const L = DR.data.log;
+  return `<div class="card"><h3 style="margin-top:0">Derniers changements</h3>${L.length ? L.map(x => `<div class="rrow"><div class="rl"><b>${esc(drName(x.actor_id) || 'Système')}</b>${x.target_user_id ? ` → ${esc(drName(x.target_user_id) || 'ancien compte')}` : ''}<br><small>${esc(drDetail(x.detail))}</small></div><div class="rr"><small class="mut num">${esc(fdate(x.at))}</small></div></div>`).join('') : '<span class="mut">Aucun changement enregistré.</span>'}
+    <small class="mut">Les 150 derniers changements sont affichés.</small></div>`;
+}
+function drDraw(){
+  const box = $('#drbox'); if(!box) return;
+  if(!DR.data){box.innerHTML = `<div class="card t-bad">Lecture impossible : ${esc(DR.err || '')}<br><small>Avez-vous bien lancé l’étape 17 dans Supabase ?</small></div>`; return}
+  const owner = me.role === 'owner', seg = (k, l) => `<button data-drm="${k}" class="${DR.mode === k ? 'on' : ''}">${l}</button>`;
+  box.innerHTML = `<div class="acts" style="margin:.2rem 0 .4rem">${seg('user', 'Par personne')}${seg('role', 'Modèles de rôles')}${seg('log', 'Journal')}</div>`
+    + (owner ? '' : '<div class="card alert">Consultation seulement : seul le propriétaire peut modifier les droits.</div>')
+    + (DR.mode === 'user' ? drUserView(owner) : DR.mode === 'role' ? drRoleView(owner) : drLogView());
+  box.querySelectorAll('[data-drm]').forEach(b => b.onclick = () => {DR.mode = b.dataset.drm; drDraw(); window.scrollTo(0, 0)});
+  const su = $('#drUser'); if(su) su.onchange = () => {DR.user = su.value; drDraw()};
+  const sr = $('#drRole'); if(sr) sr.onchange = () => {DR.role = sr.value; drDraw()};
+  const rs = $('#drReset'); if(rs) rs.onclick = async () => {
+    const u = DR.data.users.find(x => x.id === DR.user); if(!u) return;
+    if(!confirm(`Effacer tous les droits personnalisés de ${u.full_name || 'cette personne'} ? Elle retrouvera les droits de son rôle.`)) return;
+    const {data, error} = await db.rpc('droits_reset_user', {p_user:u.id});
+    if(error) return toast('Action impossible : ' + error.message);
+    if(!data.ok) return toast(DRERR[data.error] || 'Action refusée.');
+    toast('Droits du rôle rétablis.'); loadDroits(true)};
+  box.querySelectorAll('input[data-dr]').forEach(cb => cb.onchange = () => drToggle(cb));
+}
+async function drToggle(cb){
+  const [m, a] = cb.dataset.dr.split('|'), want = cb.checked, mod = DR.data.modules.find(x => x.key === m);
+  if(want && mod && mod.protected && !confirm(`« ${mod.label} » est une zone sensible.\nAccorder : ${(DR_M[m] || {})[a] || DR_ALAB[a]} ?`)){cb.checked = false; return}
+  cb.disabled = true;
+  const r = DR.mode === 'user' ? await db.rpc('droits_set_user', {p_user:DR.user, p_module:m, p_action:a, p_val:want ? 'oui' : 'non'})
+                               : await db.rpc('droits_set_role', {p_role:DR.role, p_module:m, p_action:a, p_allowed:want});
+  if(r.error || !r.data || !r.data.ok){toast(r.error ? 'Action impossible : ' + r.error.message : (DRERR[r.data && r.data.error] || 'Action refusée.')); cb.checked = !want; cb.disabled = false; return}
+  toast('Enregistré.'); loadDroits(true);
+}
+
+/* ---- Chèques (étape 17) ---- */
+const CQERR = {
+  pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', montant_invalide:'Montant invalide : il doit être supérieur à 0 (et inférieur à un milliard).',
+  donnees_invalides:'Données invalides : vérifiez le nom (80 caractères au plus), le numéro (30), la note (300) et les montants.',
+  date_invalide:'Date du chèque invalide (de 3 ans en arrière à 2 ans en avant).', date_remise_invalide:'La date de remise ne peut pas être dans le futur.',
+  banque_inconnue:'Cette banque n’existe plus.', banque_archivee:'Cette banque est archivée : choisissez-en une autre.', introuvable:'Cet élément n’existe plus.',
+  remise_apres_encaissement:'Ce chèque est encaissé : la remise ne peut pas être retirée ni dépasser la date d’encaissement.', numero_existe:'Ce numéro de chèque existe déjà pour cette banque.',
+  trop_rapide:'Ce chèque vient d’être enregistré.', deja_encaisse:'Ce chèque est encaissé : remettez-le d’abord « non encaissé ».', non_remis:'Indiquez d’abord la date de remise du chèque.',
+  date_encaissement_invalide:'Date d’encaissement invalide (elle ne peut pas être dans le futur).', encaissement_avant_remise:'La date d’encaissement ne peut pas précéder la date de remise.',
+  chemin_invalide:'Photo refusée.', identique:'C’est déjà ce nom.', existe:'Ce nom existe déjà.', utilisee:'Cette banque est utilisée par des chèques ou des alimentations : archivez-la au lieu de la supprimer.',
+  depart_protege:'Le solde de départ se modifie avec le bouton « Solde de départ ».', lignes_invalides:'Fichier refusé : vérifiez les colonnes choisies (montant, date) et les dates (pas plus de 3 ans en arrière).'};
+let cqFresh = () => ({sub:'list', loaded:false, banques:[], benef:[], rows:[], tot:null, alims:[], fourn:[], f:{banque:'', benef:'', st:'', q:'', tri:'date_desc'}, ab:'', last:'', lim:60, limA:40}), cqChan = null;
+let CQ = cqFresh();
+const cqC = a => can('cheques', a), cqA = a => can('cheques_comptes', a);
+const cqBank = id => (CQ.banques.find(b => b.id === id) || {nom:'(banque supprimée)'}).nom;
+const cqStat = r => r.encaisse ? 'enc' : (r.date_remise ? 'remis' : 'non');
+const cqN = Number;
+function cqWatch(){
+  if(cqChan) return;
+  cqChan = db.channel('cheques');
+  ['cheques', 'cheque_alimentations'].forEach(t => cqChan.on('postgres_changes', {event:'*', schema:'public', table:t}, () => {
+    clearTimeout(cqWatch.t); cqWatch.t = setTimeout(() => {if(me && tab === 'cheques' && $('#hov').hidden && !$('#cqov')) loadCheques()}, 600)}));
+  cqChan.subscribe();
+}
+function viewCheques(){
+  if((CQ.sub === 'comptes' && !cqA('voir')) || ((CQ.sub === 'list' || CQ.sub === 'benef') && !cqC('voir'))) CQ.sub = cqC('voir') ? 'list' : 'comptes';
+  $('#view').innerHTML = '<h2>Chèques</h2><div id="cqbox"><div class="card mut">Chargement…</div></div>';
+  cqWatch(); loadCheques();
+}
+async function loadCheques(){
+  if(tab !== 'cheques') return;
+  const voir = cqC('voir'), compt = cqA('voir'), none = Promise.resolve({data:[]});
+  const [b, bf, ch, tt, al, fo] = await Promise.all([
+    db.from('cheque_banques').select('*').order('nom'),
+    voir ? db.from('cheque_beneficiaires').select('*').order('nom') : none,
+    voir ? db.from('cheques').select('*').order('date_cheque', {ascending:false}).order('id', {ascending:false}).limit(5000) : none,
+    db.rpc('cheque_totaux'),
+    compt ? db.from('cheque_alimentations').select('*').order('date_op', {ascending:false}).order('id', {ascending:false}).limit(3000) : none,
+    voir ? db.from('fournisseurs').select('nom').eq('actif', true) : none]);
+  if(tab !== 'cheques') return;
+  const bad = b.error || bf.error || ch.error || al.error;
+  if(bad) return $('#cqbox').innerHTML = `<div class="card t-bad">Lecture impossible : ${esc(bad.message)}<br><small>Avez-vous bien lancé l’étape 17 dans Supabase ?</small></div>`;
+  CQ.banques = b.data || []; CQ.benef = bf.data || []; CQ.rows = ch.data || []; CQ.alims = al.data || [];
+  CQ.tot = tt.data && tt.data.ok ? tt.data : null; CQ.fourn = fo.error ? [] : (fo.data || []).map(x => x.nom);
+  CQ.loaded = true; cqDraw();
+}
+function cqDraw(){
+  const box = $('#cqbox'); if(!box) return;
+  const tabs = [['list', 'Chèques', cqC('voir')], ['comptes', 'Comptes bancaires', cqA('voir')], ['benef', 'Bénéficiaires', cqC('voir')]].filter(t => t[2]);
+  box.innerHTML = `<div class="acts" style="margin:.2rem 0 .4rem">${tabs.map(t => `<button data-cqs="${t[0]}" class="${CQ.sub === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>`
+    + (CQ.sub === 'comptes' ? cqComptesHtml() : CQ.sub === 'benef' ? cqBenefHtml() : cqListHtml());
+  box.onclick = cqClick; box.onchange = cqChange; box.oninput = cqInput;
+  if(CQ.sub === 'list') cqRes();
+}
+/* --- Situation par banque --- */
+function cqSituation(){
+  const t = CQ.tot; if(!t || !t.banques.length) return '';
+  const rows = t.banques.filter(b => b.actif || b.remis_nb || b.non_remis_nb || (t.solde_visible && cqN(b.solde) !== 0));
+  if(!rows.length) return '';
+  return `<div class="card"><h3 style="margin-top:0">Situation par banque</h3>${rows.map(b => {
+    let chip = '';
+    if(t.solde_visible){
+      const s = cqN(b.solde), r = cqN(b.remis_total), av = cqN(b.a_venir);
+      if(b.etat === 'ok') chip = `<span class="tag t-ok">Solde suffisant</span><br><small>Solde ${fmoney(s)} · il restera ${fmoney(s - r)}</small>`;
+      else if(b.etat === 'attente') chip = `<span class="tag t-warn">Suffisant si les sommes attendues arrivent</span><br><small>Solde ${fmoney(s)} · attendu ${fmoney(av)} · manque ${fmoney(r - s)} aujourd’hui</small>`;
+      else chip = `<span class="tag t-bad">Solde insuffisant</span><br><small>Solde ${fmoney(s)}${av ? ` · attendu ${fmoney(av)}` : ''} · il manque ${fmoney(r - s - av)}</small>`;
+    }
+    return `<div class="rrow"><div class="rl"><b>${esc(b.nom)}</b>${b.actif ? '' : ' <span class="tag t-gray">archivée</span>'}<br>
+      <small>Remis, pas encore encaissés : <b class="num">${fmoney(b.remis_total)}</b> (${b.remis_nb} ${plural(b.remis_nb, 'chèque', 'chèques')})</small>
+      ${b.non_remis_nb ? `<br><small class="mut">Pas encore remis : ${fmoney(b.non_remis_total)} (${b.non_remis_nb})</small>` : ''}</div>
+      <div class="rr">${chip}</div></div>`}).join('')}</div>`;
+}
+/* --- Liste des chèques --- */
+function cqListHtml(){
+  const f = CQ.f, names = [...new Set([...CQ.benef.map(x => x.nom), ...CQ.rows.map(r => r.beneficiaire)])].sort((a, b) => a.localeCompare(b, 'fr', {sensitivity:'base'}));
+  const o = (v, l, cur) => `<option value="${esc(v)}"${String(cur) === String(v) ? ' selected' : ''}>${esc(l)}</option>`;
+  return cqSituation()
+    + (cqC('ajouter') ? '<div class="row"><button class="pri" data-cq="add">+ Nouveau chèque</button></div>' : '')
+    + `<div class="card"><div class="row">
+      <label>Banque<select data-f="banque"><option value="">Toutes</option>${CQ.banques.map(b => o(b.id, b.nom + (b.actif ? '' : ' (archivée)'), f.banque)).join('')}</select></label>
+      <label>À l’ordre de<select data-f="benef"><option value="">Tous</option>${names.map(n => o(n, n, f.benef)).join('')}</select></label>
+      <label>État<select data-f="st">${o('', 'Tous', f.st)}${o('non', 'Pas encore remis', f.st)}${o('remis', 'Remis, pas encore encaissés', f.st)}${o('enc', 'Encaissés', f.st)}</select></label>
+      <label>Trier par<select data-f="tri">${o('date_desc', 'Date du chèque (récents d’abord)', f.tri)}${o('date_asc', 'Date du chèque (anciens d’abord)', f.tri)}${o('remise_desc', 'Date de remise (récentes d’abord)', f.tri)}${o('benef', 'Bénéficiaire (A → Z)', f.tri)}${o('montant_desc', 'Montant (du plus grand)', f.tri)}${o('montant_asc', 'Montant (du plus petit)', f.tri)}</select></label></div>
+      <label>Rechercher<input data-f="q" type="search" value="${esc(f.q)}" placeholder="Bénéficiaire, numéro, note…" autocomplete="off"></label></div>
+    <div id="cqres"></div>`;
+}
+function cqFiltered(){
+  const f = CQ.f, q = achNorm(f.q), bn = f.benef.toLowerCase();
+  const rows = CQ.rows.filter(r => (!f.banque || String(r.banque_id) === f.banque) && (!bn || r.beneficiaire.toLowerCase() === bn) && (!f.st || cqStat(r) === f.st)
+    && (!q || achNorm(r.beneficiaire + ' ' + (r.numero || '') + ' ' + (r.note || '')).includes(q)));
+  const cmp = {
+    date_desc:(a, b) => b.date_cheque.localeCompare(a.date_cheque) || b.id - a.id, date_asc:(a, b) => a.date_cheque.localeCompare(b.date_cheque) || a.id - b.id,
+    remise_desc:(a, b) => (b.date_remise || '').localeCompare(a.date_remise || '') || b.id - a.id, benef:(a, b) => a.beneficiaire.localeCompare(b.beneficiaire, 'fr', {sensitivity:'base'}) || b.date_cheque.localeCompare(a.date_cheque),
+    montant_desc:(a, b) => cqN(b.montant) - cqN(a.montant) || b.id - a.id, montant_asc:(a, b) => cqN(a.montant) - cqN(b.montant) || a.id - b.id}[f.tri] || (() => 0);
+  return rows.sort(cmp);
+}
+function cqRes(){
+  const box = $('#cqres'); if(!box) return;
+  const rows = cqFiltered(), tot = rows.reduce((t, r) => t + cqN(r.montant), 0), shown = rows.slice(0, CQ.lim);
+  box.innerHTML = `<div class="legend" style="margin:.2rem 0 .4rem">${rows.length ? `<b>${rows.length}</b> ${plural(rows.length, 'chèque', 'chèques')} · total <b class="num">${fmoney(tot)}</b>` : ''}</div>`
+    + (shown.length ? shown.map(cqRow).join('') : `<div class="card mut">${CQ.rows.length ? 'Aucun chèque ne correspond à ces filtres.' : 'Aucun chèque enregistré.'}</div>`)
+    + (rows.length > shown.length ? `<div class="row"><button data-cq="more">Afficher plus (${rows.length - shown.length} restants)</button></div>` : '');
+}
+function cqRow(r){
+  const st = cqStat(r), mod = cqC('modifier'), del = cqC('supprimer'), val = cqC('valider');
+  const tag = st === 'enc' ? `<span class="tag t-ok">Encaissé le ${esc(fday(r.date_encaissement))}</span>`
+            : st === 'remis' ? `<span class="tag t-warn">Remis le ${esc(fday(r.date_remise))} · pas encore encaissé</span>` : '<span class="tag t-gray">Pas encore remis</span>';
+  const btn = [];
+  if(st === 'non' && mod) btn.push(`<button data-cq="remis" data-id="${r.id}">Marquer remis</button>`);
+  if(st === 'remis' && val) btn.push(`<button class="pri" data-cq="enc" data-id="${r.id}">Encaissé</button>`);
+  if(st === 'enc' && val) btn.push(`<button data-cq="nonenc" data-id="${r.id}">Non encaissé</button>`);
+  if(r.photo) btn.push(`<button data-cq="photo" data-id="${r.id}">Photo</button>`);
+  if(mod) btn.push(`<button data-cq="edit" data-id="${r.id}">Modifier</button>`);
+  if(del) btn.push(`<button class="danger" data-cq="del" data-id="${r.id}">Supprimer</button>`);
+  return `<div class="card cqr cq-${st}"><div class="item"><div class="grow"><b>${esc(r.beneficiaire)}</b> · <span class="num"><b>${fmoney(r.montant)}</b></span><br>
+    <small>${esc(cqBank(r.banque_id))}${r.numero ? ' · n° ' + esc(r.numero) : ''} · chèque du ${esc(fday(r.date_cheque))}</small><br>${tag}
+    ${r.note ? `<br><small>${esc(r.note)}</small>` : ''}<br><small class="mut">Saisi par ${esc(r.auteur_nom || '?')}${r.modifie_par_nom && r.modifie_par_nom !== r.auteur_nom ? ' · modifié par ' + esc(r.modifie_par_nom) : ''}</small></div>
+    ${btn.length ? `<div class="acts">${btn.join('')}</div>` : ''}</div></div>`;
+}
+/* --- Photo --- */
+async function cqCompress(file){
+  if(!/^image\//.test(file.type || '')) throw new Error('type');
+  let bmp;
+  try{bmp = await createImageBitmap(file, {imageOrientation:'from-image'})}
+  catch(_){bmp = await new Promise((res, rej) => {const u = URL.createObjectURL(file), im = new Image(); im.onload = () => {URL.revokeObjectURL(u); res(im)}; im.onerror = () => {URL.revokeObjectURL(u); rej(new Error('img'))}; im.src = u})}
+  const w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight, k = Math.min(1, 1600 / Math.max(w0, h0));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k));
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+  if(bmp.close) bmp.close();
+  const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.72));
+  if(!blob) throw new Error('blob');
+  return blob;
+}
+// renvoie null si tout va bien, sinon le message d'erreur
+async function cqUploadPhoto(id, file){
+  let blob; try{blob = await cqCompress(file)}catch(_){return 'Image illisible : choisissez une photo (JPG ou PNG).'}
+  const path = id + '/' + Date.now() + '.jpg', st = db.storage.from('cheques');
+  const up = await st.upload(path, blob, {contentType:'image/jpeg', upsert:false});
+  if(up.error) return 'Envoi impossible (' + up.error.message + '). Les photos ne sont peut-être pas activées : relancez l’étape 17 dans Supabase.';
+  const r = await db.rpc('cheque_photo_set', {p_id:id, p_path:path});
+  if(r.error || !r.data || !r.data.ok){await st.remove([path]); return 'Photo refusée : ' + (r.error ? r.error.message : (CQERR[r.data && r.data.error] || 'erreur'))}
+  if(r.data.ancien) st.remove([r.data.ancien]);
+  return null;
+}
+async function cqShowPhoto(path){
+  const {data, error} = await db.storage.from('cheques').createSignedUrl(path, 300);
+  if(error || !data) return toast('Photo introuvable.');
+  const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'cqov'; ov.style.alignItems = 'flex-start'; ov.style.overflow = 'auto';
+  ov.innerHTML = `<div class="card" style="max-width:min(96vw,760px)"><img alt="Photo du chèque" src="${esc(data.signedUrl)}" style="max-width:100%;display:block;margin:0 auto;border-radius:8px"><div class="row"><button class="pri" id="cqovx">Fermer</button></div></div>`;
+  const onk = e => {if(e.key === 'Escape') close()}, close = () => {ov.remove(); $('#app').inert = false; document.removeEventListener('keydown', onk)};
+  document.body.appendChild(ov); $('#app').inert = true; document.addEventListener('keydown', onk);
+  $('#cqovx').onclick = close; $('#cqovx').focus();
+}
+/* --- Actions sur les chèques --- */
+const cqRpc = async (fn, args) => {
+  const {data, error} = await db.rpc(fn, args);
+  if(error){toast('Action impossible : ' + error.message); return null}
+  if(!data || !data.ok){toast(CQERR[data && data.error] || 'Action refusée.'); return null}
+  return data;
+};
+async function cqEdit(r){
+  const act = CQ.banques.filter(b => b.actif || (r && b.id === r.banque_id));
+  if(!act.length) return toast('Aucune banque enregistrée. ' + (cqA('ajouter') ? 'Ajoutez-en une dans « Comptes bancaires ».' : 'Demandez au propriétaire d’en ajouter une.'));
+  const names = [...new Set([...CQ.benef.map(x => x.nom), ...CQ.fourn])].sort((a, b) => a.localeCompare(b, 'fr', {sensitivity:'base'}));
+  const v = await askForm({title:r ? 'Modifier le chèque' : 'Nouveau chèque', ok:'Enregistrer', fields:[
+    {k:'banque', label:'Banque', type:'select', req:true, value:r ? r.banque_id : (CQ.last && act.some(b => b.id === CQ.last) ? CQ.last : act[0].id), opts:act.map(b => [b.id, b.nom])},
+    {k:'benef', label:'À l’ordre de', req:true, max:80, value:r ? r.beneficiaire : '', list:names, hint:'Choisissez dans la liste ou tapez un nouveau nom : il sera ajouté à la liste.'},
+    {k:'montant', label:'Montant (DA)', type:'number', req:true, value:r ? r.montant : ''},
+    {k:'numero', label:'Numéro du chèque (facultatif)', max:30, value:r && r.numero || ''},
+    {k:'dc', label:'Date du chèque', type:'date', req:true, value:r ? r.date_cheque : todayDZ(), hint:'La date écrite sur le chèque (elle peut être à venir).'},
+    {k:'dr', label:'Date de remise (facultatif)', type:'date', value:r && r.date_remise || '', hint:'À laisser vide tant que le chèque n’a pas été remis au bénéficiaire.'},
+    {k:'note', label:'Note (facultatif)', type:'textarea', max:300, value:r && r.note || ''},
+    {k:'photo', label:r && r.photo ? 'Remplacer la photo (facultatif)' : 'Photo du chèque (facultatif)', type:'photo'}],
+    check:x => (!(x.montant > 0) ? 'Le montant doit être supérieur à 0.' : null)});
+  if(!v) return;
+  const d = await cqRpc('cheque_save', {p_id:r ? r.id : null, p_numero:v.numero, p_banque:cqN(v.banque), p_benef:v.benef, p_montant:v.montant, p_date_cheque:v.dc, p_date_remise:v.dr, p_note:v.note});
+  if(!d) return;
+  CQ.last = cqN(v.banque);
+  let msg = r ? 'Chèque modifié.' : 'Chèque enregistré.';
+  if(v.photo){toast(msg + ' Envoi de la photo…'); const e = await cqUploadPhoto(d.id, v.photo); msg += e ? ' ' + e : ' Photo enregistrée.'}
+  toast(msg); loadCheques();
+}
+async function cqClick(e){
+  const s = e.target.closest('[data-cqs]'); if(s){CQ.sub = s.dataset.cqs; CQ.lim = 60; CQ.limA = 40; return cqDraw()}
+  const b = e.target.closest('[data-cq]'); if(!b) return;
+  const a = b.dataset.cq, id = b.dataset.id ? cqN(b.dataset.id) : null, r = id ? CQ.rows.find(x => x.id === id) : null;
+  if(a === 'more'){CQ.lim += 100; return cqRes()}
+  if(a === 'add') return cqEdit(null);
+  if(a === 'edit' && r) return cqEdit(r);
+  if(a === 'photo' && r) return cqShowPhoto(r.photo);
+  if(a === 'remis' && r){
+    const v = await askForm({title:'Marquer comme remis', ok:'Enregistrer', fields:[{k:'d', label:'Date de remise', type:'date', req:true, value:todayDZ()}]}); if(!v) return;
+    if(await cqRpc('cheque_remis', {p_id:r.id, p_date:v.d})){toast('Chèque marqué comme remis.'); loadCheques()}
+    return;
+  }
+  if(a === 'enc' && r){
+    const v = await askForm({title:'Chèque encaissé', ok:'Enregistrer', fields:[{k:'d', label:'Date d’encaissement', type:'date', req:true, value:todayDZ(), hint:'Le jour où la banque a payé ce chèque.'}]}); if(!v) return;
+    if(await cqRpc('cheque_encaisse', {p_id:r.id, p_encaisse:true, p_date:v.d})){toast('Chèque marqué comme encaissé.'); loadCheques()}
+    return;
+  }
+  if(a === 'nonenc' && r){
+    if(!confirm('Remettre ce chèque « pas encore encaissé » ?')) return;
+    if(await cqRpc('cheque_encaisse', {p_id:r.id, p_encaisse:false, p_date:null})){toast('Chèque remis en attente d’encaissement.'); loadCheques()}
+    return;
+  }
+  if(a === 'del' && r){
+    if(!confirm(`Supprimer le chèque de ${r.beneficiaire} (${fmoney(r.montant)}) ? Cette action est définitive.`)) return;
+    const d = await cqRpc('cheque_delete', {p_id:r.id});
+    if(d){if(d.photo) db.storage.from('cheques').remove([d.photo]); toast('Chèque supprimé.'); loadCheques()}
+    return;
+  }
+  // bénéficiaires
+  if(a === 'bfilter'){CQ.f = {banque:'', benef:b.dataset.n, st:'', q:'', tri:CQ.f.tri}; CQ.sub = 'list'; CQ.lim = 60; return cqDraw()}
+  if(a === 'bren'){
+    const v = await askForm({title:'Corriger le nom', ok:'Enregistrer', fields:[{k:'n', label:'Nouveau nom', req:true, max:80, value:b.dataset.n, hint:'Les chèques déjà enregistrés sous l’ancien nom sont corrigés aussi. Si ce nom existe déjà, les deux sont fusionnés.'}]}); if(!v) return;
+    const d = await cqRpc('cheque_benef_rename', {p_id:id, p_nom:v.n});
+    if(d){toast(d.fusion ? `Noms fusionnés (${d.cheques} ${plural(d.cheques, 'chèque corrigé', 'chèques corrigés')}).` : `Nom corrigé (${d.cheques} ${plural(d.cheques, 'chèque', 'chèques')}).`); loadCheques()}
+    return;
+  }
+  if(a === 'bdel'){
+    const n = cqN(b.dataset.u || 0);
+    if(!confirm(`Retirer « ${b.dataset.n} » de la liste ?${n ? `\n\nLes ${n} ${plural(n, 'chèque garde', 'chèques gardent')} ce nom ; il reviendra dans la liste au prochain chèque.` : ''}`)) return;
+    if(await cqRpc('cheque_benef_delete', {p_id:id})){toast('Nom retiré de la liste.'); loadCheques()}
+    return;
+  }
+  // comptes bancaires
+  const bid = b.dataset.b ? cqN(b.dataset.b) : null;
+  if(a === 'bkadd') return cqBanque(null);
+  if(a === 'bkren') return cqBanque(CQ.banques.find(x => x.id === bid));
+  if(a === 'bkarch'){const k = CQ.banques.find(x => x.id === bid); if(k && await cqRpc('cheque_banque_save', {p_id:k.id, p_nom:k.nom, p_actif:!k.actif})){toast(k.actif ? 'Banque archivée.' : 'Banque réactivée.'); loadCheques()} return}
+  if(a === 'bkdel'){
+    const k = CQ.banques.find(x => x.id === bid); if(!k || !confirm(`Supprimer la banque « ${k.nom} » ? (Possible seulement si elle n’est liée à aucun chèque ni aucune alimentation.)`)) return;
+    if(await cqRpc('cheque_banque_delete', {p_id:k.id})){toast('Banque supprimée.'); loadCheques()}
+    return;
+  }
+  if(a === 'dep') return cqDepart(bid);
+  if(a === 'aladd') return cqAlimEdit(null, bid);
+  if(a === 'imp') return cqImportStart(bid);
+  if(a === 'almore'){CQ.limA += 60; return cqDraw()}
+  if(a === 'aledit' || a === 'aldel'){
+    const al = CQ.alims.find(x => x.id === id); if(!al) return;
+    if(al.source === 'depart') return a === 'aledit' ? cqDepart(al.banque_id) : cqDepart(al.banque_id);
+    if(a === 'aledit') return cqAlimEdit(al, al.banque_id);
+    if(!confirm(`Supprimer cette alimentation de ${fmoney(al.montant)} (${al.libelle || 'sans libellé'}) ?`)) return;
+    if(await cqRpc('cheque_alim_delete', {p_id:al.id})){toast('Alimentation supprimée.'); loadCheques()}
+  }
+}
+function cqChange(e){
+  const f = e.target.closest('[data-f]'); if(!f) return;
+  CQ.f[f.dataset.f] = f.value; CQ.lim = 60;
+  if(f.dataset.f === 'q') return;
+  cqRes();
+}
+function cqInput(e){
+  const f = e.target.closest('[data-f="q"]'); if(!f) return;
+  CQ.f.q = f.value; CQ.lim = 60; clearTimeout(cqInput.t); cqInput.t = setTimeout(cqRes, 150);
+}
+/* --- Bénéficiaires --- */
+function cqBenefHtml(){
+  const use = new Map(); CQ.rows.forEach(r => {const k = r.beneficiaire.toLowerCase(), u = use.get(k) || {n:0, t:0}; u.n++; u.t += cqN(r.montant); use.set(k, u)});
+  const mod = cqC('modifier'), list = CQ.benef.slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr', {sensitivity:'base'}));
+  return `<div class="card"><h3 style="margin-top:0">Liste des bénéficiaires (« à l’ordre de »)</h3>
+    <p class="mut" style="margin:.2rem 0 .6rem"><small>Chaque nouveau nom saisi sur un chèque s’ajoute ici tout seul. ${mod ? 'En cas d’erreur de frappe, corrigez le nom (les chèques concernés sont corrigés) ou retirez-le de la liste.' : ''}</small></p>
+    ${list.length ? list.map(x => {const u = use.get(x.nom.toLowerCase()) || {n:0, t:0};
+      return `<div class="rrow"><div class="rl"><b>${esc(x.nom)}</b><br><small class="mut">${u.n ? `${u.n} ${plural(u.n, 'chèque', 'chèques')} · ${fmoney(u.t)}` : 'Aucun chèque'}</small></div>
+        <div class="rr"><div class="acts">${u.n ? `<button data-cq="bfilter" data-n="${esc(x.nom)}">Voir ses chèques</button>` : ''}${mod ? `<button data-cq="bren" data-id="${x.id}" data-n="${esc(x.nom)}">Corriger</button><button class="danger" data-cq="bdel" data-id="${x.id}" data-n="${esc(x.nom)}" data-u="${u.n}">Retirer</button>` : ''}</div></div></div>`}).join('')
+      : '<span class="mut">La liste est vide : elle se remplit au fil des chèques enregistrés.</span>'}</div>`;
+}
+/* --- Comptes bancaires --- */
+const cqSigned = n => (cqN(n) < 0 ? '−' : '+') + ' ' + fmoney(Math.abs(cqN(n))).replace(' DA', '') + ' DA';
+function cqComptesHtml(){
+  const t = CQ.tot, ab = CQ.ab, can_ = {add:cqA('ajouter'), mod:cqA('modifier'), del:cqA('supprimer')};
+  const dep = id => CQ.alims.find(x => x.banque_id === id && x.source === 'depart');
+  const banks = (t ? t.banques : CQ.banques.map(b => ({id:b.id, nom:b.nom, actif:b.actif}))).slice();
+  const cards = banks.map(b => {
+    const d = dep(b.id), s = t && t.solde_visible ? cqN(b.solde) : null, r = cqN(b.remis_total || 0), av = cqN(b.a_venir || 0);
+    const chip = b.etat === 'ok' ? '<span class="tag t-ok">Solde suffisant</span>' : b.etat === 'attente' ? '<span class="tag t-warn">Suffisant si les sommes attendues arrivent</span>' : b.etat === 'insuffisant' ? '<span class="tag t-bad">Solde insuffisant</span>' : '';
+    return `<div class="card"><div class="item"><div class="grow"><b>${esc(b.nom)}</b>${b.actif ? '' : ' <span class="tag t-gray">archivée</span>'}<br>
+      <small class="mut">${d ? `Solde de départ : ${fmoney(d.montant)} au ${esc(fday(d.date_op))}` : 'Solde de départ non défini : tout est compté.'}</small></div>${chip ? `<div>${chip}</div>` : ''}</div>
+      <div class="hsum"><div><small class="mut">Solde disponible</small><b class="${s !== null && s < 0 ? 't-bad' : ''}">${s === null ? '—' : fmoney(s)}</b></div>
+        <div><small class="mut">Chèques remis, non encaissés</small><b>${fmoney(r)}</b></div>
+        <div><small class="mut">Sommes attendues</small><b>${fmoney(av)}</b></div></div>
+      <div class="acts">${can_.mod ? `<button data-cq="dep" data-b="${b.id}">Solde de départ</button>` : ''}${can_.add && b.actif ? `<button data-cq="aladd" data-b="${b.id}">+ Alimentation</button><button data-cq="imp" data-b="${b.id}">Importer un fichier Excel</button>` : ''}
+        ${can_.mod ? `<button data-cq="bkren" data-b="${b.id}">Renommer</button><button data-cq="bkarch" data-b="${b.id}">${b.actif ? 'Archiver' : 'Réactiver'}</button>` : ''}${can_.del ? `<button class="danger" data-cq="bkdel" data-b="${b.id}">Supprimer</button>` : ''}</div></div>`;
+  }).join('');
+  const rows = CQ.alims.filter(x => !ab || String(x.banque_id) === ab), shown = rows.slice(0, CQ.limA);
+  return `<div class="card"><p class="mut" style="margin:0"><small><b>Solde disponible</b> = solde de départ + alimentations datées d’aujourd’hui ou avant − chèques encaissés, en comptant à partir de la date du solde de départ.
+      Une alimentation datée d’un jour à venir est une <b>somme attendue</b> : elle ne compte pas encore. Le solde est « suffisant » s’il couvre les chèques remis et pas encore encaissés.</small></p>
+    ${can_.add ? '<div class="row"><button class="pri" data-cq="bkadd">+ Ajouter une banque</button></div>' : ''}</div>`
+    + (cards || '<div class="card mut">Aucune banque : ajoutez-en une pour commencer.</div>')
+    + `<h3>Alimentations</h3><div class="card"><label>Banque<select data-f-ab="1" id="cqAb"><option value="">Toutes</option>${CQ.banques.map(b => `<option value="${b.id}"${String(b.id) === ab ? ' selected' : ''}>${esc(b.nom)}</option>`).join('')}</select></label>
+    ${shown.length ? shown.map(x => `<div class="rrow"><div class="rl"><b class="num ${cqN(x.montant) < 0 ? 't-bad' : 't-ok'}">${cqSigned(x.montant)}</b> · <span class="num">${esc(fday(x.date_op))}</span> · ${esc(cqBank(x.banque_id))}<br>
+        <small class="mut">${x.source === 'depart' ? 'Solde de départ' : esc(x.libelle || 'Sans libellé')}${x.source === 'excel' ? ' · Excel' + (x.fichier ? ' (' + esc(x.fichier) + ')' : '') : ''}${cqDateFut(x.date_op) ? ' · <span class="t-warn">attendue</span>' : ''} · par ${esc(x.auteur_nom || '?')}</small></div>
+        <div class="rr"><div class="acts">${can_.mod ? `<button data-cq="aledit" data-id="${x.id}">Modifier</button>` : ''}${can_.del && x.source !== 'depart' ? `<button class="danger" data-cq="aldel" data-id="${x.id}">Supprimer</button>` : ''}</div></div></div>`).join('')
+      : '<div class="mut" style="margin-top:.6rem">Aucune alimentation enregistrée.</div>'}
+    ${rows.length > shown.length ? `<div class="row"><button data-cq="almore">Afficher plus (${rows.length - shown.length} restantes)</button></div>` : ''}</div>`;
+}
+const cqDateFut = d => d > todayDZ();
+// le filtre « banque » des alimentations (select hors du bloc de filtres des chèques)
+document.addEventListener('change', e => {const s = e.target; if(s && s.id === 'cqAb' && tab === 'cheques'){CQ.ab = s.value; CQ.limA = 40; cqDraw()}});
+async function cqBanque(k){
+  const v = await askForm({title:k ? 'Renommer la banque' : 'Nouvelle banque', ok:'Enregistrer', fields:[{k:'n', label:'Nom de la banque', req:true, max:40, value:k ? k.nom : '', hint:'Par exemple BNA, BEA, CPA…'}]}); if(!v) return;
+  if(await cqRpc('cheque_banque_save', {p_id:k ? k.id : null, p_nom:v.n, p_actif:k ? k.actif : true})){toast(k ? 'Banque renommée.' : 'Banque ajoutée.'); loadCheques()}
+}
+// montant saisi en texte (le signe − est permis) : « 1 234,50 », « -500 »…
+const cqAmt = s => typeof s === 'number' ? achNum(s) : achNum(String(s ?? '').replace(/[−–]/g, '-').replace(/[^\d.,\-+\s]/g, ''));
+async function cqDepart(bid){
+  const k = CQ.banques.find(x => x.id === bid); if(!k) return;
+  const d = CQ.alims.find(x => x.banque_id === bid && x.source === 'depart');
+  const v = await askForm({title:'Solde de départ – ' + k.nom, ok:'Enregistrer', fields:[
+    {k:'m', label:'Solde de la banque (DA)', value:d ? String(d.montant) : '', hint:'Le solde réel du compte au jour choisi. Un signe − est possible (compte à découvert).'},
+    {k:'d', label:'À la date du', type:'date', req:true, value:d ? d.date_op : todayDZ(), hint:'Début de journée : les alimentations et les chèques encaissés à partir de ce jour sont ajoutés au solde. Ce qui est plus ancien est ignoré.'},
+    ...(d ? [{k:'rm', label:'Supprimer le solde de départ (tout sera compté)', type:'check'}] : [])],
+    check:x => (!x.rm && !Number.isFinite(cqAmt(x.m)) ? 'Montant invalide.' : null)}); if(!v) return;
+  if(await cqRpc('cheque_depart_set', {p_banque:bid, p_montant:v.rm ? null : cqAmt(v.m), p_date:v.rm ? null : v.d})){toast('Solde de départ enregistré.'); loadCheques()}
+}
+async function cqAlimEdit(al, bid){
+  const act = CQ.banques.filter(b => b.actif || (al && b.id === al.banque_id));
+  const v = await askForm({title:al ? 'Modifier l’alimentation' : 'Nouvelle alimentation', ok:'Enregistrer', fields:[
+    {k:'b', label:'Banque', type:'select', req:true, value:al ? al.banque_id : (bid || (act[0] && act[0].id)), opts:act.map(b => [b.id, b.nom])},
+    {k:'d', label:'Date', type:'date', req:true, value:al ? al.date_op : todayDZ(), hint:'Une date à venir = somme attendue : elle ne compte pas encore dans le solde.'},
+    {k:'m', label:'Montant (DA)', value:al ? String(al.montant) : '', hint:'Un signe − pour une sortie (frais, retrait).'},
+    {k:'l', label:'Libellé (facultatif)', max:200, value:al && al.libelle || '', hint:'Par exemple « Bordereau CNAS du 12/03 ».'}],
+    check:x => (!Number.isFinite(cqAmt(x.m)) || cqAmt(x.m) === 0 ? 'Montant invalide.' : null)}); if(!v) return;
+  if(await cqRpc('cheque_alim_save', {p_id:al ? al.id : null, p_banque:cqN(v.b), p_date:v.d, p_montant:cqAmt(v.m), p_libelle:v.l})){toast(al ? 'Alimentation modifiée.' : 'Alimentation enregistrée.'); loadCheques()}
+}
+/* --- Import d'un fichier Excel d'alimentations --- */
+const CQ_HEAD = /montant|net|total|somme|valeur|date|libell|caisse|organisme|assur|bordereau|d[ée]signation|r[ée]f/i;
+function cqHeadRow(rows){
+  for(let i = 0; i < Math.min(rows.length, 25); i++){
+    const r = rows[i] || [], t = r.filter(c => typeof c === 'string' && c.trim() !== '');
+    if(t.length >= 2 && t.some(c => CQ_HEAD.test(c))) return i;
+  }
+  return 0;
+}
+function cqGuess(head){
+  const low = head.map(h => String(h).toLowerCase()), f = (...res) => {for(const re of res){const i = low.findIndex(h => re.test(h)); if(i >= 0) return i} return -1};
+  const m = f(/montant/, /net/, /total/, /somme|valeur/), d = f(/date/), l = f(/libell/, /caisse|organisme|assur/, /bordereau|d[ée]signation|r[ée]f/, /nom/);
+  return {m, d, l:l === m || l === d ? -1 : l};
+}
+function cqXDate(v){
+  let y, mo, d, m;
+  if(typeof v === 'number' && v > 20000 && v < 80000){const t = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000); return t.toISOString().slice(0, 10)}
+  const s = String(v ?? '').trim();
+  if((m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})(?!\d)/))){d = +m[1]; mo = +m[2]; y = +m[3]}
+  else if((m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2})$/))){d = +m[1]; mo = +m[2]; y = 2000 + +m[3]}
+  else if((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))){y = +m[1]; mo = +m[2]; d = +m[3]}
+  else return null;
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? t.toISOString().slice(0, 10) : null;
+}
+function cqImpCalc(S){
+  const out = {lignes:[], ign:0, tot:0, totaux:0}, seen = new Map(), lo = addDays(todayDZ(), -1095), hi = addDays(todayDZ(), 365);
+  for(let i = S.hr + 1; i < S.rows.length; i++){
+    const r = S.rows[i] || [];
+    if(!r.some(c => String(c).trim() !== '')) continue;
+    if(r.some(c => typeof c === 'string' && /^\s*(sous[\s\-]*)?total\b/i.test(c))){out.totaux++; continue}
+    const m = S.mc >= 0 ? cqAmt(r[S.mc]) : NaN;
+    if(!Number.isFinite(m) || Math.abs(m) < 0.005 || Math.abs(m) >= 1e11){out.ign++; continue}
+    const d = (S.dc >= 0 ? cqXDate(r[S.dc]) : null) || S.fb;
+    if(!d || d < lo || d > hi){out.ign++; continue}
+    const l = S.lc >= 0 ? String(r[S.lc] ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+    const base = d + '|' + m.toFixed(2) + '|' + achNorm(l).slice(0, 60), n = (seen.get(base) || 0) + 1; seen.set(base, n);
+    out.lignes.push({d, m:Math.round(m * 100) / 100, l, k:base + '|' + n}); out.tot += m;
+  }
+  return out;
+}
+function cqImportStart(bid){
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls,.csv,.tsv,.txt';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if(!f) return;
+    let rows; try{toast('Lecture du fichier…'); rows = await achReadFile(f)}catch(_){return toast('Fichier illisible. Choisissez un fichier Excel (.xlsx, .xls) ou .csv.')}
+    rows = rows.filter(r => Array.isArray(r));
+    if(rows.length < 2) return toast('Ce fichier est vide ou ne contient pas de tableau.');
+    cqImportDialog(f.name, rows, bid);
+  };
+  inp.click();
+}
+function cqImportDialog(name, rows, bid){
+  const act = CQ.banques.filter(b => b.actif); if(!act.length) return toast('Aucune banque active.');
+  const hr = cqHeadRow(rows), g = cqGuess(rows[hr] || []);
+  const S = {rows, hr, mc:g.m, dc:g.d, lc:g.l, fb:todayDZ(), bank:act.some(b => b.id === bid) ? bid : act[0].id};
+  const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'cqov'; ov.style.alignItems = 'flex-start'; ov.style.overflow = 'auto';
+  document.body.appendChild(ov); $('#app').inert = true;
+  const close = () => {ov.remove(); $('#app').inert = false; document.removeEventListener('keydown', onk)}, onk = e => {if(e.key === 'Escape') close()};
+  document.addEventListener('keydown', onk);
+  const colOpts = cur => `<option value="-1">— aucune —</option>` + (rows[S.hr] || []).map((h, i) => `<option value="${i}"${cur === i ? ' selected' : ''}>${achLetter(i)} – ${esc(String(h).trim().slice(0, 40) || '(vide)')}</option>`).join('');
+  const draw = () => {
+    const c = cqImpCalc(S), ap = c.lignes.slice(0, 5);
+    ov.innerHTML = `<div class="card" style="max-width:640px;width:100%;margin:1rem auto"><h3 style="margin-top:0">Importer des alimentations</h3><small class="mut">Fichier : ${esc(name)}</small>
+      <label>Banque<select id="ci_b">${act.map(b => `<option value="${b.id}"${b.id === S.bank ? ' selected' : ''}>${esc(b.nom)}</option>`).join('')}</select></label>
+      <label>Les titres des colonnes sont à la ligne n°<input id="ci_h" type="number" min="1" max="${Math.min(rows.length, 200)}" value="${S.hr + 1}"></label>
+      <div class="row"><label>Colonne du montant<select id="ci_m">${colOpts(S.mc)}</select></label><label>Colonne de la date<select id="ci_d">${colOpts(S.dc)}</select></label><label>Colonne du libellé<select id="ci_l">${colOpts(S.lc)}</select></label></div>
+      <label>Date à utiliser quand la ligne n’a pas de date<input id="ci_f" type="date" value="${esc(S.fb)}"></label>
+      <div class="card" style="background:var(--bg)"><b>${c.lignes.length}</b> ${plural(c.lignes.length, 'ligne à importer', 'lignes à importer')} · total <b class="num">${fmoney(c.tot)}</b>
+        ${c.ign || c.totaux ? `<br><small class="mut">${c.ign ? `${c.ign} ${plural(c.ign, 'ligne ignorée', 'lignes ignorées')} (montant illisible ou date hors limites)` : ''}${c.ign && c.totaux ? ' · ' : ''}${c.totaux ? `${c.totaux} ${plural(c.totaux, 'ligne de total ignorée', 'lignes de total ignorées')}` : ''}</small>` : ''}
+        ${S.mc < 0 ? '<br><span class="t-bad">Choisissez la colonne du montant.</span>' : ''}
+        ${ap.length ? `<div style="margin-top:.4rem">${ap.map(x => `<div class="rrow" style="padding:.2rem 0"><div class="rl"><small>${esc(fday(x.d))} · ${esc(x.l || 'sans libellé')}</small></div><div class="rr num"><small>${fmoney(x.m)}</small></div></div>`).join('')}${c.lignes.length > ap.length ? '<small class="mut">… et les autres lignes.</small>' : ''}</div>` : ''}</div>
+      <small class="mut">Pas de souci si vous importez deux fois le même fichier : les lignes déjà importées sont ignorées.</small>
+      <div class="row"><button class="pri" id="ci_ok"${c.lignes.length ? '' : ' disabled'}>Importer ${c.lignes.length} ${plural(c.lignes.length, 'ligne', 'lignes')}</button><button id="ci_x">Annuler</button></div></div>`;
+    $('#ci_b').onchange = e => {S.bank = cqN(e.target.value)};
+    $('#ci_h').onchange = e => {const n = Math.max(1, Math.min(rows.length, cqN(e.target.value) || 1)); S.hr = n - 1; const g2 = cqGuess(rows[S.hr] || []); S.mc = g2.m; S.dc = g2.d; S.lc = g2.l; draw()};
+    $('#ci_m').onchange = e => {S.mc = cqN(e.target.value); draw()}; $('#ci_d').onchange = e => {S.dc = cqN(e.target.value); draw()}; $('#ci_l').onchange = e => {S.lc = cqN(e.target.value); draw()};
+    $('#ci_f').onchange = e => {if(e.target.value){S.fb = e.target.value; draw()}};
+    $('#ci_x').onclick = close;
+    $('#ci_ok').onclick = async () => {
+      const btn = $('#ci_ok'); btn.disabled = true; btn.textContent = 'Import en cours…';
+      let add = 0, ign = 0;
+      for(let i = 0; i < c.lignes.length; i += 2000){
+        const d = await cqRpc('cheque_alim_import', {p_banque:S.bank, p_fichier:name, p_lignes:c.lignes.slice(i, i + 2000)});
+        if(!d){btn.disabled = false; btn.textContent = 'Réessayer'; if(add) loadCheques(); return}
+        add += d.ajoutees; ign += d.ignorees;
+      }
+      close(); toast(`${add} ${plural(add, 'alimentation ajoutée', 'alimentations ajoutées')}${ign ? `, ${ign} déjà ${plural(ign, 'importée (ignorée)', 'importées (ignorées)')}` : ''}.`); loadCheques();
+    };
+  };
+  draw();
 }
 
 setMode('in'); start();
