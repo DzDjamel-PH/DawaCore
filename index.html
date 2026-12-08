@@ -102,6 +102,28 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 .mcomp{display:flex;gap:.5rem;align-items:flex-end;margin-top:.5rem}.mcomp textarea{min-height:2.8rem;max-height:9rem}.mcomp button{flex:none}
 @media(max-width:759px){.msg{grid-template-columns:1fr}.msg.th aside{display:none}.msg:not(.th) section{display:none}#mbox{max-height:calc(100vh - 17rem)}}
 @media(min-width:760px){.mback{display:none}}
+.pchips{display:flex;flex-wrap:wrap;gap:.45rem}
+.pchip{display:inline-flex;gap:.4rem;align-items:center;padding:.35rem .75rem;border-radius:99px;border:1.5px solid var(--line);background:var(--bg)}
+.pchip.in{border-color:var(--ok)}.pchip.out{opacity:.7}
+.pchip .dot{width:.6rem;height:.6rem;border-radius:50%;background:var(--ok);display:inline-block}
+.ptbig{font-size:1.2rem;padding:.9rem 1.4rem}
+.ptnav{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin:.2rem 0 .5rem}.ptnav .grow{flex:1;text-align:center;font-weight:600}
+.pday{font-weight:600;margin:.8rem 0 .1rem}
+:root{--info:#1f6fb2}@media(prefers-color-scheme:dark){:root{--info:#6cb4f0}}
+.t-info{color:var(--info)}
+.dot2{display:inline-block;width:.7rem;height:.7rem;border-radius:50%;vertical-align:baseline;background:var(--gray)}
+.dot2.ok{background:var(--ok)}.dot2.plus{background:var(--info)}.dot2.warn{background:var(--warn)}.dot2.bad{background:var(--bad)}.dot2.grey{background:transparent;border:2px solid var(--gray);width:.8rem;height:.8rem;box-sizing:border-box}
+.legend{font-size:.85rem;color:var(--mut);margin:.4rem 0}
+.chips{display:flex;flex-wrap:wrap;gap:.3rem;margin:.1rem 0 .2rem}
+.hweek{display:grid;grid-template-columns:auto 1fr;gap:.2rem .8rem;margin-top:.5rem;font-size:.95rem}
+.hweek .hl{font-weight:600;color:var(--mut)}.hweek .now{color:var(--txt);font-weight:700}.hweek .hs.now{font-weight:600}
+.wk{display:flex;flex-direction:column;margin:.4rem 0}
+.wkd{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .5rem;padding:.55rem 0;border-top:1px solid var(--line)}
+.wkl{font-weight:600;flex:1 1 auto}
+.wkd:not(:has(.wkr)) .wkl::after{content:" · Repos";color:var(--mut);font-weight:400}
+.wka{padding:.25rem .6rem;font-size:.85rem}
+.wks{order:3;flex:1 1 100%;display:flex;flex-direction:column;gap:.35rem}.wks:empty{display:none}
+.wkr{display:flex;gap:.4rem;align-items:center}.wkr input{flex:1 1 0;min-width:0;width:auto}.wkr span{color:var(--mut)}.wkx{padding:.25rem .55rem;flex:none}
 </style>
 </head>
 <body>
@@ -368,9 +390,12 @@ async function start(){
   // avec le code PIN et les droits de la personne identifiée.
   if(isPoste()&&perm['commandes/voir']) ['ajouter','modifier','supprimer','valider'].forEach(a=>perm['commandes/'+a]=1);
   if(isPoste()&&perm['messagerie/voir']) perm['messagerie/ajouter']=1;   // messages de l'équipe : le PIN décide
+  await loadCfg();   // réglages de l'administrateur (interrupteur du pointage, tolérance…)
   show('app');
   MS = {convs:[], members:[], active:null, msgs:[], more:false, gm:[], err:null}; msgUnread = 0;
   if(can('messagerie','voir')){msgWatch(); refreshUnread()}
+  PT = {recent:[], month:[], members:[], ec:[], ecT:[], ecMap:new Map(), ym:null, who:null, whoNow:null, pres:null, last:null, loaded:false}; HR = {members:[], ver:[], cren:[]};
+  if(p.role!=='partenaire') ptWatch();
   if(!chan){
     const hRef=()=>{clearTimeout(hRef.t);hRef.t=setTimeout(()=>{if(tab==='accueil'&&$('#hov').hidden) loadAccueil()},400)};
     chan=db.channel('cmd').on('postgres_changes',{event:'*',schema:'public',table:'commandes'},()=>{if(CAHIERS[tab]&&editId===null) loadList(); else hRef()});
@@ -399,7 +424,7 @@ const cleanName=s=>s.trim().replace(/\s+/g,' ');
 /* ---- Navigation ---- */
 function render(){
   const v=can('commandes','voir');
-  const tabs=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['remises','Remises',can('remises','voir')&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['param','Paramètres',can('parametres','voir')]].filter(t=>t[2]);
+  const tabs=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['remises','Remises',can('remises','voir')&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['param','Paramètres',can('parametres','voir')]].filter(t=>t[2]);
   if(tab!=='profil' && !tabs.some(t=>t[0]===tab)) tab=tabs[0]?.[0];
   $('#nav').innerHTML=tabs.map(t=>`<button data-t="${t[0]}" class="${t[0]===tab?'on':''}">${t[1]}</button>`).join('');
   $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab=b.dataset.t;render()});
@@ -408,6 +433,8 @@ function render(){
   else if(tab==='accueil') viewAccueil();
   else if(CAHIERS[tab]) viewCahier();
   else if(tab==='msg') viewMessagerie();
+  else if(tab==='pointage') viewPointage();
+  else if(tab==='horaires') viewHoraires();
   else if(tab==='remises') viewRemises();
   else if(tab==='comptes') viewComptes();
   else if(tab==='param') viewParam();
@@ -600,8 +627,53 @@ function viewProfil(){
 
 /* ---- Paramètres de l'administrateur ---- */
 async function viewParam(){
-  $('#view').innerHTML='<h2>Paramètres</h2><div id="prm"></div>';
+  $('#view').innerHTML='<h2>Paramètres</h2><div id="prmset"></div><div id="prm"></div>';
+  viewSettings();
   await viewFourn();
+}
+// Réglages du pointage (étape 9) : interrupteur général, bloc « Présents aujourd'hui », tolérance des écarts
+async function saveSetting(key, value){
+  let {data:u, error:er} = await db.from('app_settings').update({value}).eq('key', key).select('key');
+  if(!er && !(u || []).length) ({error:er} = await db.from('app_settings').insert({key, value}));
+  return er;
+}
+async function viewSettings(){
+  const box = $('#prmset'); if(!box) return;
+  const {data, error} = await db.from('app_settings').select('key,value');
+  if(!$('#prmset')) return;
+  if(error) return box.innerHTML = '<div class="card mut"><b>Pointage</b><br><small>Indisponible : lancez d’abord l’étape 9 dans Supabase.</small></div>';
+  await loadCfg();
+  const mod = can('parametres', 'modifier'), dis = mod ? '' : ' disabled', off = !CFG.pointage;
+  box.innerHTML = `<div class="card"><h2>Pointage et horaires</h2>
+    <label class="fopt"><input type="checkbox" id="setPt"${CFG.pointage ? ' checked' : ''}${dis}><span><b>Activer le pointage de l’équipe</b></span></label>
+    <small class="mut">Un seul interrupteur pour tout le pointage : le pointage au poste, les horaires de l’équipe, les écarts et le bloc « Présents aujourd’hui ». Désactivé, tout disparaît pour tout le monde. Les données déjà enregistrées sont conservées et reviennent si vous le réactivez.</small>
+    <div id="setPtMore"${off ? ' class="mut"' : ''}>
+    <label class="fopt"><input type="checkbox" id="setPres"${CFG.presents ? ' checked' : ''}${mod && !off ? '' : ' disabled'}><span>Afficher le bloc « Présents aujourd’hui » sur l’Accueil</span></label>
+    <small class="mut">Montre à toute l’équipe qui a pointé son arrivée. Décochez pour le masquer ; le pointage continue de fonctionner.</small>
+    <div class="fgrp">Écarts par rapport au programme des horaires</div>
+    <div class="row"><label style="flex:1 1 11rem">Écart toléré (minutes)<input id="setTol" type="number" min="0" max="120" step="1" inputmode="numeric" value="${esc(CFG.tol)}"${mod && !off ? '' : ' disabled'}></label>
+    <label style="flex:1 1 11rem">Écart important à partir de (minutes)<input id="setSeuil" type="number" min="1" max="480" step="1" inputmode="numeric" value="${esc(CFG.seuil)}"${mod && !off ? '' : ' disabled'}></label>
+    ${mod ? '<button id="setEc" class="pri"' + (off ? ' disabled' : '') + '>Enregistrer</button>' : ''}</div>
+    <small class="mut">Un retard ou un départ anticipé plus petit que l’écart toléré est considéré comme conforme. Au-delà il est signalé en orange, puis en rouge à partir du seuil. L’application ne prend jamais de décision : elle signale seulement à l’administrateur.</small></div></div>`;
+  const done = async (er, msg, undo) => {
+    if(er){toast(er.code === '42501' ? 'Action non autorisée avec votre compte.' : 'Enregistrement impossible : ' + er.message); if(undo) undo()}
+    else toast(msg);
+    await loadCfg(); render();   // les onglets et l'Accueil suivent le réglage
+  };
+  const sp = $('#setPt'), pr = $('#setPres'), se = $('#setEc');
+  if(sp) sp.onchange = async () => {sp.disabled = true; const er = await saveSetting('pointage_actif', sp.checked);
+    await done(er, sp.checked ? 'Pointage activé.' : 'Pointage désactivé pour toute l’équipe.', () => {sp.checked = !sp.checked})};
+  if(pr) pr.onchange = async () => {pr.disabled = true; const er = await saveSetting('accueil_presents', pr.checked);
+    await done(er, pr.checked ? 'Le bloc « Présents aujourd’hui » est affiché sur l’Accueil.' : 'Le bloc « Présents aujourd’hui » est masqué.', () => {pr.checked = !pr.checked})};
+  if(se) se.onclick = async () => {
+    const t = Number($('#setTol').value), z = Number($('#setSeuil').value);
+    if(!Number.isInteger(t) || t < 0 || t > 120) return toast('L’écart toléré doit être un nombre entier de minutes entre 0 et 120.');
+    if(!Number.isInteger(z) || z < 1 || z > 480) return toast('Le seuil d’écart important doit être entre 1 et 480 minutes.');
+    if(z <= t) return toast('Le seuil d’écart important doit être plus grand que l’écart toléré.');
+    se.disabled = true;
+    let er = await saveSetting('horaires_tolerance', t); if(!er) er = await saveSetting('horaires_seuil', z);
+    await done(er, 'Réglages enregistrés.');
+  };
 }
 // Gestion des noms de grossistes et de laboratoires
 async function viewFourn(){
@@ -685,12 +757,14 @@ function askForm(o){return new Promise(res => {
     if(f.type === 'sep') return `<div class="fgrp">${esc(f.label)}</div>${f.hint ? `<small class="mut">${esc(f.hint)}</small>` : ''}`;
     if(f.type === 'amount') return `<label>${esc(f.label)}<span class="amt2"><input id="${id}" type="number" min="0" step="any" inputmode="decimal" value="${esc(v)}" placeholder="Aucune"><select id="${id}_u" aria-label="Unité">${[['montant', 'DA'], ['pourcentage', '%']].map(([a, b]) => `<option value="${a}"${a === (f.unit || 'montant') ? ' selected' : ''}>${b}</option>`).join('')}</select></span>${f.hint ? `<small class="mut">${esc(f.hint)}</small>` : ''}</label>`;
     if(f.type === 'check') return `<label class="fopt"><input type="checkbox" id="${id}"${f.value ? ' checked' : ''}><span>${esc(f.label)}</span></label>`;
+    if(f.type === 'week') return weekHtml(f);
     let inp;
     if(f.type === 'textarea') inp = `<textarea id="${id}" rows="3" maxlength="${f.max || 1000}">${esc(v)}</textarea>`;
     else if(f.type === 'select') inp = `<select id="${id}">${f.opts.map(([val, lab]) => `<option value="${esc(val)}"${String(val) === String(v) ? ' selected' : ''}>${esc(lab)}</option>`).join('')}</select>`;
     else inp = `<input id="${id}" type="${f.type || 'text'}" value="${esc(v)}"${f.max ? ` maxlength="${f.max}"` : ''}${f.type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ''}>`;
     return `<label>${esc(f.label)}${inp}${f.hint ? `<small class="mut">${esc(f.hint)}</small>` : ''}</label>`;
   }).join('');
+  o.fields.forEach(f => {if(f.type === 'week') weekInit(f)});
   ov.hidden = false; $('#app').inert = true;
   const first = box.querySelector('input:not([type=checkbox]),textarea,select'); if(first) first.focus();
   const end = v => {$('#hovf').onsubmit = null; $('#hovX').onclick = null; ov.onkeydown = null; closeHov(); res(v)};
@@ -699,6 +773,7 @@ function askForm(o){return new Promise(res => {
     const vals = {};
     for(const f of o.fields){
       if(f.type === 'sep') continue;
+      if(f.type === 'week'){const w = weekCollect(f); if(w.error){er.textContent = w.error; return} vals[f.k] = w.list; continue}
       const el = $('#hf_' + f.k); let v;
       if(f.type === 'amount'){vals[f.k + '_u'] = $('#hf_' + f.k + '_u').value}
       if(f.type === 'check') v = el.checked;
@@ -744,6 +819,8 @@ async function loadAccueil(){
     P.tac = db.from('taches').select('*').limit(300);
     P.fait = db.from('taches_faites').select('*').gte('jour', addDays(today, -90)).limit(2000);
     P.team = db.rpc('team_members');
+    P.pres = db.rpc('presents_today');   // facultatif (étape 9)
+    if(ptOn() && can('horaires', 'valider') && !isPoste()) P.ec = db.rpc('pointage_ecarts', {p_from:today, p_to:today, p_user:null});   // facultatif (étape 9)
     if(can('messagerie', 'voir') && !isPoste()) P.msg = db.rpc('conversation_overview');
     if(can('remises', 'voir')) P.rem = db.from('remise_operations').select('id').eq('statut', 'en_cours').limit(1000);
     if(can('commandes', 'voir')) P.cmd = db.from('commandes').select('categorie,created_at').eq('statut', 'a_commander').limit(1000);
@@ -753,7 +830,7 @@ async function loadAccueil(){
   const ks = Object.keys(P), out = await Promise.all(ks.map(k => P[k])), R = {};
   ks.forEach((k, i) => R[k] = out[i]);
   if(tab !== key) return;
-  const bad = ks.filter(k => k !== 'rem' && k !== 'msg').map(k => R[k].error).find(Boolean);   // « rem » : facultatif (étape 7)
+  const bad = ks.filter(k => k !== 'rem' && k !== 'msg' && k !== 'pres' && k !== 'ec').map(k => R[k].error).find(Boolean);   // « rem » : facultatif (étape 7)
   if(bad) return $('#view').innerHTML = `<div class="card t-bad">Lecture impossible : ${esc(bad.message)}<br><small>Avez-vous bien lancé l’étape 6 dans Supabase ?</small></div>`;
   H = {today, partner, R};
   drawAccueil();
@@ -808,10 +885,17 @@ function drawAccueil(){
       if(old) alerts.push({txt:`${old} ${plural(old, 'produit attend', 'produits attendent')} d’être commandé${old > 1 ? 's' : ''} depuis plus de 3 jours (${c.court}).`, go:k});
     });
     if(late.length) alerts.push({txt:`${late.length} ${plural(late.length, 'tâche en retard', 'tâches en retard')}.`, scroll:'h-tac'});
+    if(R.ec && !R.ec.error){   // écarts du jour par rapport au programme : signalés, jamais sanctionnés
+      const lines = (R.ec.data || []).map(e => ({e, inf:ecInfo(e)})).filter(x => x.inf && ECR[x.inf.lvl] >= ECR.warn && x.inf.lvl !== 'grey');
+      lines.forEach(({e, inf}) => alerts.push({txt:`${esc(tname(e.user_id) || 'Un membre')} : ${esc(inf.chips.map(c => c[1]).join(', '))}.`, go:'pointage'}));
+    }
     const na = R.acc ? R.acc.data.length : 0, nn = R.nr ? R.nr.data.length : 0;
     if(na) alerts.push({txt:`${na} ${plural(na, 'compte attend', 'comptes attendent')} votre validation.`, go:'comptes'});
     if(nn) alerts.push({txt:`${nn} ${plural(nn, 'demande de changement de nom', 'demandes de changement de nom')} à traiter.`, go:'comptes'});
     if(alerts.length) html += `<h3>Alertes</h3>` + alerts.map(a => `<div class="card alert item" style="align-items:center"><span>⚠ ${a.txt}</span>${a.go ? `<button data-go="${a.go}">Ouvrir</button>` : `<button data-scroll="${a.scroll}">Voir</button>`}</div>`).join('');
+
+    // ----- Présents aujourd'hui (étape 9, réglable dans Paramètres) -----
+    const presH = presBlock(R.pres); html += presH;
 
     // ----- À faire aujourd'hui -----
     const tacs = R.tac.data || [], fait = R.fait.data || [];
@@ -859,7 +943,7 @@ function drawAccueil(){
         ${(mod || del) ? `<div class="acts">${mod ? btn('prod-edit', p.id, 'Modifier') : ''}${del ? btn('prod-del', p.id, 'Supprimer', 'danger') : ''}</div>` : ''}</div></div>`}).join('');
     if(prods.length || add) html += sec('h-prod', 'Produits à travailler', 'prod-add', prodHtml || none('Aucun produit à mettre en avant pour l’instant.'));
 
-    if(!anns.length && !todo.length && !lateAll.length && !objs.length && !prods.length && !alerts.length && !add)
+    if(!anns.length && !todo.length && !lateAll.length && !objs.length && !prods.length && !alerts.length && !add && !presH)
       html += none('Rien à signaler pour l’instant.');
   }
   $('#view').innerHTML = html;
@@ -1151,6 +1235,395 @@ async function msgAction(a){
     await refreshUnread(); drawThreadShell();
   }
 }
+
+/* ---- Pointage et horaires (étape 9) ---- */
+// Réglages de l'administrateur (Paramètres) : interrupteur général, bloc « Présents », tolérance
+let CFG = {pointage:true, presents:true, tol:5, seuil:30, loaded:false};
+async function loadCfg(){
+  const {data, error} = await db.from('app_settings').select('key,value');
+  if(error || !data){CFG.loaded = false; return}
+  const g = k => (data.find(r => r.key === k) || {}).value;
+  const n = (k, d) => {const v = g(k); return typeof v === 'number' && Number.isFinite(v) ? v : d};
+  CFG = {pointage:g('pointage_actif') !== false, presents:g('accueil_presents') !== false, tol:n('horaires_tolerance', 5), seuil:n('horaires_seuil', 30), loaded:true};
+}
+const ptOn = () => CFG.pointage;
+let PT = {recent:[], month:[], members:[], ec:[], ecT:[], ecMap:new Map(), ym:null, who:null, whoNow:null, pres:null, last:null, loaded:false}, ptChan = null;
+const PERR = {
+  pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', introuvable:'Ce pointage n’existe plus.',
+  personne_invalide:'Cette personne ne peut pas pointer.', heure_invalide:'Heure invalide : elle ne peut pas être dans le futur.',
+  depart_avant_arrivee:'Le départ doit être après l’arrivée.', duree_invalide:'Une présence ne peut pas durer plus de 24 heures.',
+  depart_requis:'Cette arrivée date de plus de 16 heures : indiquez aussi l’heure de départ.',
+  donnees_invalides:'Données invalides (la note ne doit pas dépasser 200 caractères).',
+  chevauchement:'Cette présence chevauche une autre présence de la même personne.',
+  deja_ouvert:'Cette personne a déjà une arrivée sans départ.', trop_rapide:'Pointage déjà enregistré à l’instant.',
+  non_autorise:'Ce compte n’est pas autorisé à utiliser un code PIN.', desactive:'Le pointage est désactivé par l’administrateur.'};
+const H16 = 16 * 3600e3;
+const ptMgr = () => can('pointage', 'valider') || can('pointage', 'modifier');
+const fdur = m => {m = Math.max(0, Math.round(m)); const h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + String(r).padStart(2, '0') : '') : r + ' min'};
+const fsig = m => m === 0 ? '0 min' : (m > 0 ? '+' : '−') + fdur(Math.abs(m));
+const ptOpen = r => !r.depart && !r.oublie;
+const ptStale = r => ptOpen(r) && Date.now() - new Date(r.arrivee) > H16;
+const ptMin = r => (!r.depart && (r.oublie || ptStale(r))) ? 0 : ((r.depart ? new Date(r.depart) : new Date()) - new Date(r.arrivee)) / 6e4;
+const ptShift = (ym, n) => {let [y, m] = ym.split('-').map(Number); m += n; while(m > 12){m -= 12; y++} while(m < 1){m += 12; y--} return y + '-' + String(m).padStart(2, '0')};
+const ptRange = ym => [ym + '-01', ptShift(ym, 1) + '-01'];
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const ptYmLabel = ym => cap(new Date(ym + '-01T00:00:00Z').toLocaleDateString('fr-FR', {month:'long', year:'numeric', timeZone:'UTC'}));
+const ptDayLabel = j => cap(new Date(j + 'T00:00:00Z').toLocaleDateString('fr-FR', {weekday:'long', day:'numeric', month:'long', timeZone:'UTC'}));
+// L'Algérie n'a pas d'heure d'été : UTC+1 toute l'année
+const dzIn = d => new Date(new Date(d).getTime() + 3600e3).toISOString().slice(0, 16);
+const dzOut = v => v ? (v.length === 16 ? v + ':00' : v) + '+01:00' : null;
+const ptNames = () => {const m = {}; PT.members.forEach(x => m[x.id] = x.full_name); if(me && !m[me.id]) m[me.id] = me.full_name; return m};
+const ptTodayRows = (uid, today) => PT.recent.filter(r => r.user_id === uid && (r.jour === today || (ptOpen(r) && !ptStale(r))));
+
+/* Écarts entre le programme et le pointage : signalés par un code couleur, jamais sanctionnés.
+   ok = conforme · plus = temps en plus · warn = écart faible · bad = écart important ou absence · grey = à corriger */
+const ECL = {ok:'Conforme', plus:'Temps en plus', warn:'Écart faible', bad:'Écart important / absence', grey:'À corriger'};
+const ECR = {ok:0, plus:1, warn:2, bad:3, grey:4};
+function ecLvl(min){return min > CFG.seuil ? 'bad' : 'warn'}
+function ecInfo(e){
+  if(!e) return null;
+  if(e.oubli) return {lvl:'grey', chips:[['grey', 'Départ non pointé : à corriger']], net:null};
+  if(e.absent) return {lvl:'bad', chips:[['bad', 'Absent(e)']], net:e.ecart_min};
+  if(e.hors_programme) return {lvl:'plus', chips:[['plus', 'Hors programme (+' + fdur(e.supp_min) + ')']], net:e.ecart_min};
+  const chips = [], tol = CFG.tol;
+  const a = e.arrivee_ecart_min, d = e.depart_ecart_min;
+  if(e.attendu){ chips.push(a > tol ? [ecLvl(a), 'Pas encore arrivé(e) : ' + fdur(a) + ' de retard'] : ['ok', 'Pas encore arrivé(e)']) }
+  else if(a != null){
+    if(a > tol) chips.push([ecLvl(a), 'Retard +' + fdur(a)]);
+    else if(a < -tol) chips.push(['plus', 'Arrivée en avance ' + fdur(-a)]);
+  }
+  if(d != null){
+    if(d < -tol) chips.push([ecLvl(-d), 'Départ anticipé ' + fdur(-d)]);
+    else if(d > tol) chips.push(['plus', 'Départ tardif +' + fdur(d)]);
+  }
+  const expl = Math.max(0, a || 0) + Math.max(0, -(d || 0)), rest = e.manque_min - expl;
+  if(!e.attendu && rest > tol) chips.push([ecLvl(rest), 'Temps manquant ' + fdur(rest)]);
+  let lvl = 'ok'; chips.forEach(c => {if(ECR[c[0]] > ECR[lvl]) lvl = c[0]});
+  return {lvl, chips, net:e.ecart_min};
+}
+const ecDot = lvl => `<i class="dot2 ${lvl}" title="${esc(ECL[lvl])}"></i>`;
+const ecChips = inf => inf.chips.length ? inf.chips.map(c => `<span class="tag t-${c[0] === 'plus' ? 'info' : c[0] === 'ok' ? 'ok' : c[0] === 'warn' ? 'warn' : c[0] === 'bad' ? 'bad' : 'gray'}">${esc(c[1])}</span>`).join(' ') : '<span class="tag t-ok">Conforme</span>';
+const ecLegend = () => `<p class="legend">${['ok', 'plus', 'warn', 'bad', 'grey'].map(l => ecDot(l) + ' ' + ECL[l]).join(' &nbsp; ')}<br>Écart toléré : ${fnum(CFG.tol)} min · écart important à partir de ${fnum(CFG.seuil)} min.</p>`;
+function ecStats(rows){
+  const tol = CFG.tol, s = {fait:0, net:0, retards:0, absences:0, anticipes:0, oublis:0};
+  rows.forEach(e => {
+    if(e.oubli){s.oublis++; return}
+    s.fait += e.fait_min; s.net += e.ecart_min;
+    if(e.absent) s.absences++;
+    if((e.arrivee_ecart_min || 0) > tol) s.retards++;
+    if((e.depart_ecart_min || 0) < -tol) s.anticipes++;
+  });
+  return s;
+}
+function ecBadges(s){
+  const b = [];
+  if(s.retards) b.push(`<span class="tag t-warn">${s.retards} ${plural(s.retards, 'retard', 'retards')}</span>`);
+  if(s.anticipes) b.push(`<span class="tag t-warn">${s.anticipes} ${plural(s.anticipes, 'départ anticipé', 'départs anticipés')}</span>`);
+  if(s.absences) b.push(`<span class="tag t-bad">${s.absences} ${plural(s.absences, 'absence', 'absences')}</span>`);
+  if(s.oublis) b.push(`<span class="tag t-gray">${s.oublis} ${plural(s.oublis, 'départ non pointé', 'départs non pointés')}</span>`);
+  return b.join(' ');
+}
+
+function ptWatch(){
+  if(ptChan) return;
+  ptChan = db.channel('pt');
+  ['pointages', 'app_settings', 'horaire_versions', 'horaire_creneaux'].forEach(t => ptChan.on('postgres_changes', {event:'*', schema:'public', table:t}, () => {
+    clearTimeout(ptWatch.t); ptWatch.t = setTimeout(async () => {
+      if(!me || !$('#hov').hidden || !$('#pinov').hidden) return;
+      const before = JSON.stringify(CFG); await loadCfg();
+      if(JSON.stringify(CFG) !== before && !hasFocusInForm()) return render();   // réglage changé : onglets et accueil à jour
+      if(tab === 'pointage') loadPointage(); else if(tab === 'horaires') loadHoraires(); else if(tab === 'accueil') refreshPresents();
+    }, 500)}));
+  ptChan.subscribe();
+  setInterval(() => {   // l'heure avance : on actualise « depuis … » et les durées
+    if(!me || document.hidden || !$('#hov').hidden || !$('#pinov').hidden) return;
+    if(tab === 'accueil') refreshPresents(); else if(tab === 'pointage' && PT.loaded) loadPointage();
+  }, 60000);
+}
+const hasFocusInForm = () => {const a = document.activeElement; return !!a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && !!a.closest('#view')};
+function viewPointage(){
+  $('#view').innerHTML = '<h2>Pointage</h2><div id="ptbox"><div class="card mut">Chargement…</div></div>';
+  loadPointage();
+}
+async function loadPointage(){
+  if(tab !== 'pointage') return;
+  if(!PT.ym) PT.ym = todayDZ().slice(0, 7);
+  const today = todayDZ(), [from, to] = ptRange(PT.ym), mgr = ptMgr(), poste = isPoste(), showEc = can('horaires', 'valider');
+  const lastDay = addDays(to, -1) > today ? today : addDays(to, -1);
+  const none = Promise.resolve({data:[]});
+  const [r, m, mem, pr, ec, ecT] = await Promise.all([
+    poste ? none : db.from('pointages').select('*').gte('arrivee', new Date(Date.now() - 40 * 3600e3).toISOString()).order('arrivee').limit(1000),
+    poste ? none : db.from('pointages').select('*').gte('jour', from).lt('jour', to).order('arrivee').limit(5000),
+    mgr && !poste ? db.rpc('pointage_members') : none,
+    poste ? db.rpc('presents_today') : none,
+    showEc && !poste && from <= today ? db.rpc('pointage_ecarts', {p_from:from, p_to:lastDay, p_user:null}) : none,
+    showEc && !poste ? db.rpc('pointage_ecarts', {p_from:today, p_to:today, p_user:null}) : none]);
+  if(tab !== 'pointage') return;
+  const bad = r.error || m.error || mem.error;
+  if(bad) return $('#view').innerHTML = `<h2>Pointage</h2><div class="card t-bad">Lecture impossible : ${esc(bad.message)}<br><small>Avez-vous bien lancé l’étape 9 dans Supabase ?</small></div>`;
+  PT.recent = r.data || []; PT.month = m.data || []; PT.members = mem.data || []; PT.pres = pr && !pr.error ? pr.data : null;
+  PT.ec = ec.error ? [] : (ec.data || []); PT.ecT = ecT.error ? [] : (ecT.data || []);
+  PT.ecMap = new Map(PT.ec.map(e => [e.user_id + '|' + e.jour, e])); PT.loaded = true;
+  drawPointage();
+}
+function ptSession(r, mod, del, nm, showWho){
+  const stale = !r.depart && (r.oublie || ptStale(r)), open = ptOpen(r) && !stale;
+  const fin = r.depart ? ftime(r.depart) + (dayOf(r.depart) !== dayOf(r.arrivee) ? ' <small class="mut">(lendemain)</small>' : '') : open ? 'en cours' : '?';
+  const tags = (open ? ' <span class="tag t-ok">En cours</span>' : '') + (stale ? ' <span class="tag t-warn">Départ non pointé</span>' : '')
+    + (r.source === 'manuel' ? ` <span class="tag t-gray">Saisi à la main${r.modifie_par_nom ? ' par ' + esc(r.modifie_par_nom) : ''}</span>` : '');
+  return `<div class="rrow"><div class="rl">${showWho ? `<b>${esc(nm[r.user_id] || 'Ancien membre')}</b> · ` : ''}<span class="num">${ftime(r.arrivee)} → ${fin}</span>${stale ? '' : ` <span class="mut">(${fdur(ptMin(r))})</span>`}${tags}${r.note ? `<br><small class="mut">${esc(r.note)}</small>` : ''}</div>
+    ${(mod || del) ? `<div class="acts">${mod ? `<button data-pt="edit" data-id="${r.id}">Modifier</button>` : ''}${del ? `<button class="danger" data-pt="del" data-id="${r.id}">Supprimer</button>` : ''}</div>` : ''}</div>`;
+}
+function presGroup(rows){
+  const m = new Map();
+  (rows || []).forEach(r => {
+    const g = m.get(r.user_id) || {id:r.user_id, name:r.full_name || '(sans nom)', present:false, since:null, last:null};
+    if(r.present){g.present = true; g.since = r.arrivee}
+    else if(r.depart && (!g.last || r.depart > g.last)) g.last = r.depart;
+    m.set(r.user_id, g);
+  });
+  return [...m.values()].filter(g => g.present || g.last).sort((a, b) => (b.present - a.present) || a.name.localeCompare(b.name, 'fr', {sensitivity:'base'}));
+}
+const presChips = g => g.length ? `<div class="pchips">${g.map(p => p.present
+  ? `<span class="pchip in"><i class="dot"></i><b>${esc(p.name)}</b> <small>depuis ${ftime(p.since)}</small></span>`
+  : `<span class="pchip out"><b>${esc(p.name)}</b> <small>parti à ${ftime(p.last)}</small></span>`).join('')}</div>` : '<span class="mut">Personne n’est pointé pour l’instant.</span>';
+function drawPointage(){
+  const box = $('#ptbox'); if(!box) return;
+  const today = todayDZ();
+  if(isPoste()){
+    const L = PT.last, pres = PT.pres;
+    box.innerHTML = `<div class="card station"><h3 style="margin-top:0">Pointage de l’équipe</h3>
+      <p class="mut">Appuyez sur le bouton, puis tapez votre code PIN personnel : votre arrivée ou votre départ est enregistré.</p>
+      <button class="pri ptbig" id="ptGo">Pointer (arrivée ou départ)</button>
+      ${L ? `<p class="t-ok" role="status" style="margin:.8rem 0 0"><b>✓ ${esc(L.name)} : ${L.action === 'depart' ? 'départ' : 'arrivée'} à ${ftime(L.at)}${L.action === 'depart' && L.minutes != null ? ' (' + fdur(L.minutes) + ' de présence)' : ''}</b>${L.oubli ? '<br><small class="t-warn">Le départ précédent n’avait pas été pointé : le propriétaire pourra le corriger.</small>' : ''}</p>` : ''}</div>
+      ${pres && pres.enabled ? `<h3>Présents aujourd’hui</h3><div class="card">${presChips(presGroup(pres.rows))}</div>` : ''}`;
+    $('#ptGo').onclick = ptStation;
+    return;
+  }
+  const nm = ptNames(), mgr = ptMgr(), punch = can('pointage', 'ajouter'), mod = can('pointage', 'modifier'), del = can('pointage', 'supprimer'), showEc = can('horaires', 'valider');
+  const opts = []; if(mgr) opts.push(['all', 'Toute l’équipe']); if(punch) opts.push([me.id, 'Moi']);
+  PT.members.filter(x => x.id !== me.id).forEach(x => opts.push([x.id, x.full_name || '(sans nom)']));
+  let who = PT.who; if(!who || !opts.some(o => o[0] === who)) who = opts[0] ? opts[0][0] : me.id;
+  PT.whoNow = who;
+  let html = '';
+  // ----- Aujourd'hui (moi), en lecture : on pointe uniquement au poste -----
+  if(punch){
+    const mine = ptTodayRows(me.id, today), op = mine.find(r => ptOpen(r) && !ptStale(r)), stale = PT.recent.find(r => r.user_id === me.id && ptStale(r));
+    const tot = mine.reduce((t, r) => t + ptMin(r), 0);
+    html += `<div class="card"><h3 style="margin-top:0">Aujourd’hui</h3>
+      <p style="margin:.2rem 0 .4rem">${op ? `<b class="t-ok">● Présent depuis ${ftime(op.arrivee)}</b> <span class="mut">(${fdur(ptMin(op))})</span>` : mine.some(r => r.depart) ? `<b>Parti à ${ftime(mine.filter(r => r.depart).pop().depart)}</b>` : mine.length ? '<b class="t-warn">Départ non pointé</b>' : '<span class="mut">Vous n’avez pas encore pointé aujourd’hui.</span>'}</p>
+      ${stale && !op ? `<p class="t-warn"><small>Votre dernière arrivée (${fday(stale.jour)} à ${ftime(stale.arrivee)}) n’a pas de départ : le propriétaire pourra corriger l’oubli.</small></p>` : ''}
+      ${mine.length ? `<div>${mine.map(r => ptSession(r, false, false, nm, false)).join('')}<div class="rrow"><span class="rl"><b>Total aujourd’hui</b></span><span class="rr num"><b>${fdur(tot)}</b></span></div></div>` : ''}
+      <p class="mut" style="margin:.6rem 0 0"><small>Le pointage se fait au poste de la pharmacie, avec votre code PIN.</small></p></div>`;
+  }
+  // ----- Équipe aujourd'hui -----
+  if(mgr){
+    const rowsT = PT.members.map(x => {
+      const rs = ptTodayRows(x.id, today), op = rs.find(r => ptOpen(r) && !ptStale(r)), st = PT.recent.find(r => r.user_id === x.id && ptStale(r)), last = rs.filter(r => r.depart).pop();
+      const state = op ? `<span class="tag t-ok">Présent depuis ${ftime(op.arrivee)}</span>` : last ? `<span class="tag t-gray">Parti à ${ftime(last.depart)}</span>` : st ? `<span class="tag t-warn">Départ non pointé (${fday(st.jour)})</span>` : '<span class="mut">Pas pointé</span>';
+      const tot = rs.reduce((t, r) => t + ptMin(r), 0);
+      const e = PT.ecT.find(z => z.user_id === x.id), inf = ecInfo(e);
+      return `<div class="rrow"><div class="rl"><b>${inf ? ecDot(inf.lvl) + ' ' : ''}${esc(x.full_name || '(sans nom)')}</b>${inf ? '<br>' + ecChips(inf) : ''}</div><div class="rr">${state}${rs.length ? ` <span class="num mut">${fdur(tot)}</span>` : ''} <button data-pt="who" data-id="${x.id}">Détail</button></div></div>`;
+    });
+    html += `<div class="card"><h3 style="margin-top:0">Équipe aujourd’hui</h3>${rowsT.length ? rowsT.join('') : '<span class="mut">Aucune personne à suivre pour l’instant.</span>'}</div>`;
+  }
+  // ----- Historique -----
+  const cur = todayDZ().slice(0, 7), isCur = PT.ym >= cur;
+  html += `<h3>Historique</h3><div class="card">
+    <div class="ptnav"><button data-pt="prev" aria-label="Mois précédent">‹</button><span class="grow">${esc(ptYmLabel(PT.ym))}</span><button data-pt="next" aria-label="Mois suivant"${isCur ? ' disabled' : ''}>›</button></div>
+    ${opts.length > 1 ? `<label>Afficher<select id="ptWho">${opts.map(o => `<option value="${esc(o[0])}"${o[0] === who ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select></label>` : ''}
+    ${mod ? '<div class="row"><button data-pt="add">+ Ajouter un pointage</button></div>' : ''}${showEc ? ecLegend() : ''}`;
+  if(who === 'all'){
+    const ids = [...new Set([...PT.members.map(x => x.id), ...PT.month.map(r => r.user_id), ...PT.ec.map(e => e.user_id)])];
+    const lines = ids.map(id => {
+      const rs = PT.month.filter(r => r.user_id === id), jours = new Set(rs.map(r => r.jour)).size, tot = rs.reduce((t, r) => t + ptMin(r), 0), nb = rs.filter(r => !r.depart && (r.oublie || ptStale(r))).length;
+      const st = showEc ? ecStats(PT.ec.filter(e => e.user_id === id)) : null;
+      return {id, name: nm[id] || 'Ancien membre', jours, tot, nb, st};
+    }).sort((a, b) => a.name.localeCompare(b.name, 'fr', {sensitivity:'base'}));
+    html += lines.length ? lines.map(l => `<div class="rrow"><div class="rl"><b>${esc(l.name)}</b><br><small class="mut">${l.jours} ${plural(l.jours, 'jour', 'jours')}${!showEc && l.nb ? ` · <span class="t-warn">${l.nb} ${plural(l.nb, 'départ non pointé', 'départs non pointés')}</span>` : ''}</small>${l.st ? `<br>${ecBadges(l.st)}${l.st.net ? ` <span class="tag t-${l.st.net < 0 ? 'warn' : 'info'}">Écart ${fsig(l.st.net)}</span>` : ''}` : ''}</div><div class="rr"><b class="num">${fdur(l.tot)}</b> <button data-pt="who" data-id="${l.id}">Détail</button></div></div>`).join('')
+      : '<span class="mut">Aucun pointage ce mois-ci.</span>';
+  }else{
+    const rs = PT.month.filter(r => r.user_id === who), byDay = {};
+    rs.forEach(r => (byDay[r.jour] = byDay[r.jour] || []).push(r));
+    const ecs = PT.ec.filter(e => e.user_id === who);
+    const days = [...new Set([...Object.keys(byDay), ...ecs.map(e => e.jour)])].sort().reverse(), tot = rs.reduce((t, r) => t + ptMin(r), 0), st = showEc ? ecStats(ecs) : null;
+    html += `<p style="margin:.4rem 0"><b>${who === me.id ? 'Mon total' : esc(nm[who] || 'Total')} : <span class="num">${fdur(tot)}</span></b> <span class="mut">· ${Object.keys(byDay).length} ${plural(Object.keys(byDay).length, 'jour', 'jours')}</span>
+      ${st && ecs.length ? `<br>${st.net ? `<span class="tag t-${st.net < 0 ? 'warn' : 'info'}">Écart du mois ${fsig(st.net)}</span> ` : ''}${ecBadges(st)}` : ''}</p>`;
+    html += days.length ? days.map(j => {
+      const l = byDay[j] || [], t = l.reduce((s, r) => s + ptMin(r), 0), e = PT.ecMap.get(who + '|' + j), inf = ecInfo(e);
+      return `<div class="pday">${inf ? ecDot(inf.lvl) + ' ' : ''}${esc(ptDayLabel(j))} <span class="mut num">${l.length ? '· ' + fdur(t) : ''}${inf && inf.net != null && inf.lvl !== 'grey' ? ' · ' + fsig(inf.net) : ''}</span></div>${inf ? `<div class="chips">${ecChips(inf)}</div>` : ''}${l.length ? l.map(r => ptSession(r, mod, del, nm, false)).join('') : '<div class="rrow"><span class="mut">Aucun pointage ce jour-là.</span></div>'}`;
+    }).join('') : '<span class="mut">Aucun pointage ce mois-ci.</span>';
+  }
+  html += '</div>';
+  box.innerHTML = html;
+  const sw = $('#ptWho'); if(sw) sw.onchange = () => {PT.who = sw.value; drawPointage()};
+  box.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => ptAction(b.dataset.pt, b.dataset.id));
+}
+async function ptStation(){
+  const r = await station('station_pointer', {}, 'Pointer mon arrivée ou mon départ', PERR);
+  if(!r) return;
+  PT.last = {name:r.user_name, action:r.action, at:r.at, minutes:r.minutes, oubli:r.oubli_precedent};
+  clearTimeout(ptStation.t); ptStation.t = setTimeout(() => {PT.last = null; if(tab === 'pointage') drawPointage()}, 20000);   // écran partagé : on efface le nom
+  loadPointage();
+}
+async function ptAction(a, id){
+  if(a === 'prev' || a === 'next'){PT.ym = ptShift(PT.ym, a === 'next' ? 1 : -1); return loadPointage()}
+  if(a === 'who'){PT.who = id; drawPointage(); return window.scrollTo(0, document.body.scrollHeight)}
+  if(a === 'del'){
+    const x = PT.month.find(r => String(r.id) === String(id)); if(!x) return loadPointage();
+    if(await deleteRow('pointages', Number(id), `Supprimer cette présence (${ftime(x.arrivee)}) ?`, 'Présence supprimée.')) loadPointage();
+    return;
+  }
+  if(a !== 'add' && a !== 'edit') return;
+  const x = a === 'edit' ? PT.month.find(r => String(r.id) === String(id)) : null;
+  if(a === 'edit' && !x) return loadPointage();
+  const nm = ptNames(), people = PT.members.map(m => [m.id, m.full_name || '(sans nom)']);
+  if(can('pointage', 'ajouter') && !people.some(p => p[0] === me.id)) people.unshift([me.id, 'Moi']);
+  const fields = [];
+  if(x) fields.push({k:'_p', type:'sep', label:'Personne : ' + (nm[x.user_id] || 'Ancien membre')});
+  else fields.push({k:'p_user', label:'Personne', type:'select', req:true, value:PT.whoNow && PT.whoNow !== 'all' ? PT.whoNow : '', opts:people});
+  fields.push({k:'arr', label:'Arrivée', type:'datetime-local', req:true, value:x ? dzIn(x.arrivee) : ''},
+    {k:'dep', label:'Départ (facultatif)', type:'datetime-local', value:x && x.depart ? dzIn(x.depart) : '', hint:'Heure d’Algérie. Laissez vide si la personne est encore là (obligatoire pour une arrivée de plus de 16 heures).'},
+    {k:'note', label:'Note (facultatif)', max:200, value:x && x.note});
+  const v = await askForm({title: x ? 'Corriger la présence' : 'Ajouter un pointage', fields,
+    check: v => {const ar = new Date(dzOut(v.arr)), de = v.dep ? new Date(dzOut(v.dep)) : null, now = Date.now() + 3e5;
+      if(ar > now) return 'L’arrivée ne peut pas être dans le futur.';
+      if(de && de > now) return 'Le départ ne peut pas être dans le futur.';
+      if(de && de <= ar) return 'Le départ doit être après l’arrivée.'; return ''}});
+  if(!v) return;
+  const {data, error} = await db.rpc('pointage_save', {p_id:x ? x.id : null, p_user:x ? null : v.p_user, p_arrivee:dzOut(v.arr), p_depart:dzOut(v.dep), p_note:v.note});
+  if(error) toast('Enregistrement impossible : ' + error.message);
+  else if(!data.ok) toast(PERR[data.error] || 'Enregistrement refusé.');
+  else toast(x ? 'Présence corrigée.' : 'Pointage ajouté.');
+  loadPointage();
+}
+// Bloc « Présents aujourd'hui » de l'Accueil (peut être désactivé dans Paramètres)
+function presBlock(pres){
+  if(!pres || pres.error || !pres.data || !pres.data.enabled) return '';
+  const g = presGroup(pres.data.rows), nb = g.filter(p => p.present).length;
+  return `<section class="hsec" id="h-pres"><div class="hh"><h3>Présents aujourd’hui <small class="mut" style="font-family:system-ui">(${nb})</small></h3>${can('pointage', 'voir') && ptOn() ? '<button data-go="pointage">Pointage</button>' : ''}</div><div class="card">${presChips(g)}</div></section>`;
+}
+async function refreshPresents(){
+  if(!me || tab !== 'accueil' || !H || !H.R.pres || H.R.pres.error) return;
+  const [r, e] = await Promise.all([db.rpc('presents_today'), H.R.ec ? db.rpc('pointage_ecarts', {p_from:H.today, p_to:H.today, p_user:null}) : null]);
+  if(!me || tab !== 'accueil' || !H) return;
+  H.R.pres = r; if(e && !e.error) H.R.ec = e; if($('#hov').hidden && $('#pinov').hidden) drawAccueil();
+}
+
+/* ---- Horaires : programme hebdomadaire de l'équipe ---- */
+let HR = {members:[], ver:[], cren:[]};
+const HDAYS = [[6, 'Samedi'], [7, 'Dimanche'], [1, 'Lundi'], [2, 'Mardi'], [3, 'Mercredi'], [4, 'Jeudi'], [5, 'Vendredi']];   // semaine algérienne
+const HERR = {
+  pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', desactive:'Le pointage et les horaires sont désactivés par l’administrateur.',
+  personne_invalide:'Cette personne ne peut pas avoir de programme.', date_invalide:'Date invalide.',
+  creneaux_invalides:'Créneaux invalides : 3 par jour au plus, avec des heures différentes.',
+  chevauchement:'Deux créneaux se chevauchent (un créneau de nuit déborde sur le jour suivant).', introuvable:'Ce programme n’existe plus.'};
+const hmin = t => {const [h, m] = String(t).slice(0, 5).split(':').map(Number); return h * 60 + m};
+const hdur = c => ((hmin(c.fin) - hmin(c.debut)) + 1440) % 1440;
+const hslot = c => String(c.debut).slice(0, 5) + '–' + String(c.fin).slice(0, 5) + (hmin(c.fin) <= hmin(c.debut) ? ' (nuit)' : '');
+const hSlots = (vid, d) => HR.cren.filter(c => c.version_id === vid && c.jour_semaine === d).sort((a, b) => hmin(a.debut) - hmin(b.debut));
+const hTotal = vid => HR.cren.filter(c => c.version_id === vid).reduce((t, c) => t + hdur(c), 0);
+const hVersions = uid => HR.ver.filter(v => v.user_id === uid).sort((a, b) => a.valable_depuis < b.valable_depuis ? 1 : -1);
+const hCurrent = (uid, today) => hVersions(uid).find(v => v.valable_depuis <= today);
+const hNext = (uid, today) => hVersions(uid).filter(v => v.valable_depuis > today).pop();
+function viewHoraires(){
+  $('#view').innerHTML = '<h2>Horaires de l’équipe</h2><div id="hrbox"><div class="card mut">Chargement…</div></div>';
+  loadHoraires();
+}
+async function loadHoraires(){
+  if(tab !== 'horaires') return;
+  const [m, v, c] = await Promise.all([db.rpc('horaire_members'), db.from('horaire_versions').select('*').order('valable_depuis', {ascending:false}).limit(3000), db.from('horaire_creneaux').select('*').limit(30000)]);
+  if(tab !== 'horaires') return;
+  const bad = m.error || v.error || c.error;
+  if(bad) return $('#view').innerHTML = `<h2>Horaires de l’équipe</h2><div class="card t-bad">Lecture impossible : ${esc(bad.message)}<br><small>Avez-vous bien lancé l’étape 9 dans Supabase ?</small></div>`;
+  HR = {members:m.data || [], ver:v.data || [], cren:c.data || []};
+  drawHoraires();
+}
+function drawHoraires(){
+  const box = $('#hrbox'); if(!box) return;
+  const today = todayDZ(), dow = dowOf(today) === 0 ? 7 : dowOf(today), mod = can('horaires', 'modifier'), del = can('horaires', 'supprimer');
+  const dayName = (HDAYS.find(d => d[0] === dow) || [0, ''])[1];
+  const todayLines = HR.members.map(x => {const v = hCurrent(x.id, today), s = v ? hSlots(v.id, dow) : [];
+    return `<div class="rrow"><div class="rl"><b>${esc(x.full_name || '(sans nom)')}</b></div><div class="rr">${s.length ? s.map(hslot).join(' · ') : '<span class="mut">Repos</span>'}</div></div>`}).join('');
+  let html = `<div class="card"><h3 style="margin-top:0">Aujourd’hui (${esc(dayName.toLowerCase())})</h3>${todayLines || '<span class="mut">Aucune personne dans le programme.</span>'}
+    <p class="mut" style="margin:.6rem 0 0"><small>Ce programme sert de repère au pointage : les retards et les écarts sont signalés à l’administrateur, sans aucune décision automatique.</small></p></div>`;
+  html += HR.members.map(x => {
+    const v = hCurrent(x.id, today), nx = hNext(x.id, today), vs = hVersions(x.id), old = vs.filter(z => !v || z.id !== v.id);
+    const week = v ? HDAYS.map(([d, l]) => {const s = hSlots(v.id, d); return `<div class="hl${d === dow ? ' now' : ''}">${l}</div><div class="hs${d === dow ? ' now' : ''}">${s.length ? s.map(hslot).join(' · ') : '<span class="mut">Repos</span>'}</div>`}).join('') : '';
+    return `<div class="card"><div class="item" style="align-items:center"><div><b>${esc(x.full_name || '(sans nom)')}</b>${x.role === 'adjoint' ? ' <span class="tag t-gray">Adjoint</span>' : ''}
+        <br><small class="mut">${v ? `${fdur(hTotal(v.id))} par semaine · en vigueur depuis le ${fday(v.valable_depuis)}` : 'Aucun programme enregistré'}</small></div>
+      ${mod ? `<button data-hr="edit" data-id="${x.id}">${v ? 'Modifier le programme' : 'Créer le programme'}</button>` : ''}</div>
+      ${v ? `<div class="hweek">${week}</div>` : ''}
+      ${nx ? `<p class="t-info" style="margin:.5rem 0 0"><small>À partir du ${fday(nx.valable_depuis)} : ${fdur(hTotal(nx.id))} par semaine (programme déjà enregistré).</small></p>` : ''}
+      ${old.length && (mod || del) ? `<details style="margin-top:.5rem"><summary class="mut" style="cursor:pointer">Tous les programmes de ${esc((x.full_name || '').split(' ')[0] || 'cette personne')} (${vs.length})</summary>${vs.map(z => `<div class="rrow"><div class="rl">À partir du <b>${fday(z.valable_depuis)}</b> · ${fdur(hTotal(z.id))} par semaine${z.modifie_par_nom ? `<br><small class="mut">Enregistré par ${esc(z.modifie_par_nom)}</small>` : ''}</div>${del ? `<div class="acts"><button class="danger" data-hr="del" data-id="${z.id}" data-d="${z.valable_depuis}" data-n="${esc(x.full_name || '')}">Supprimer</button></div>` : ''}</div>`).join('')}</details>` : ''}</div>`;
+  }).join('');
+  box.innerHTML = html;
+  box.querySelectorAll('[data-hr]').forEach(b => b.onclick = () => hrAction(b.dataset.hr, b.dataset.id, b.dataset));
+}
+async function hrAction(a, id, ds){
+  if(a === 'del'){
+    if(!confirm(`Supprimer le programme de ${ds.n} valable à partir du ${fday(ds.d)} ?\nLes calculs d’écarts reviendront au programme précédent.`)) return;
+    const {data, error} = await db.rpc('horaire_delete', {p_version:Number(id)});
+    toast(error ? 'Suppression impossible : ' + error.message : data.ok ? 'Programme supprimé.' : (HERR[data.error] || 'Suppression refusée.'));
+    return loadHoraires();
+  }
+  if(a !== 'edit') return;
+  const x = HR.members.find(m => m.id === id); if(!x) return loadHoraires();
+  const today = todayDZ(), v = hCurrent(id, today) || hVersions(id)[0];
+  const init = v ? HR.cren.filter(c => c.version_id === v.id).map(c => ({jour:c.jour_semaine, debut:String(c.debut).slice(0, 5), fin:String(c.fin).slice(0, 5)})) : [];
+  const others = HR.members.filter(m => m.id !== id);
+  const fields = [{k:'_p', type:'sep', label:'Programme de ' + (x.full_name || '(sans nom)'), hint:'Un créneau de nuit (par exemple 22:00 à 06:00) se termine le lendemain. Si l’équipe ne pointe pas à la pause, mettez un seul créneau par jour.'},
+    {k:'depuis', label:'Valable à partir du', type:'date', req:true, value:today, hint:'L’ancien programme reste valable jusqu’à la veille : le passé ne change pas.'},
+    {k:'week', type:'week', value:init}];
+  if(others.length){fields.push({k:'_o', type:'sep', label:'Appliquer le même programme à'}); others.forEach(o => fields.push({k:'c_' + o.id, type:'check', label:o.full_name || '(sans nom)'}))}
+  const r = await askForm({title:'Programme hebdomadaire', fields, check:v => weekOverlap(v.week) ? HERR.chevauchement : ''});
+  if(!r) return;
+  const targets = [id, ...others.filter(o => r['c_' + o.id]).map(o => o.id)], bad = [];
+  for(const t of targets){
+    const {data, error} = await db.rpc('horaire_save', {p_user:t, p_depuis:r.depuis, p_creneaux:r.week});
+    const who = (HR.members.find(m => m.id === t) || {}).full_name || '';
+    if(error) bad.push(who + ' : ' + error.message); else if(!data.ok) bad.push(who + ' : ' + (HERR[data.error] || 'refusé'));
+  }
+  toast(bad.length ? 'Non enregistré : ' + bad.join(' · ') : targets.length > 1 ? 'Programmes enregistrés (' + targets.length + ' personnes).' : 'Programme enregistré.');
+  loadHoraires();
+}
+// éditeur de la semaine (utilisé par askForm : champ de type « week »)
+function weekSlotHtml(d, f){return `<span class="wkr"><input type="time" class="wd" value="${esc(d)}" aria-label="Début"><span>à</span><input type="time" class="wf" value="${esc(f)}" aria-label="Fin"><button type="button" class="wkx" aria-label="Retirer ce créneau">✕</button></span>`}
+function weekHtml(f){
+  return `<div id="hf_${f.k}" class="wk">${HDAYS.map(([d, l]) => `<div class="wkd" data-d="${d}"><div class="wkl">${l}</div><div class="wks">${(f.value || []).filter(c => c.jour === d).sort((a, b) => hmin(a.debut) - hmin(b.debut)).map(c => weekSlotHtml(c.debut, c.fin)).join('')}</div><button type="button" class="wka" data-add="${d}">+ Créneau</button></div>`).join('')}</div>`;
+}
+function weekInit(f){
+  const root = $('#hf_' + f.k); if(!root) return;
+  root.onclick = e => {
+    const x = e.target.closest('.wkx'); if(x){x.closest('.wkr').remove(); return}
+    const a = e.target.closest('.wka'); if(!a) return;
+    const col = a.closest('.wkd'), list = col.querySelector('.wks'), rows = list.querySelectorAll('.wkr');
+    if(rows.length >= 3){toast('3 créneaux au plus par jour.'); return}
+    const last = rows.length ? rows[rows.length - 1].querySelector('.wf').value : '';
+    list.insertAdjacentHTML('beforeend', weekSlotHtml(last || '08:00', last ? '' : '16:00'));
+    list.lastElementChild.querySelector(last ? '.wf' : '.wd').focus();
+  };
+}
+// deux créneaux se chevauchent-ils ? (la semaine est circulaire : un créneau de nuit du dimanche déborde sur le lundi)
+function weekOverlap(list){
+  const W = 7 * 1440, iv = list.map(c => {const st = (c.jour - 1) * 1440 + hmin(c.debut); return {st, d:((hmin(c.fin) - hmin(c.debut)) + 1440) % 1440 || 1440}});
+  for(let i = 0; i < iv.length; i++) for(let j = i + 1; j < iv.length; j++){
+    const a = iv[i], b = iv[j];
+    if(((b.st - a.st) % W + W) % W < a.d || ((a.st - b.st) % W + W) % W < b.d) return true;
+  }
+  return false;
+}
+function weekCollect(f){
+  const root = $('#hf_' + f.k), list = [];
+  for(const col of root.querySelectorAll('.wkd')) for(const r of col.querySelectorAll('.wkr')){
+    const d = r.querySelector('.wd').value, e = r.querySelector('.wf').value, l = col.querySelector('.wkl').textContent;
+    if(!d || !e) return {error:l + ' : un créneau est incomplet.'};
+    if(d === e) return {error:l + ' : le début et la fin doivent être différents.'};
+    list.push({jour:Number(col.dataset.d), debut:d, fin:e});
+  }
+  return {list};
+}
+
 
 /* ---- Suivi des remises (étape 7) ---- */
 let RM = null, rmChan = null, rmFilter = 'en_cours', rmQ = '';
