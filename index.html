@@ -457,7 +457,7 @@ async function start(manual){
   show('app');
   MS = {convs:[], members:[], active:null, msgs:[], more:false, gm:[], err:null}; msgUnread = 0;
   if(can('messagerie','voir')){msgWatch(); refreshUnread()}
-  PT = {recent:[], month:[], members:[], ec:[], ecT:[], ecMap:new Map(), ym:null, who:null, whoNow:null, pres:null, last:null, loaded:false}; HR = {members:[], ver:[], cren:[]}; HS = {rows:[], pending:[], members:[], rates:[], ec:new Map(), ym:null, who:'all', whoNow:'all', loaded:false}; PA = {ym:null, view:'list', members:[], fiches:[], hsAll:[], params:{}, bareme:[], entete:{}, edit:null, detail:null, mine:[], loaded:false, tok:0}; DM = {rows:[], names:{}, members:[], cal:[], f:{who:'all', type:'all', st:'all'}, loaded:false}; DJ = [];
+  PT = {recent:[], month:[], members:[], ec:[], ecT:[], ecMap:new Map(), ym:null, who:null, whoNow:null, pres:null, last:null, hs:[], hsp:[], ph:{j:'', d:'', f:'', n:''}, loaded:false}; HR = {members:[], ver:[], cren:[]}; HS = {rows:[], pending:[], members:[], rates:[], ec:new Map(), ym:null, who:'all', whoNow:'all', loaded:false}; PA = {ym:null, view:'list', members:[], fiches:[], hsAll:[], params:{}, bareme:[], entete:{}, edit:null, detail:null, mine:[], loaded:false, tok:0}; DM = {rows:[], names:{}, members:[], cal:[], f:{who:'all', type:'all', st:'all'}, loaded:false}; DJ = [];
   ECH = {rows:[], fl:{}, partners:[], pn:{}, f:{type:'all', st:'ouvert', who:'all', q:''}, open:new Set(), avant:null, first:true, loaded:false}; echNew = 0;
   if(p.role!=='partenaire'){ptWatch(); hsWatch(); dmWatch()}
   if(can('echanges','voir')&&!isPoste()&&echOn()){echWatch(); echRefreshNews()}
@@ -638,7 +638,7 @@ function viewProfil(){
     <div class="row"><button class="pri">Enregistrer le mot de passe</button></div>
   </form>
   ${['owner','adjoint','employe'].includes(me.role)?`<form id="pinf2" class="card"><h2>Mon code PIN</h2>
-    <p class="mut" style="margin:.2rem 0">Ce code de 2 à 4 chiffres vous identifie sur le poste de la pharmacie (PC). Il ne sert pas sur votre téléphone.</p>
+    <p class="mut" style="margin:.2rem 0">Ce code de 2 à 4 chiffres vous identifie sur le poste de la pharmacie (PC). Il sert aussi à confirmer, depuis votre propre compte, le pointage de vos heures supplémentaires. Gardez-le secret.</p>
     <p id="pinst" class="mut" style="margin:.2rem 0"></p>
     <label>Nouveau code PIN<input id="np" type="password" inputmode="numeric" autocomplete="one-time-code" required></label>
     <label>Mot de passe de votre compte (pour confirmer)<input id="np0" type="password" autocomplete="current-password" required></label>
@@ -731,7 +731,9 @@ async function viewSettings(){
     <small class="mut">Un retard ou un départ anticipé plus petit que l’écart toléré est considéré comme conforme. Au-delà il est signalé en orange, puis en rouge à partir du seuil. L’application ne prend jamais de décision : elle signale seulement à l’administrateur.</small></div></div>
     <div class="card"><h2>Heures supplémentaires</h2>
     <label class="fopt"><input type="checkbox" id="setHs"${CFG.hs ? ' checked' : ''}${dis}><span><b>Activer le volet « Heures supp. »</b></span></label>
-    <small class="mut">Les employés déclarent leurs heures supplémentaires depuis leur téléphone ; vous les validez et le montant est calculé selon le taux de chacun. Désactivé, le volet disparaît pour tout le monde ; les déclarations déjà enregistrées sont conservées.</small></div>
+    <small class="mut">Les employés déclarent leurs heures supplémentaires depuis leur téléphone ; vous les validez et le montant est calculé selon le taux de chacun. Désactivé, le volet disparaît pour tout le monde ; les déclarations déjà enregistrées sont conservées.</small>
+    <label class="fopt"><input type="checkbox" id="setHsPt"${CFG.hspt ? ' checked' : ''}${mod && CFG.hsptKnown && CFG.hs && CFG.pointage ? '' : ' disabled'}><span>Permettre de <b>pointer les heures supplémentaires</b> dans « Pointage »</span></label>
+    <small class="mut">Chaque adjoint ou employé saisit, depuis son propre compte, le jour, l’heure d’entrée et l’heure de sortie, puis confirme avec son code PIN ; vous validez ensuite dans « Heures supp. ». Rien n’apparaît sur le Poste pharmacie. Décoché, cette saisie disparaît ; les heures déjà saisies sont conservées.${CFG.hsptKnown ? '' : ' <b>Disponible après l’étape 16 (à lancer dans Supabase).</b>'}</small></div>
     <div class="card"><h2>Demandes des employés</h2>
     <label class="fopt"><input type="checkbox" id="setDm"${CFG.dem ? ' checked' : ''}${dis}><span><b>Activer le volet « Demandes »</b></span></label>
     <small class="mut">Congés, absences et demandes de documents, depuis le téléphone des employés ; vous acceptez ou refusez. Désactivé, le volet disparaît pour tout le monde ; les demandes déjà enregistrées sont conservées.</small></div>
@@ -743,7 +745,9 @@ async function viewSettings(){
     else toast(msg);
     await loadCfg(); render();   // les onglets et l'Accueil suivent le réglage
   };
-  const sp = $('#setPt'), pr = $('#setPres'), se = $('#setEc'), sh = $('#setHs'), sd = $('#setDm'), sx = $('#setEch');
+  const sp = $('#setPt'), pr = $('#setPres'), se = $('#setEc'), sh = $('#setHs'), sd = $('#setDm'), sx = $('#setEch'), sq = $('#setHsPt');
+  if(sq) sq.onchange = async () => {sq.disabled = true; const er = await saveSetting('pointage_hs_actif', sq.checked);
+    await done(er, sq.checked ? 'Les employés peuvent pointer leurs heures supplémentaires.' : 'Le pointage des heures supplémentaires est désactivé.', () => {sq.checked = !sq.checked})};
   if(sx) sx.onchange = async () => {sx.disabled = true; const er = await saveSetting('echanges_actif', sx.checked);
     await done(er, sx.checked ? 'Volet « Échanges » activé.' : 'Volet « Échanges » désactivé pour toute l’équipe.', () => {sx.checked = !sx.checked})};
   if(sd) sd.onchange = async () => {sd.disabled = true; const er = await saveSetting('demandes_actif', sd.checked);
@@ -1356,16 +1360,19 @@ async function msgAction(a){
 
 /* ---- Pointage et horaires (étape 9) ---- */
 // Réglages de l'administrateur (Paramètres) : interrupteur général, bloc « Présents », tolérance
-let CFG = {pointage:true, presents:true, tol:5, seuil:30, hs:true, dem:true, loaded:false};
+let CFG = {pointage:true, presents:true, tol:5, seuil:30, hs:true, dem:true, hspt:false, hsptKnown:false, loaded:false};
 async function loadCfg(){
   const {data, error} = await db.from('app_settings').select('key,value');
   if(error || !data){CFG.loaded = false; return}
   const g = k => (data.find(r => r.key === k) || {}).value;
   const n = (k, d) => {const v = g(k); return typeof v === 'number' && Number.isFinite(v) ? v : d};
-  CFG = {pointage:g('pointage_actif') !== false, presents:g('accueil_presents') !== false, tol:n('horaires_tolerance', 5), seuil:n('horaires_seuil', 30), hs:g('heures_supp_actif') !== false, dem:g('demandes_actif') !== false, ech:g('echanges_actif') !== false, loaded:true};
+  CFG = {pointage:g('pointage_actif') !== false, presents:g('accueil_presents') !== false, tol:n('horaires_tolerance', 5), seuil:n('horaires_seuil', 30), hs:g('heures_supp_actif') !== false, dem:g('demandes_actif') !== false, ech:g('echanges_actif') !== false, hspt:g('pointage_hs_actif') === true, hsptKnown:g('pointage_hs_actif') !== undefined, loaded:true};
 }
 const ptOn = () => CFG.pointage;
-let PT = {recent:[], month:[], members:[], ec:[], ecT:[], ecMap:new Map(), ym:null, who:null, whoNow:null, pres:null, last:null, loaded:false}, ptChan = null;
+// Pointer ses heures supplémentaires (étape 16) : un adjoint ou un employé, depuis son propre compte, jamais depuis le Poste pharmacie
+const hsptOn = () => CFG.hspt && CFG.hs && CFG.pointage;
+const hsptMe = () => hsptOn() && !!me && !isPoste() && ['adjoint', 'employe'].includes(me.role) && can('heures_supp', 'ajouter');
+let PT = {recent:[], month:[], members:[], ec:[], ecT:[], ecMap:new Map(), ym:null, who:null, whoNow:null, pres:null, last:null, hs:[], hsp:[], ph:{j:'', d:'', f:'', n:''}, loaded:false}, ptChan = null;
 const PERR = {
   pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', introuvable:'Ce pointage n’existe plus.',
   personne_invalide:'Cette personne ne peut pas pointer.', heure_invalide:'Heure invalide : elle ne peut pas être dans le futur.',
@@ -1456,7 +1463,7 @@ function ptWatch(){
   ptChan.subscribe();
   setInterval(() => {   // l'heure avance : on actualise « depuis … » et les durées
     if(!me || document.hidden || !$('#hov').hidden || !$('#pinov').hidden) return;
-    if(tab === 'accueil') refreshPresents(); else if(tab === 'pointage' && PT.loaded) loadPointage();
+    if(tab === 'accueil') refreshPresents(); else if(tab === 'pointage' && PT.loaded && !hasFocusInForm()) loadPointage();
   }, 60000);
 }
 const hasFocusInForm = () => {const a = document.activeElement; return !!a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && !!a.closest('#view')};
@@ -1478,6 +1485,11 @@ async function loadPointage(){
     showEc && !poste && from <= today ? db.rpc('pointage_ecarts', {p_from:from, p_to:lastDay, p_user:null}) : none,
     showEc && !poste ? db.rpc('pointage_ecarts', {p_from:today, p_to:today, p_user:null}) : none,
     showEc && !poste && dmOn() ? db.rpc('demandes_calendrier', {p_from:from, p_to:to}) : none]);
+  // étape 16 : mes dernières heures supplémentaires pointées + (pour qui valide) celles qui attendent
+  const [hm, hp] = await Promise.all([
+    hsptMe() ? db.from('heures_supp').select('id,jour,minutes,heure_debut,heure_fin,statut,note').eq('user_id', me.id).not('heure_debut', 'is', null).order('jour', {ascending:false}).order('id', {ascending:false}).limit(6) : none,
+    !poste && hsptOn() && can('heures_supp', 'valider') ? db.from('heures_supp').select('id').eq('statut', 'en_attente').not('heure_debut', 'is', null).limit(200) : none]);
+  PT.hs = hm.error ? [] : (hm.data || []); PT.hsp = hp.error ? [] : (hp.data || []);
   if(tab !== 'pointage') return;
   const bad = r.error || m.error || mem.error;
   if(bad) return $('#view').innerHTML = `<h2>Pointage</h2><div class="card t-bad">Lecture impossible : ${esc(bad.message)}<br><small>Avez-vous bien lancé l’étape 9 dans Supabase ?</small></div>`;
@@ -1485,6 +1497,50 @@ async function loadPointage(){
   setDJ(dj); PT.ec = ec.error ? [] : (ec.data || []); PT.ecT = ecT.error ? [] : (ecT.data || []);
   PT.ecMap = new Map(PT.ec.map(e => [e.user_id + '|' + e.jour, e])); PT.loaded = true;
   drawPointage();
+}
+function ptHsMin(d, f){return d && f && d !== f ? ((f.slice(0, 2) * 60 + +f.slice(3, 5)) - (d.slice(0, 2) * 60 + +d.slice(3, 5)) + 1440) % 1440 : 0}
+function ptHsCard(today){
+  const ph = PT.ph; if(!ph.j) ph.j = today;
+  const list = PT.hs.length ? PT.hs.map(r => {const st = HSTAT[r.statut] || ['', 't-gray'];
+    return `<div class="rrow"><div class="rl"><span class="num">${esc(hsDay(r.jour))}</span> · <span class="num">${esc(hhmm(r.heure_debut))} → ${esc(hhmm(r.heure_fin))}</span> · <b class="num">${fdur(r.minutes)}</b> <span class="tag ${st[1]}">${st[0]}</span>${r.note ? `<br><small class="mut">${esc(r.note)}</small>` : ''}</div></div>`}).join('') : '<span class="mut">Aucune saisie pour l’instant.</span>';
+  return `<div class="card" id="ptHs"><h3 style="margin-top:0">Pointer mes heures supplémentaires</h3>
+    <p class="mut" style="margin:.1rem 0 .4rem"><small>Indiquez le jour, l’heure d’entrée et l’heure de sortie de vos heures supplémentaires, puis confirmez avec votre code PIN. L’administrateur les valide ensuite. Seuls vous et l’administrateur les voyez.</small></p>
+    <label>Jour<input type="date" id="phJ" value="${esc(ph.j)}" min="${addDays(today, -31)}" max="${today}"></label>
+    <div class="row"><label>Entrée<input type="time" id="phD" value="${esc(ph.d)}"></label><label>Sortie<input type="time" id="phF" value="${esc(ph.f)}"></label></div>
+    <p id="phSum" class="mut" style="margin:.1rem 0 .3rem"></p>
+    <label>Motif (facultatif)<input id="phN" maxlength="200" value="${esc(ph.n)}"></label>
+    <div class="row"><button class="pri" id="phGo">Envoyer avec mon code PIN</button></div>
+    <h4 style="margin:.8rem 0 .3rem">Mes dernières saisies</h4>${list}
+    <div class="row"><button data-pt="hsgo">Voir toutes mes heures supplémentaires</button></div></div>`;
+}
+function ptHsSum(){
+  const d = $('#phD'), f = $('#phF'), el = $('#phSum'); if(!d || !f || !el) return;
+  PT.ph = {j:$('#phJ').value, d:d.value, f:f.value, n:$('#phN').value};
+  const m = ptHsMin(d.value, f.value);
+  el.textContent = !m ? '' : 'Durée : ' + fdur(m) + (f.value < d.value ? ' (la sortie est le lendemain : garde de nuit)' : '');
+}
+async function ptHsSend(){
+  ptHsSum();
+  const {j, d, f, n} = PT.ph;
+  if(!j || !d || !f) return toast('Indiquez le jour, l’heure d’entrée et l’heure de sortie.');
+  if(d === f) return toast(HSERR.heures_invalides);
+  const m = ptHsMin(d, f), label = `Heures supplémentaires du ${fday(j)} : de ${d} à ${f} (${fdur(m)})`;
+  let err = '';
+  try{
+    for(;;){
+      const pin = await askPin(label, err); if(pin === null) return;
+      const {data, error} = await db.rpc('hs_pointer', {p_pin:pin, p_jour:j, p_debut:d, p_fin:f, p_note:n.trim() || null});
+      if(error){toast('Action impossible : ' + error.message); return}
+      if(data && data.ok){
+        PT.ph = {j:'', d:'', f:'', n:''};
+        toast(`Heures supplémentaires envoyées (${fdur(data.minutes || m)}) : en attente de validation par l’administrateur.`);
+        return loadPointage();
+      }
+      const code = data && data.error;
+      if(code === 'pin_invalide'){err = 'Code PIN incorrect.'; continue}
+      toast(HSERR[code] || 'Action refusée.'); return;
+    }
+  }finally{closePin()}
 }
 function ptSession(r, mod, del, nm, showWho){
   const stale = !r.depart && (r.oublie || ptStale(r)), open = ptOpen(r) && !stale;
@@ -1536,6 +1592,11 @@ function drawPointage(){
       ${mine.length ? `<div>${mine.map(r => ptSession(r, false, false, nm, false)).join('')}<div class="rrow"><span class="rl"><b>Total aujourd’hui</b></span><span class="rr num"><b>${fdur(tot)}</b></span></div></div>` : ''}
       <p class="mut" style="margin:.6rem 0 0"><small>Le pointage se fait au poste de la pharmacie, avec votre code PIN.</small></p></div>`;
   }
+  // ----- Pointer mes heures supplémentaires (étape 16) -----
+  if(hsptMe()) html += ptHsCard(today);
+  if(hsptOn() && can('heures_supp', 'valider') && PT.hsp.length) html += `<div class="card"><h3 style="margin-top:0">Heures supplémentaires pointées</h3>
+    <p style="margin:.2rem 0 .5rem"><b>${PT.hsp.length}</b> ${plural(PT.hsp.length, 'pointage d’heures supplémentaires attend', 'pointages d’heures supplémentaires attendent')} votre validation.</p>
+    <div class="row"><button class="pri" data-pt="hsgo">Voir et valider</button></div></div>`;
   // ----- Équipe aujourd'hui -----
   if(mgr){
     const rowsT = PT.members.map(x => {
@@ -1578,6 +1639,7 @@ function drawPointage(){
   box.innerHTML = html;
   const sw = $('#ptWho'); if(sw) sw.onchange = () => {PT.who = sw.value; drawPointage()};
   box.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => ptAction(b.dataset.pt, b.dataset.id));
+  if($('#ptHs')){['#phJ', '#phD', '#phF', '#phN'].forEach(i => $(i).oninput = ptHsSum); $('#phGo').onclick = ptHsSend; ptHsSum()}
 }
 async function ptStation(){
   const r = await station('station_pointer', {}, 'Pointer mon arrivée ou mon départ', PERR);
@@ -1589,6 +1651,7 @@ async function ptStation(){
 async function ptAction(a, id){
   if(a === 'prev' || a === 'next'){PT.ym = ptShift(PT.ym, a === 'next' ? 1 : -1); return loadPointage()}
   if(a === 'who'){PT.who = id; drawPointage(); return window.scrollTo(0, document.body.scrollHeight)}
+  if(a === 'hsgo'){sel.clear(); editId = null; tab = 'hs'; window.scrollTo(0, 0); return render()}
   if(a === 'del'){
     const x = PT.month.find(r => String(r.id) === String(id)); if(!x) return loadPointage();
     if(await deleteRow('pointages', Number(id), `Supprimer cette présence (${ftime(x.arrivee)}) ?`, 'Présence supprimée.')) loadPointage();
@@ -1765,7 +1828,10 @@ const HSERR = {
   duree_invalide:'Durée invalide : de 1 minute à 16 heures par jour, au total.', donnees_invalides:'Données invalides (le motif ne doit pas dépasser 200 caractères).',
   trop_rapide:'Cette déclaration vient d’être enregistrée.', deja_validee:'Ces heures sont déjà validées : l’administrateur doit d’abord les remettre en attente.',
   taux_manquant:'Le salaire (ou le taux forfaitaire) de cette personne n’est pas encore renseigné.', coefficient_invalide:'Choisissez le coefficient : ×1, ×1,5 ou ×2.',
-  auto_validation:'Vous ne pouvez pas valider vos propres heures.', deja_en_fiche:'Ces heures sont intégrées à une fiche de paie : retirez-les de la fiche d’abord.', decision_invalide:'Décision invalide.'};
+  auto_validation:'Vous ne pouvez pas valider vos propres heures.', deja_en_fiche:'Ces heures sont intégrées à une fiche de paie : retirez-les de la fiche d’abord.', decision_invalide:'Décision invalide.',
+  pointage_hs_desactive:'Le pointage des heures supplémentaires est désactivé par l’administrateur.', pas_de_pin:'Vous n’avez pas encore de code PIN : définissez-le dans « Mon profil », puis recommencez.',
+  trop_essais:'Trop d’essais avec un code PIN incorrect : réessayez dans 10 minutes.', heures_invalides:'L’heure d’entrée et l’heure de sortie doivent être différentes.',
+  heure_future:'Ces heures ne sont pas encore écoulées : vous ne pouvez pas pointer des heures à venir.', chevauchement:'Ces heures chevauchent une autre saisie du même jour.'};
 const RERR = {
   pas_de_droit:'Votre compte n’a pas le droit de modifier les rémunérations.', personne_invalide:'Cette personne n’existe pas ou ne peut pas avoir de taux.',
   mode_invalide:'Mode de calcul invalide.', salaire_invalide:'Salaire mensuel invalide.', heures_invalides:'Nombre d’heures par mois invalide (de 1 à 744).',
@@ -1776,6 +1842,7 @@ const fcoef = c => '×' + String(Number(c)).replace('.', ',');
 const hsDay = j => cap(new Date(j + 'T00:00:00Z').toLocaleDateString('fr-FR', {weekday:'short', day:'numeric', month:'short', timeZone:'UTC'}));
 const hsMgr = () => can('heures_supp', 'valider') || can('heures_supp', 'modifier');
 const hsOn = () => CFG.hs;
+const hhmm = t => String(t || '').slice(0, 5);
 function hsSum(rows){
   const s = {val:0, amt:0, att:0, ref:0, n:rows.length};
   rows.forEach(r => {if(r.statut === 'validee'){s.val += r.minutes; s.amt += Number(r.montant)} else if(r.statut === 'en_attente') s.att += r.minutes; else s.ref++});
@@ -1844,7 +1911,7 @@ function hsRow(r, nm, showWho, hint){
   if(!locked && dec && r.statut === 'validee') btn.push(`<button data-hs="att" data-id="${r.id}">Remettre en attente</button>`);
   if(edit && !locked) btn.push(`<button data-hs="edit" data-id="${r.id}">Modifier</button>`);
   if(del && !locked) btn.push(`<button class="danger" data-hs="del" data-id="${r.id}">Supprimer</button>`);
-  return `<div class="rrow"><div class="rl">${showWho ? `<b>${esc(nm[r.user_id] || 'Ancien membre')}</b> · ` : ''}<span class="num">${esc(hsDay(r.jour))}</span> · <b class="num">${fdur(r.minutes)}</b> <span class="tag ${st[1]}">${st[0]}</span>
+  return `<div class="rrow"><div class="rl">${showWho ? `<b>${esc(nm[r.user_id] || 'Ancien membre')}</b> · ` : ''}<span class="num">${esc(hsDay(r.jour))}</span>${r.heure_debut ? ` · <span class="num">${esc(hhmm(r.heure_debut))} → ${esc(hhmm(r.heure_fin))}</span>` : ''} · <b class="num">${fdur(r.minutes)}</b> <span class="tag ${st[1]}">${st[0]}</span>${r.heure_debut ? ' <span class="tag t-gray">Pointé avec PIN</span>' : ''}
       ${r.note ? `<br><small>${esc(r.note)}</small>` : ''}${det ? `<br><small class="mut">${esc(det)}</small>` : ''}${by ? `<br><small class="mut">${esc(by)}</small>` : ''}${hint ? hsHint(r) : ''}</div>
     <div class="rr">${r.statut === 'validee' ? `<b class="num t-ok">${fmoney(r.montant)}</b>` : ''}${btn.length ? `<div class="acts">${btn.join('')}</div>` : ''}</div></div>`;
 }
