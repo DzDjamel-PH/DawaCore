@@ -417,19 +417,36 @@ $('#go').onclick=async()=>{
   start();
 };
 ['#email','#pw','#fn'].forEach(s=>$(s).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#go').click()}}));
-const logout=async()=>{await db.auth.signOut();me=null;perm={};tab='accueil';H=null;sel.clear();editId=null;renId=null;fRen=null;pendingNames=0;show('auth')};
-$('#out').onclick=logout; $('#pOut').onclick=logout; $('#pRef').onclick=()=>start();
+const logout=async()=>{pendPoll(false);await db.auth.signOut();me=null;perm={};tab='accueil';H=null;sel.clear();editId=null;renId=null;fRen=null;pendingNames=0;show('auth')};
+$('#out').onclick=logout; $('#pOut').onclick=logout; $('#pRef').onclick=()=>start(true);
 $('#who').onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab='profil';render()};
 // Clic sur « PharmaHub » : on quitte l'écran consulté et on revient à l'accueil
 $('#home').onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab='accueil';window.scrollTo(0,0);render()};
 
-async function start(){
+// Compte en attente : l'écran se met à jour tout seul dès que le propriétaire a validé le compte (vérification toutes les 20 s)
+let pendT=null;
+const pendPoll=on=>{clearInterval(pendT); pendT=on?setInterval(()=>{if(!$('#pending').hidden) start()},20000):null};
+// Un autre compte s'est connecté (ou déconnecté) dans ce même navigateur, par exemple dans un autre onglet : l'écran doit suivre le compte réellement connecté,
+// sinon les actions partiraient sous le mauvais compte et seraient refusées en silence.
+const whoChanged=s=>!!me&&(!s||!s.user||s.user.id!==me.id);
+async function checkWho(){
+  if(!me) return;
+  const {data:{session}}=await db.auth.getSession();
+  if(whoChanged(session)){toast(session?'Un autre compte vient de se connecter dans ce navigateur : mise à jour de l’écran.':'Vous avez été déconnecté : mise à jour de l’écran.'); setTimeout(()=>location.reload(),900)}
+}
+db.auth.onAuthStateChange((ev,s)=>{if(me&&ev!=='TOKEN_REFRESHED'&&whoChanged(s)) setTimeout(checkWho,0)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) checkWho()});
+async function start(manual){
+  pendPoll(false);
   const {data:{session}}=await db.auth.getSession();
   if(!session) return show('auth');
   const {data:p,error}=await db.from('profiles').select('*').eq('id',session.user.id).single();
   if(error||!p){toast('Profil introuvable. Réessayez dans un instant.');return show('auth')}
   me=p; me.email=session.user.email; $('#who').textContent=p.full_name||session.user.email;
-  if(!p.approved){$('#pendName').textContent=p.full_name;return show('pending')}
+  if(!p.approved){
+    $('#pendName').textContent=p.full_name; pendPoll(true);
+    if(manual) toast('Votre compte n’est pas encore validé par le propriétaire. Cet écran se met à jour tout seul dès qu’il l’aura validé.');
+    return show('pending')}
   const {data:rows}=await db.rpc('effective_permissions');
   perm={}; (rows||[]).forEach(r=>{if(r.r_allowed) perm[r.r_module+'/'+r.r_action]=1});
   // Poste pharmacie : les boutons sont visibles, mais chaque action est vérifiée par le serveur
@@ -4255,8 +4272,8 @@ async function viewComptes(){
       toast(error?error.message:ok?'Code PIN réinitialisé.':'Action refusée.'); return viewComptes();
     }
     const patch=a==='ap'?{approved:el.dataset.v!=='true'}:{role:el.value};
-    const {error}=await db.from('profiles').update(patch).eq('id',el.dataset.id);
-    toast(error?error.message:'Modification enregistrée.'); viewComptes()});
+    const {data:upd,error}=await db.from('profiles').update(patch).eq('id',el.dataset.id).select('id');
+    toast(error?error.message:(!upd||!upd.length)?'Modification refusée : ce compte n’a pas les droits du propriétaire. Déconnectez-vous puis reconnectez-vous avec le compte propriétaire.':'Modification enregistrée.'); viewComptes()});
 }
 
 setMode('in'); start();
