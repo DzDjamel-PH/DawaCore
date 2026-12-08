@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PharmaHub</title>
+<title>DawaCore</title>
 <style>
 :root{--bg:#FAF3E3;--card:#EFE2C8;--pri:#8B6B4A;--onpri:#fff;--txt:#3E2C20;--mut:#7a6552;--line:#d9c9a8;--ok:#2e7d32;--warn:#b86e00;--bad:#c62828;--gray:#7d7d7d;--med:#8B6B4A;--para:#4f7a64}
 @media(prefers-color-scheme:dark){:root{--bg:#241b14;--card:#33271d;--pri:#c9a47c;--onpri:#241b14;--txt:#f3e9d8;--mut:#b9a58e;--line:#4a3a2c;--ok:#6fbf73;--warn:#e9a23b;--bad:#ef7a7a;--gray:#a5a5a5;--med:#c9a47c;--para:#7fb597}}
@@ -178,7 +178,7 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 
 <!-- Connexion / inscription -->
 <section id="auth" class="box" hidden>
-  <h1>PharmaHub</h1>
+  <h1>DawaCore</h1>
   <p class="mut">Connectez-vous ou créez votre compte. Le propriétaire valide chaque nouveau compte.</p>
   <div class="row"><button id="mIn" class="on">Connexion</button><button id="mUp">Nouveau compte</button></div>
   <div class="card">
@@ -192,13 +192,13 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 <!-- Compte en attente -->
 <section id="pending" class="box" hidden>
   <h1>Compte en attente</h1>
-  <p>Merci <b id="pendName"></b>. Votre compte doit être validé par le propriétaire avant que vous puissiez utiliser PharmaHub.</p>
+  <p>Merci <b id="pendName"></b>. Votre compte doit être validé par le propriétaire avant que vous puissiez utiliser DawaCore.</p>
   <div class="row"><button id="pRef">Vérifier à nouveau</button><button id="pOut">Se déconnecter</button></div>
 </section>
 
 <!-- Application -->
 <div id="app" hidden>
-  <header><button id="home" class="brand" title="Accueil">PharmaHub</button><span><button id="who" class="who" title="Mon profil"></button> <button id="out">Quitter</button></span></header>
+  <header><button id="home" class="brand" title="Accueil">DawaCore</button><span><button id="who" class="who" title="Mon profil"></button> <button id="out">Quitter</button></span></header>
   <nav id="nav"></nav>
   <main id="view"></main>
 </div>
@@ -422,7 +422,7 @@ $('#go').onclick=async()=>{
 const logout=async()=>{pendPoll(false);await db.auth.signOut();me=null;perm={};tab='accueil';H=null;sel.clear();editId=null;renId=null;fRen=null;pendingNames=0;CQ=cqFresh();DR=drFresh();show('auth')};
 $('#out').onclick=logout; $('#pOut').onclick=logout; $('#pRef').onclick=()=>start(true);
 $('#who').onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab='profil';render()};
-// Clic sur « PharmaHub » : on quitte l'écran consulté et on revient à l'accueil
+// Clic sur « DawaCore » : on quitte l'écran consulté et on revient à l'accueil
 $('#home').onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab='accueil';window.scrollTo(0,0);render()};
 
 // Compte en attente : l'écran se met à jour tout seul dès que le propriétaire a validé le compte (vérification toutes les 20 s)
@@ -1169,7 +1169,7 @@ const convTitle = c => c.conv_type === 'equipe' ? 'Équipe' : c.conv_type === 'g
 const ROLEL = {owner:' (propriétaire)', adjoint:' (adjoint)', employe:''};
 function updateMsgBadge(){
   const b = $('#nav button[data-t=msg]'); if(b) b.textContent = 'Messagerie' + (msgUnread ? ` (${msgUnread})` : '');
-  document.title = (msgUnread ? `(${msgUnread}) ` : '') + 'PharmaHub';
+  document.title = (msgUnread ? `(${msgUnread}) ` : '') + 'DawaCore';
 }
 async function refreshUnread(){
   if(!me || !can('messagerie', 'voir')) return;
