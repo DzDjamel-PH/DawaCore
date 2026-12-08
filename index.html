@@ -28,6 +28,22 @@ button{cursor:pointer;border:1px solid var(--line);background:var(--card);paddin
 button.pri{background:var(--pri);color:var(--onpri);border-color:var(--pri);font-weight:600}
 button.on{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
 button.who{background:none;border:0;padding:.3rem .5rem;text-decoration:underline;color:var(--txt)}
+button.bell{position:relative;background:none;border:0;padding:.25rem .55rem;font-size:1.3rem;line-height:1;color:var(--txt)}
+button.bell .badge{position:absolute;top:-.25rem;right:-.15rem;font-size:.68rem;line-height:1.25;padding:0 .35rem;min-width:1.15rem}
+.ov.nt{align-items:flex-start;justify-content:flex-end}
+.ov.nt .card{max-width:470px;max-height:calc(100vh - 2rem);overflow:auto}
+.nthead{display:flex;justify-content:space-between;align-items:center;gap:.6rem}
+.nthead h2{margin:0}
+.ntit{display:flex;align-items:stretch;gap:.3rem;margin:.35rem 0}
+.ntit .ntgo{flex:1;text-align:left;display:block;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:.55rem .7rem;font-weight:400}
+.ntit.nw .ntgo{border-left:5px solid var(--pri);background:var(--card);box-shadow:inset 0 0 0 1px var(--pri)}
+.ntit .ntgo b{display:block}
+.ntit .ntgo span{display:block;overflow-wrap:anywhere}
+.ntit .ntx{flex:none;padding:.3rem .6rem;color:var(--mut)}
+.ntrow{border-top:1px solid var(--line);padding:.55rem 0}
+.ntrow:first-of-type{border-top:0}
+.ntroles{display:flex;flex-wrap:wrap;gap:.2rem 1rem;margin:.25rem 0 0 2.1rem}
+.ntroles label{display:flex!important;gap:.4rem;align-items:center;margin:.1rem 0!important}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
 .card{background:var(--card);border-radius:12px;padding:1rem;margin:.6rem 0}
 .card label{display:block;margin:.5rem 0}
@@ -179,6 +195,7 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 <!-- Connexion / inscription -->
 <section id="auth" class="box" hidden>
   <h1>DawaCore</h1>
+  <p class="mut" style="margin:-.3rem 0 .5rem"><small>Version : étape 18 (notifications)</small></p>
   <p class="mut">Connectez-vous ou créez votre compte. Le propriétaire valide chaque nouveau compte.</p>
   <div class="row"><button id="mIn" class="on">Connexion</button><button id="mUp">Nouveau compte</button></div>
   <div class="card">
@@ -198,9 +215,18 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 
 <!-- Application -->
 <div id="app" hidden>
-  <header><button id="home" class="brand" title="Accueil">DawaCore</button><span><button id="who" class="who" title="Mon profil"></button> <button id="out">Quitter</button></span></header>
+  <header><button id="home" class="brand" title="Accueil">DawaCore</button><span><button id="bell" class="bell" title="Notifications" aria-label="Notifications" hidden>&#128276;<span id="bellN" class="badge" hidden></span></button><button id="who" class="who" title="Mon profil"></button> <button id="out">Quitter</button></span></header>
   <nav id="nav"></nav>
   <main id="view"></main>
+</div>
+<!-- Centre de notifications (étape 18) -->
+<div id="ntov" class="ov nt" hidden role="dialog" aria-modal="true" aria-labelledby="ntT">
+  <div class="card">
+    <div class="nthead"><h2 id="ntT">Notifications</h2><button id="ntClose" aria-label="Fermer">Fermer</button></div>
+    <div class="row" style="margin:.5rem 0"><button id="ntAll">Tout marquer comme lu</button><button id="ntDel">Effacer tout</button></div>
+    <div id="ntperm" style="margin:.3rem 0"></div>
+    <div id="ntlist"></div>
+  </div>
 </div>
 <!-- Saisie du code PIN (poste de la pharmacie) -->
 <div id="pinov" class="ov" hidden role="dialog" aria-modal="true" aria-labelledby="pinT">
@@ -419,11 +445,174 @@ $('#go').onclick=async()=>{
   start();
 };
 ['#email','#pw','#fn'].forEach(s=>$(s).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#go').click()}}));
-const logout=async()=>{pendPoll(false);await db.auth.signOut();me=null;perm={};tab='accueil';H=null;sel.clear();editId=null;renId=null;fRen=null;pendingNames=0;CQ=cqFresh();DR=drFresh();show('auth')};
+const logout=async()=>{pendPoll(false);await db.auth.signOut();me=null;perm={};tab='accueil';H=null;sel.clear();editId=null;renId=null;fRen=null;pendingNames=0;CQ=cqFresh();DR=drFresh();ntStop();show('auth')};
 $('#out').onclick=logout; $('#pOut').onclick=logout; $('#pRef').onclick=()=>start(true);
 $('#who').onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab='profil';render()};
 // Clic sur « DawaCore » : on quitte l'écran consulté et on revient à l'accueil
 $('#home').onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab='accueil';window.scrollTo(0,0);render()};
+
+
+/* ---- Notifications (étape 18) : cloche, liste, alertes ---- */
+let NT = {items:[], n:0, seen:new Set(), first:true, chan:null, poll:null, uid:null, ok:false};
+const ntOn = () => !!me && !!me.approved && !isPoste();
+function ntBell(){
+  const b = $('#bell'); if(!b) return;
+  b.hidden = !(ntOn() && NT.ok);
+  const n = $('#bellN'); n.hidden = !NT.n; n.textContent = NT.n > 99 ? '99+' : String(NT.n);
+  b.setAttribute('aria-label', NT.n ? `Notifications : ${NT.n} non ${plural(NT.n, 'lue', 'lues')}` : 'Notifications');
+}
+const ntWhen = iso => {
+  const d = new Date(iso); if(isNaN(d)) return '';
+  const tz = {timeZone:'Africa/Algiers'}, day = x => x.toLocaleDateString('en-CA', tz), now = new Date();
+  const hm = d.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit', ...tz});
+  if(day(d) === day(now)) return 'Aujourd’hui ' + hm;
+  if(day(d) === day(new Date(now - 864e5))) return 'Hier ' + hm;
+  return d.toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit', year:'numeric', ...tz}) + ' ' + hm;
+};
+function ntShort(it){return it.body ? `${it.title} — ${it.body}` : it.title}
+function ntAlert(fresh){
+  if(!fresh.length) return;
+  if(document.hidden){
+    // Alerte de l'appareil : seulement si la personne l'a autorisée (et selon le navigateur ; sans effet quand l'application est fermée)
+    fresh.slice(0, 3).forEach(it => {
+      try{
+        if(typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+        const n = new Notification(it.title, {body: it.body || '', tag: 'dc-' + it.id});
+        n.onclick = () => {try{window.focus()}catch(e){} n.close(); ntGo(it.id)};
+      }catch(e){}
+    });
+    return;
+  }
+  if(!$('#ntov').hidden) return;   // le panneau est ouvert : la liste se met déjà à jour
+  const t = fresh.length === 1 ? ntShort(fresh[0]) : `${fresh.length} nouvelles notifications`;
+  toast(t.length > 120 ? t.slice(0, 117) + '…' : t);
+}
+async function ntLoad(){
+  if(!ntOn()) return;
+  const uid = me.id;
+  const {data, error} = await db.rpc('notif_resume', {p_limit: 40});
+  if(!me || me.id !== uid) return;
+  if(error || !data || !data.ok){NT.ok = false; return ntBell()}
+  NT.ok = true; NT.items = data.items || []; NT.n = data.non_lues || 0;
+  const fresh = NT.items.filter(i => !i.lue && !NT.seen.has(i.id));
+  NT.items.forEach(i => NT.seen.add(i.id));
+  const first = NT.first; NT.first = false;
+  ntBell();
+  if(!$('#ntov').hidden) ntDraw();
+  if(!first) ntAlert(fresh);
+}
+function ntStart(){
+  if(!ntOn()){ntStop(); return}
+  if(NT.uid === me.id && NT.chan){ntBell(); return}
+  ntStop(); NT.uid = me.id;
+  try{
+    NT.chan = db.channel('nt-' + me.id).on('postgres_changes', {event:'*', schema:'public', table:'notifications', filter:'user_id=eq.' + me.id},
+      () => {clearTimeout(ntLoad.t); ntLoad.t = setTimeout(ntLoad, 300)}).subscribe();
+  }catch(e){}
+  NT.poll = setInterval(ntLoad, 60000);
+  ntLoad();
+}
+function ntStop(){
+  clearInterval(NT.poll); NT.poll = null; clearTimeout(ntLoad.t);
+  if(NT.chan){try{db.removeChannel(NT.chan)}catch(e){}}
+  NT = {items:[], n:0, seen:new Set(), first:true, chan:null, poll:null, uid:null, ok:false};
+  const o = $('#ntov'); if(o) o.hidden = true;
+  ntBell();
+}
+function ntDraw(){
+  const L = $('#ntlist'); if(!L) return;
+  const perm = typeof Notification === 'undefined' ? 'none' : Notification.permission;
+  $('#ntperm').innerHTML = perm === 'default'
+    ? '<button id="ntAsk">Activer les alertes sur cet appareil</button><small class="mut" style="display:block;margin-top:.3rem">Une alerte s’affiche quand DawaCore est ouvert en arrière-plan. Elle ne s’affiche pas quand l’application est fermée.</small>'
+    : perm === 'denied' ? '<small class="mut">Les alertes de cet appareil sont bloquées dans les réglages du navigateur.</small>' : '';
+  $('#ntAll').disabled = !NT.n; $('#ntDel').disabled = !NT.items.length;
+  L.innerHTML = NT.items.length ? NT.items.map(i => `<div class="ntit${i.lue ? '' : ' nw'}">
+      <button class="ntgo" data-id="${i.id}"><b>${esc(i.title)}</b>${i.body ? `<span>${esc(i.body)}</span>` : ''}<small class="mut">${esc(ntWhen(i.created_at))}${i.actor_nom ? ' · ' + esc(i.actor_nom) : ''}${i.lue ? '' : ' · nouveau'}</small></button>
+      <button class="ntx" data-x="${i.id}" aria-label="Supprimer cette notification" title="Supprimer">✕</button></div>`).join('')
+    : '<p class="mut">Aucune notification pour le moment.</p>';
+}
+async function ntOpen(){
+  $('#ntov').hidden = false; ntDraw();
+  await ntLoad(); ntDraw();
+}
+async function ntGo(id){
+  const it = NT.items.find(x => x.id === id); if(!it) return;
+  if(!it.lue){
+    const {data} = await db.rpc('notif_marquer_lues', {p_ids: [id]});
+    if(data && data.ok){it.lue = true; NT.n = Math.max(0, NT.n - 1); ntBell()}
+  }
+  $('#ntov').hidden = true;
+  const t = it.tab;
+  if(!t) return;
+  if(t === 'profil' || $('#nav button[data-t="' + t + '"]')){sel.clear(); editId = null; renId = null; fRen = null; tab = t; window.scrollTo(0, 0); render()}
+  else toast('Ce volet n’est pas disponible avec votre compte.');
+}
+document.addEventListener('visibilitychange', () => {if(!document.hidden && ntOn() && NT.uid) ntLoad()});   // retour sur l'application : mise à jour tout de suite
+$('#bell').onclick = ntOpen;
+$('#ntClose').onclick = () => {$('#ntov').hidden = true};
+$('#ntov').addEventListener('click', e => {if(e.target === $('#ntov')) $('#ntov').hidden = true});
+document.addEventListener('keydown', e => {if(e.key === 'Escape' && !$('#ntov').hidden) $('#ntov').hidden = true});
+$('#ntAll').onclick = async () => {
+  const {data} = await db.rpc('notif_marquer_lues', {p_ids: null});
+  if(!data || !data.ok) return toast('Action impossible pour le moment.');
+  NT.items.forEach(i => i.lue = true); NT.n = 0; ntBell(); ntDraw();
+};
+$('#ntDel').onclick = async () => {
+  if(!confirm('Effacer toutes vos notifications ?')) return;
+  const {data} = await db.rpc('notif_supprimer', {p_ids: null});
+  if(!data || !data.ok) return toast('Action impossible pour le moment.');
+  NT.items = []; NT.n = 0; ntBell(); ntDraw();
+};
+$('#ntlist').addEventListener('click', async e => {
+  const g = e.target.closest('[data-id]'), x = e.target.closest('[data-x]');
+  if(g) return ntGo(Number(g.dataset.id));
+  if(x){
+    const id = Number(x.dataset.x), {data} = await db.rpc('notif_supprimer', {p_ids: [id]});
+    if(!data || !data.ok) return toast('Action impossible pour le moment.');
+    const it = NT.items.find(i => i.id === id);
+    NT.items = NT.items.filter(i => i.id !== id); if(it && !it.lue) NT.n = Math.max(0, NT.n - 1);
+    ntBell(); ntDraw();
+  }
+});
+$('#ntperm').addEventListener('click', async e => {
+  if(e.target.id !== 'ntAsk') return;
+  try{
+    const r = await Notification.requestPermission();
+    toast(r === 'granted' ? 'Alertes activées sur cet appareil.' : 'Alertes non activées.');
+  }catch(err){toast('Ce navigateur ne permet pas les alertes de l’appareil.')}
+  ntDraw();
+});
+
+/* ---- Réglages des notifications (Paramètres, étape 18) ---- */
+const NTROLES = [['adjoint', 'Adjoints'], ['employe', 'Employés'], ['partenaire', 'Partenaires']];
+const NTERR = {pas_de_droit:'Seul le propriétaire peut modifier ces réglages.', type_inconnu:'Ce type de notification n’existe pas.', donnees_invalides:'Réglage non valide.'};
+async function viewNotifSettings(){
+  const box = $('#prmnt'); if(!box) return;
+  const {data, error} = await db.rpc('notif_reglages');
+  if(!$('#prmnt')) return;
+  if(error || !data || !data.ok){
+    box.innerHTML = `<div class="card mut"><b>Notifications</b><br><small>${data && data.error === 'pas_de_droit' ? 'Réservé au propriétaire.' : 'Indisponible : lancez d’abord l’étape 18 dans Supabase.'}</small></div>`;
+    return;
+  }
+  const ed = !!data.editable, dis = ed ? '' : ' disabled';
+  box.innerHTML = `<div class="card"><h2>Notifications</h2>
+    <small class="mut">Choisissez quels événements envoient une notification, et à quels rôles. Seules les personnes qui ont le droit correspondant (par exemple « valider les demandes ») sont prévenues, parmi les rôles cochés. Le propriétaire est toujours prévenu. Le poste de la pharmacie n’en reçoit jamais. Aucun montant d’argent n’apparaît dans les notifications de paie.${ed ? '' : '<br><b>Seul le propriétaire peut modifier ces réglages.</b>'}</small>
+    ${data.types.map(t => `<div class="ntrow" data-t="${esc(t.key)}" data-c="${esc(t.ciblage)}">
+      <label class="fopt"><input type="checkbox" data-k="on"${t.enabled ? ' checked' : ''}${dis}><span><b>${esc(t.label)}</b><br><small class="mut">${esc(t.descr || '')}</small></span></label>
+      ${t.ciblage === 'permission'
+        ? `<div class="ntroles">${NTROLES.map(r => `<label><input type="checkbox" data-r="${r[0]}"${(t.roles || []).includes(r[0]) ? ' checked' : ''}${ed && t.enabled ? '' : ' disabled'}>${r[1]}</label>`).join('')}</div>`
+        : '<div class="ntroles"><small class="mut">Prévient directement la personne concernée.</small></div>'}
+    </div>`).join('')}</div>`;
+  if(!ed) return;
+  box.querySelectorAll('.ntrow').forEach(row => row.addEventListener('change', async () => {
+    const on = row.querySelector('[data-k=on]').checked;
+    const roles = row.dataset.c === 'permission' ? [...row.querySelectorAll('[data-r]')].filter(x => x.checked).map(x => x.dataset.r) : null;
+    row.querySelectorAll('[data-r]').forEach(x => x.disabled = !on);
+    const {data: r, error: er} = await db.rpc('notif_reglage_set', {p_type: row.dataset.t, p_enabled: on, p_roles: roles});
+    if(er || !r || !r.ok){toast(NTERR[r && r.error] || 'Enregistrement impossible. Réessayez.'); return viewNotifSettings()}
+    toast(r.inchange ? 'Réglage déjà enregistré.' : 'Réglage enregistré.');
+  }));
+}
 
 // Compte en attente : l'écran se met à jour tout seul dès que le propriétaire a validé le compte (vérification toutes les 20 s)
 let pendT=null;
@@ -459,6 +648,7 @@ async function start(manual){
   show('app');
   MS = {convs:[], members:[], active:null, msgs:[], more:false, gm:[], err:null}; msgUnread = 0; CQ = cqFresh(); DR = drFresh();
   if(can('messagerie','voir')){msgWatch(); refreshUnread()}
+  ntStart();   // centre de notifications (étape 18)
   PT = {recent:[], month:[], members:[], ec:[], ecT:[], ecMap:new Map(), ym:null, who:null, whoNow:null, pres:null, last:null, hs:[], hsp:[], ph:{j:'', d:'', f:'', n:''}, loaded:false}; HR = {members:[], ver:[], cren:[]}; HS = {rows:[], pending:[], members:[], rates:[], ec:new Map(), ym:null, who:'all', whoNow:'all', loaded:false}; PA = {ym:null, view:'list', members:[], fiches:[], hsAll:[], params:{}, bareme:[], entete:{}, edit:null, detail:null, mine:[], loaded:false, tok:0}; DM = {rows:[], names:{}, members:[], cal:[], f:{who:'all', type:'all', st:'all'}, loaded:false}; DJ = [];
   ECH = {rows:[], fl:{}, partners:[], pn:{}, f:{type:'all', st:'ouvert', who:'all', q:''}, open:new Set(), avant:null, first:true, loaded:false}; echNew = 0;
   if(p.role!=='partenaire'){ptWatch(); hsWatch(); dmWatch()}
@@ -628,6 +818,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 18 (notifications)</b></div>
   </div>
   <form id="nmf" class="card"><h2>Mon nom</h2>
     ${adminNom?'':'<div id="nmst"></div>'}
@@ -704,8 +895,9 @@ function viewProfil(){
 
 /* ---- Paramètres de l'administrateur ---- */
 async function viewParam(){
-  $('#view').innerHTML='<h2>Paramètres</h2><div id="prmset"></div><div id="prmsal"></div><div id="prm"></div>';
+  $('#view').innerHTML='<h2>Paramètres</h2><div id="prmset"></div><div id="prmnt"></div><div id="prmsal"></div><div id="prm"></div>';
   viewSettings();
+  viewNotifSettings();
   viewSalaries();
   await viewFourn();
 }
