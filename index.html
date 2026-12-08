@@ -44,6 +44,9 @@ button.bell .badge{position:absolute;top:-.25rem;right:-.15rem;font-size:.68rem;
 .ntrow:first-of-type{border-top:0}
 .ntroles{display:flex;flex-wrap:wrap;gap:.2rem 1rem;margin:.25rem 0 0 2.1rem}
 .ntroles label{display:flex!important;gap:.4rem;align-items:center;margin:.1rem 0!important}
+.newn{margin:.1rem 0 .6rem;padding:.5rem .65rem;border:1px dashed var(--pri);border-radius:8px;background:var(--bg)}
+.newn>div{margin:.15rem 0}
+.newn .sm{padding:.25rem .65rem;font-size:.92rem;margin:.1rem .25rem .1rem 0}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
 .card{background:var(--card);border-radius:12px;padding:1rem;margin:.6rem 0}
 .card label{display:block;margin:.5rem 0}
@@ -1037,6 +1040,40 @@ const TERR = {
   non_autorise:'Ce compte doit utiliser un code PIN.'
 };
 function closeHov(){$('#hov').hidden = true; $('#app').inert = false}
+// Nom inconnu dans un champ « liste » (option addNew) : on propose de l'ajouter, avec les noms proches (fautes de frappe), sans quitter la fenêtre
+function levDist(a, b){
+  if(!a.length) return b.length; if(!b.length) return a.length;
+  let p = Array.from({length:b.length + 1}, (_, j) => j);
+  for(let i = 1; i <= a.length; i++){const c = [i]; for(let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c}
+  return p[b.length];
+}
+function nearNames(known, raw){
+  const n = achNorm(raw), lim = n.length <= 5 ? 1 : 2;
+  return known.map(x => {
+    const y = achNorm(x), d = levDist(n, y);
+    const sc = y.startsWith(n) ? 0 : (n.length >= 3 && (y.includes(n) || n.includes(y))) ? 1 : d <= lim ? 1 + d : 99;
+    return {x, sc};
+  }).filter(t => t.sc < 99).sort((a, b) => a.sc - b.sc || a.x.localeCompare(b.x, 'fr')).slice(0, 3).map(t => t.x);
+}
+function newNameDraw(f, force){
+  const inp = $('#hf_' + f.k), z = $('#hf_' + f.k + '_new'); if(!inp || !z) return;
+  const raw = cleanName(inp.value), n = achNorm(raw);
+  if((raw.length < 3 && !force) || !raw || f.known.some(x => achNorm(x) === n)){z.hidden = true; z.innerHTML = ''; return}
+  const sim = nearNames(f.known, raw), done = f.__add && achNorm(f.__add) === n;
+  z.hidden = false;
+  z.innerHTML = (sim.length ? `<div>Vouliez-vous dire : ${sim.map(x => `<button type="button" class="sm" data-use="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : '')
+    + (done ? `<div class="t-ok">✓ <b>« ${esc(raw)} »</b> sera ajouté à la liste en enregistrant.</div>`
+            : `<div><b>« ${esc(raw)} »</b> n’est pas dans la liste. <button type="button" class="sm pri" data-add>Ajouter à la liste</button></div>`);
+}
+function newNameInit(f){
+  const inp = $('#hf_' + f.k), z = $('#hf_' + f.k + '_new'); f.known = f.known || f.list || []; f.__add = null;
+  inp.addEventListener('input', () => newNameDraw(f));
+  z.addEventListener('click', e => {
+    const u = e.target.closest('[data-use]'), a = e.target.closest('[data-add]');
+    if(u){inp.value = u.dataset.use; f.__add = null; newNameDraw(f); inp.focus()}
+    else if(a){f.__add = cleanName(inp.value); newNameDraw(f)}
+  });
+}
 // Fenêtre de saisie générique. fields : [{k,label,type,value,req,max,opts,hint}] ; renvoie {k:valeur} ou null si annulé.
 function askForm(o){return new Promise(res => {
   const ov = $('#hov'), box = $('#hovFields'), er = $('#hovE');
@@ -1052,9 +1089,9 @@ function askForm(o){return new Promise(res => {
     else if(f.type === 'select') inp = `<select id="${id}">${f.opts.map(([val, lab]) => `<option value="${esc(val)}"${String(val) === String(v) ? ' selected' : ''}>${esc(lab)}</option>`).join('')}</select>`;
     else if(f.type === 'photo') inp = `<input id="${id}" type="file" accept="image/*">`;
     else inp = `<input id="${id}" type="${f.type || 'text'}" value="${esc(v)}"${f.max ? ` maxlength="${f.max}"` : ''}${f.type === 'number' ? ' min="0" step="any" inputmode="decimal"' : ''}${f.list ? ` list="${id}_dl" autocomplete="off"` : ''}>${f.list ? `<datalist id="${id}_dl">${f.list.map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist>` : ''}`;
-    return `<label>${esc(f.label)}${inp}${f.hint ? `<small class="mut">${esc(f.hint)}</small>` : ''}</label>`;
+    return `<label>${esc(f.label)}${inp}${f.hint ? `<small class="mut">${esc(f.hint)}</small>` : ''}</label>${f.addNew ? `<div id="${id}_new" class="newn" hidden aria-live="polite"></div>` : ''}`;
   }).join('');
-  o.fields.forEach(f => {if(f.type === 'week') weekInit(f)});
+  o.fields.forEach(f => {if(f.type === 'week') weekInit(f); if(f.addNew) newNameInit(f)});
   ov.hidden = false; $('#app').inert = true;
   const first = box.querySelector('input:not([type=checkbox]),textarea,select'); if(first) first.focus();
   const end = v => {$('#hovf').onsubmit = null; $('#hovX').onclick = null; ov.onkeydown = null; closeHov(); res(v)};
@@ -1074,6 +1111,14 @@ function askForm(o){return new Promise(res => {
       else v = cleanName(el.value) || null;
       if(f.req && (v === null || v === '')){er.textContent = f.label + ' : à remplir.'; el.focus(); return}
       if((f.type === 'number' || f.type === 'amount') && v !== null && !Number.isFinite(v)){er.textContent = f.label + ' : nombre invalide.'; el.focus(); return}
+      if(f.addNew && v){
+        // nom déjà connu : on reprend son écriture exacte ; nom inconnu : il faut l'avoir ajouté à la liste (bouton de la proposition)
+        const hit = f.known.find(x => achNorm(x) === achNorm(v));
+        if(hit) v = hit;
+        else if(!(f.__add && achNorm(f.__add) === achNorm(v))){
+          er.textContent = `« ${v} » n’est pas encore dans la liste : choisissez un nom proposé, ou appuyez sur « Ajouter à la liste ».`;
+          el.focus(); newNameDraw(f, true); const z = $('#hf_' + f.k + '_new'); if(z) z.scrollIntoView({block:'nearest'}); return}
+      }
       vals[f.k] = v;
     }
     const bad = o.check && o.check(vals); if(bad){er.textContent = bad; return}
@@ -4833,7 +4878,7 @@ async function cqEdit(r){
   const names = [...new Set([...CQ.benef.map(x => x.nom), ...CQ.fourn])].sort((a, b) => a.localeCompare(b, 'fr', {sensitivity:'base'}));
   const v = await askForm({title:r ? 'Modifier le chèque' : 'Nouveau chèque', ok:'Enregistrer', fields:[
     {k:'banque', label:'Banque', type:'select', req:true, value:r ? r.banque_id : (CQ.last && act.some(b => b.id === CQ.last) ? CQ.last : act[0].id), opts:act.map(b => [b.id, b.nom])},
-    {k:'benef', label:'À l’ordre de', req:true, max:80, value:r ? r.beneficiaire : '', list:names, hint:'Choisissez dans la liste ou tapez un nouveau nom : il sera ajouté à la liste.'},
+    {k:'benef', label:'À l’ordre de', req:true, max:80, value:r ? r.beneficiaire : '', list:names, addNew:true, known:[...names, ...(r ? [r.beneficiaire] : [])], hint:'Choisissez dans la liste. Un nom nouveau vous sera proposé à l’ajout, ici même.'},
     {k:'montant', label:'Montant (DA)', type:'number', req:true, value:r ? r.montant : ''},
     {k:'numero', label:'Numéro du chèque (facultatif)', max:30, value:r && r.numero || ''},
     {k:'dc', label:'Date du chèque', type:'date', req:true, value:r ? r.date_cheque : todayDZ(), hint:'La date écrite sur le chèque (elle peut être à venir).'},
