@@ -145,6 +145,7 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 .hsum{display:flex;flex-wrap:wrap;gap:.5rem;margin:.4rem 0 .6rem}
 .hsum>div{flex:1 1 7rem;border:1px solid var(--line);border-radius:8px;padding:.45rem .7rem;background:var(--bg);display:flex;flex-direction:column}
 .hsum b{font-size:1.15rem}.hsum span{font-size:.9rem}
+.hs-meth{display:flex;gap:.4rem;flex-wrap:wrap;margin:.3rem 0 .6rem}.hs-meth button{flex:1 1 9rem}.hs-coef button{flex:1 1 4rem}.hs-res{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:.55rem .75rem;margin:.7rem 0 .4rem;font-variant-numeric:tabular-nums}.hs-res .hs-tot{font-size:1.1rem;margin-top:.25rem}.hs-final button{flex:1 1 8rem;padding:.7rem 1rem}
 .hweek{display:grid;grid-template-columns:auto 1fr;gap:.2rem .8rem;margin-top:.5rem;font-size:.95rem}
 .hweek .hl{font-weight:600;color:var(--mut)}.hweek .now{color:var(--txt);font-weight:700}.hweek .hs.now{font-weight:600}
 .wk{display:flex;flex-direction:column;margin:.4rem 0}
@@ -211,7 +212,7 @@ details.sur-set>summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:.1rem .7r
 <!-- Connexion / inscription -->
 <section id="auth" class="box" hidden>
   <h1>DawaCore</h1>
-  <p class="mut" style="margin:-.3rem 0 .5rem"><small>Version : étape 19 (surstock)</small></p>
+  <p class="mut" style="margin:-.3rem 0 .5rem"><small>Version : étape 20 (heures supp.)</small></p>
   <p class="mut">Connectez-vous ou créez votre compte. Le propriétaire valide chaque nouveau compte.</p>
   <div class="row"><button id="mIn" class="on">Connexion</button><button id="mUp">Nouveau compte</button></div>
   <div class="card">
@@ -665,7 +666,7 @@ async function start(manual){
   MS = {convs:[], members:[], active:null, msgs:[], more:false, gm:[], err:null}; msgUnread = 0; CQ = cqFresh(); DR = drFresh();
   if(can('messagerie','voir')){msgWatch(); refreshUnread()}
   ntStart();   // centre de notifications (étape 18)
-  PT = {recent:[], month:[], members:[], ec:[], ecT:[], ecMap:new Map(), ym:null, who:null, whoNow:null, pres:null, last:null, hs:[], hsp:[], ph:{j:'', d:'', f:'', n:''}, loaded:false}; HR = {members:[], ver:[], cren:[]}; HS = {rows:[], pending:[], members:[], rates:[], ec:new Map(), ym:null, who:'all', whoNow:'all', loaded:false}; PA = {ym:null, view:'list', members:[], fiches:[], hsAll:[], params:{}, bareme:[], entete:{}, edit:null, detail:null, mine:[], loaded:false, tok:0}; DM = {rows:[], names:{}, members:[], cal:[], f:{who:'all', type:'all', st:'all'}, loaded:false}; DJ = [];
+  PT = {recent:[], month:[], members:[], ec:[], ecT:[], ecMap:new Map(), ym:null, who:null, whoNow:null, pres:null, last:null, hs:[], hsp:[], ph:{j:'', d:'', f:'', n:''}, loaded:false}; HR = {members:[], ver:[], cren:[]}; HS = {rows:[], pending:[], members:[], rates:[], gest:null, ec:new Map(), ym:null, who:'all', whoNow:'all', loaded:false}; PA = {ym:null, view:'list', members:[], fiches:[], hsAll:[], params:{}, bareme:[], entete:{}, edit:null, detail:null, mine:[], loaded:false, tok:0}; DM = {rows:[], names:{}, members:[], cal:[], f:{who:'all', type:'all', st:'all'}, loaded:false}; DJ = [];
   ECH = {rows:[], fl:{}, partners:[], pn:{}, f:{type:'all', st:'ouvert', who:'all', q:''}, open:new Set(), avant:null, first:true, loaded:false}; echNew = 0;
   if(p.role!=='partenaire'){ptWatch(); hsWatch(); dmWatch()}
   if(can('echanges','voir')&&!isPoste()&&echOn()){echWatch(); echRefreshNews()}
@@ -834,7 +835,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 19 (surstock)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 20 (heures supp.)</b></div>
   </div>
   <form id="nmf" class="card"><h2>Mon nom</h2>
     ${adminNom?'':'<div id="nmst"></div>'}
@@ -1120,7 +1121,7 @@ function askForm(o){return new Promise(res => {
       if(f.type === 'check') v = el.checked;
       else if(f.type === 'number' || f.type === 'amount') v = el.value === '' ? null : Number(el.value);
       else if(f.type === 'textarea') v = el.value.trim() || null;
-      else if(f.type === 'select' || f.type === 'date') v = el.value || null;
+      else if(f.type === 'select' || f.type === 'date' || f.type === 'time') v = el.value || null;
       else v = cleanName(el.value) || null;
       if(f.req && (v === null || v === '')){er.textContent = f.label + ' : à remplir.'; el.focus(); return}
       if((f.type === 'number' || f.type === 'amount') && v !== null && !Number.isFinite(v)){er.textContent = f.label + ' : nombre invalide.'; el.focus(); return}
@@ -2076,7 +2077,7 @@ function weekCollect(f){
 
 
 /* ---- Heures supplémentaires (étape 10) ---- */
-let HS = {rows:[], pending:[], members:[], rates:[], ec:new Map(), ym:null, who:'all', whoNow:'all', loaded:false}, hsChan = null;
+let HS = {rows:[], pending:[], members:[], rates:[], gest:null, ec:new Map(), ym:null, who:'all', whoNow:'all', loaded:false}, hsChan = null;
 const HSERR = {
   pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', desactive:'Le volet des heures supplémentaires est désactivé par l’administrateur.',
   introuvable:'Cette déclaration n’existe plus.', personne_invalide:'Cette personne ne peut pas déclarer d’heures supplémentaires.',
@@ -2088,6 +2089,8 @@ const HSERR = {
   pointage_hs_desactive:'Le pointage des heures supplémentaires est désactivé par l’administrateur.', pas_de_pin:'Vous n’avez pas encore de code PIN : définissez-le dans « Mon profil », puis recommencez.',
   trop_essais:'Trop d’essais avec un code PIN incorrect : réessayez dans 10 minutes.', heures_invalides:'L’heure d’entrée et l’heure de sortie doivent être différentes.',
   heure_future:'Ces heures ne sont pas encore écoulées : vous ne pouvez pas pointer des heures à venir.', chevauchement:'Ces heures chevauchent une autre saisie du même jour.'};
+const GERR = {mode_invalide:'Choisissez la méthode de calcul.', salaire_invalide:'Indiquez le salaire net mensuel (un montant supérieur à 0).', heures_invalides:'Heures par semaine : de 1 à 168.', forfait_invalide:'Indiquez le tarif forfaitaire par heure (un montant supérieur à 0).'};
+const hsNeed20 = e => /hs_declarer|hs_valider|heures_saisies/.test((e && e.message) || '') ? ' (avez-vous lancé l’étape 20 dans Supabase ?)' : '';
 const RERR = {
   pas_de_droit:'Votre compte n’a pas le droit de modifier les rémunérations.', personne_invalide:'Cette personne n’existe pas ou ne peut pas avoir de taux.',
   mode_invalide:'Mode de calcul invalide.', salaire_invalide:'Salaire mensuel invalide.', heures_invalides:'Nombre d’heures par mois invalide (de 1 à 744).',
@@ -2110,12 +2113,13 @@ function hsWatch(){
   hsChan.on('postgres_changes', {event:'*', schema:'public', table:'heures_supp'}, () => {
     clearTimeout(hsWatch.t); hsWatch.t = setTimeout(() => {
       if(!me || !$('#hov').hidden || !$('#pinov').hidden) return;
-      if(tab === 'hs') loadHS(); else if(tab === 'accueil') loadAccueil();
+      if(tab === 'hs'){if(!HS.gest) loadHS()} else if(tab === 'accueil') loadAccueil();
     }, 500);
   });
   hsChan.subscribe();
 }
 function viewHS(){
+  HS.gest = null;
   $('#view').innerHTML = '<h2>Heures supplémentaires</h2><div id="hsbox"><div class="card mut">Chargement…</div></div>';
   loadHS();
 }
@@ -2162,12 +2166,12 @@ function hsRow(r, nm, showWho, hint){
   const by = r.saisi_par && r.saisi_par !== r.user_id && r.saisi_par_nom ? `Saisi par ${r.saisi_par_nom}` : '';
   const btn = [], locked = !!r.fiche_id;
   if(locked) det = (det ? det + ' · ' : '') + 'Intégrée à une fiche de paie';
-  if(!locked && dec && r.statut === 'en_attente') btn.push(`<button class="pri" data-hs="val" data-id="${r.id}">Valider</button><button data-hs="ref" data-id="${r.id}">Refuser</button>`);
-  if(!locked && dec && r.statut === 'refusee') btn.push(`<button data-hs="val" data-id="${r.id}">Valider</button>`);
+  const manage = !locked && dec && r.statut !== 'validee';   // à valider ou refusée : tout se règle dans l’écran « Gérer »
+  if(manage) btn.push(`<button class="pri" data-hs="gerer" data-id="${r.id}">Gérer</button>`);
   if(!locked && dec && r.statut === 'validee') btn.push(`<button data-hs="att" data-id="${r.id}">Remettre en attente</button>`);
-  if(edit && !locked) btn.push(`<button data-hs="edit" data-id="${r.id}">Modifier</button>`);
-  if(del && !locked) btn.push(`<button class="danger" data-hs="del" data-id="${r.id}">Supprimer</button>`);
-  return `<div class="rrow"><div class="rl">${showWho ? `<b>${esc(nm[r.user_id] || 'Ancien membre')}</b> · ` : ''}<span class="num">${esc(hsDay(r.jour))}</span>${r.heure_debut ? ` · <span class="num">${esc(hhmm(r.heure_debut))} → ${esc(hhmm(r.heure_fin))}</span>` : ''} · <b class="num">${fdur(r.minutes)}</b> <span class="tag ${st[1]}">${st[0]}</span>${r.heure_debut ? ' <span class="tag t-gray">Pointé avec PIN</span>' : ''}
+  if(edit && !locked && !manage) btn.push(`<button data-hs="edit" data-id="${r.id}">Modifier</button>`);
+  if(del && !locked && !manage) btn.push(`<button class="danger" data-hs="del" data-id="${r.id}">Supprimer</button>`);
+  return `<div class="rrow"><div class="rl">${showWho ? `<b>${esc(nm[r.user_id] || 'Ancien membre')}</b> · ` : ''}<span class="num">${esc(hsDay(r.jour))}</span>${r.heure_debut ? ` · <span class="num">${esc(hhmm(r.heure_debut))} → ${esc(hhmm(r.heure_fin))}</span>` : ''} · <b class="num">${fdur(r.minutes)}</b> <span class="tag ${st[1]}">${st[0]}</span>${r.heure_debut && !r.heures_saisies ? ' <span class="tag t-gray">Pointé avec PIN</span>' : ''}
       ${r.note ? `<br><small>${esc(r.note)}</small>` : ''}${det ? `<br><small class="mut">${esc(det)}</small>` : ''}${by ? `<br><small class="mut">${esc(by)}</small>` : ''}${hint ? hsHint(r) : ''}</div>
     <div class="rr">${r.statut === 'validee' ? `<b class="num t-ok">${fmoney(r.montant)}</b>` : ''}${btn.length ? `<div class="acts">${btn.join('')}</div>` : ''}</div></div>`;
 }
@@ -2175,6 +2179,11 @@ const hsTiles = s => `<div class="hsum"><div><small class="mut">Validées</small
   <div><small class="mut">En attente</small><b>${fdur(s.att)}</b><span class="mut">à valider</span></div>${s.ref ? `<div><small class="mut">Refusées</small><b>${s.ref}</b><span class="mut">${plural(s.ref, 'ligne', 'lignes')}</span></div>` : ''}</div>`;
 function drawHS(){
   const box = $('#hsbox'); if(!box) return;
+  if(HS.gest){
+    const r = HS.pending.concat(HS.rows).find(x => x.id === HS.gest.id);
+    if(r && r.statut !== 'validee' && !r.fiche_id && can('heures_supp', 'valider')) return drawGest(box, r);
+    HS.gest = null;   // la demande a changé ou disparu : retour à la liste
+  }
   const nm = hsNames(), mgr = hsMgr(), add = can('heures_supp', 'ajouter'), modAll = can('heures_supp', 'modifier'), decide = can('heures_supp', 'valider');
   let html = '';
   // ----- À valider -----
@@ -2208,19 +2217,6 @@ function drawHS(){
     html += rows.length ? hsTiles(hsSum(rows)) + rows.map(r => hsRow(r, nm, false, false)).join('') : '<span class="mut">Aucune déclaration ce mois-ci.</span>';
   }
   html += '</div>';
-  // ----- Taux horaires (zone sensible) -----
-  if(mgr && can('paie', 'voir')){
-    const editRate = can('paie', 'modifier');
-    html += `<h3>Taux horaires</h3><div class="card" id="hsRates"><p class="mut" style="margin:.2rem 0 .4rem"><small>Visible par vous seul. Le taux sert au calcul à la validation ; les heures déjà validées ne changent jamais si le salaire change.</small></p>
-      ${HS.members.length ? HS.members.map(m => {
-        const rt = HS.rates.find(z => z.user_id === m.id);
-        let tx;
-        if(!rt) tx = '<span class="t-warn">Non renseigné : les heures ne peuvent pas être validées</span>';
-        else if(rt.mode === 'forfait') tx = `Forfait : <b>${fmoney(rt.taux_forfait)}</b> par heure <span class="mut">(sans coefficient)</span>`;
-        else {const h = Number(rt.salaire_mensuel) / Number(rt.heures_mensuelles); tx = `Salaire <b>${fmoney(rt.salaire_mensuel)}</b> ÷ ${fnum(rt.heures_mensuelles)} h = <b>${fmoney(h)}</b> par heure<br><small class="mut">×1,5 : ${fmoney(h * 1.5)} · ×2 : ${fmoney(h * 2)}</small>`}
-        return `<div class="rrow"><div class="rl"><b>${esc(m.full_name || '(sans nom)')}</b><br>${tx}</div>${editRate ? `<div class="acts"><button data-hs="rate" data-id="${m.id}">${rt ? 'Modifier' : 'Renseigner'}</button></div>` : ''}</div>`;
-      }).join('') : '<span class="mut">Aucune personne.</span>'}</div>`;
-  }
   box.innerHTML = html;
   const sw = $('#hsWho'); if(sw) sw.onchange = () => {HS.who = sw.value; drawHS()};
   box.querySelectorAll('[data-hs]').forEach(b => b.onclick = () => hsAction(b.dataset.hs, b.dataset.id));
@@ -2230,20 +2226,24 @@ async function hsAction(a, id){
   if(a === 'who'){HS.who = id; drawHS(); return window.scrollTo(0, document.body.scrollHeight)}
   if(a === 'add') return hsForm(null, null);
   if(a === 'addfor') return hsForm(null, 'pick');
-  if(a === 'rate') return hsRateEdit(id);
+  if(a === 'gback'){HS.gest = null; drawHS(); return window.scrollTo(0, 0)}
+  if(a === 'gmeth' && HS.gest){HS.gest.mode = id; return drawHS()}
+  if(a === 'gcoef' && HS.gest){HS.gest.coef = id; return drawHS()}
+  if(a === 'gval') return hsGestValidate();
   const all = HS.rows.concat(HS.pending), r = all.find(x => String(x.id) === String(id));
   if(!r) return loadHS();
-  if(a === 'edit') return hsForm(r, null);
-  if(a === 'del'){
+  if(a === 'gerer') return hsGestOpen(r);
+  if(a === 'edit' || a === 'gedit') return hsForm(r, null);
+  if(a === 'del' || a === 'gdel'){
     if(!confirm(`Supprimer cette déclaration (${hsDay(r.jour)}, ${fdur(r.minutes)}) ?`)) return;
     const {data, error} = await db.rpc('hs_delete', {p_id:r.id});
     toast(error ? 'Suppression impossible : ' + error.message : data.ok ? 'Déclaration supprimée.' : (HSERR[data.error] || 'Suppression refusée.'));
     return loadHS();
   }
-  if(a === 'val') return hsValidate(r);
-  if(a === 'ref'){
+  if(a === 'ref' || a === 'gref'){
     const v = await askForm({title:'Refuser ces heures', ok:'Refuser', fields:[{k:'_i', type:'sep', label:`${hsNames()[r.user_id] || ''} · ${hsDay(r.jour)} · ${fdur(r.minutes)}`}, {k:'motif', label:'Motif (facultatif)', max:200, hint:'L’employé verra ce motif.'}]});
     if(!v) return;
+    HS.gest = null;
     return hsDecide(r, 'refuser', null, v.motif, 'Heures refusées.');
   }
   if(a === 'att') return hsDecide(r, 'attente', null, null, 'Remises en attente de validation.');
@@ -2255,62 +2255,112 @@ async function hsDecide(r, decision, coef, motif, okMsg){
   else toast(data.montant != null ? `Heures validées : ${fmoney(data.montant)}.` : okMsg);
   loadHS();
 }
-async function hsValidate(r){
-  const m = HS.members.find(x => x.id === r.user_id), name = (m && m.full_name) || hsNames()[r.user_id] || '';
-  if(m && !m.has_rate){
-    if(can('paie', 'modifier')){toast('Renseignez d’abord le salaire (ou le taux forfaitaire) de ' + name + '.'); return hsRateEdit(r.user_id)}
-    return toast(HSERR.taux_manquant + ' Le propriétaire doit le renseigner.');
-  }
-  const forfait = m && m.mode === 'forfait';
-  const fields = [{k:'_i', type:'sep', label:`${name} · ${hsDay(r.jour)} · ${fdur(r.minutes)}`}];
-  if(forfait) fields.push({k:'_f', type:'sep', label:'Taux forfaitaire : montant = taux × heures, sans coefficient.'});
-  else fields.push({k:'coef', label:'Coefficient', type:'select', req:true, value:'1.5', opts:[['1', '×1 (heure au taux ordinaire)'], ['1.5', '×1,5'], ['2', '×2']], hint:'Le montant est calculé à la validation et ne change plus ensuite.'});
-  const v = await askForm({title:'Valider les heures', ok:'Valider', fields});
-  if(!v) return;
-  hsDecide(r, 'valider', forfait ? null : Number(v.coef), null, 'Heures validées.');
-}
+const hsNowDZ = () => {const q = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone:TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(new Date()).map(x => [x.type, x.value])); return `${q.year}-${q.month}-${q.day} ${q.hour}:${q.minute}`};
 async function hsForm(x, mode){
   const today = todayDZ(), admin = can('heures_supp', 'modifier'), nm = hsNames(), fields = [];
   if(x) fields.push({k:'_p', type:'sep', label:'Personne : ' + (nm[x.user_id] || 'Ancien membre')});
   else if(mode === 'pick') fields.push({k:'p_user', label:'Personne', type:'select', req:true, value:'', opts:[['', 'Choisir…'], ...HS.members.map(m => [m.id, m.full_name || '(sans nom)'])]});
   fields.push({k:'jour', label:'Jour', type:'date', req:true, value:x ? x.jour : today},
-    {k:'h', label:'Heures', type:'number', value:x ? Math.floor(x.minutes / 60) : 1},
-    {k:'m', label:'Minutes', type:'number', value:x ? x.minutes % 60 : 0, hint:'Durée faite en plus, par exemple 1 heure et 30 minutes.'},
+    {k:'d', label:'Heure de début', type:'time', req:true, value:x && x.heure_debut ? hhmm(x.heure_debut) : ''},
+    {k:'f', label:'Heure de fin', type:'time', req:true, value:x && x.heure_fin ? hhmm(x.heure_fin) : '', hint:'Une fin plus petite que le début veut dire « après minuit » (garde de nuit).'},
     {k:'note', label:'Motif (facultatif)', max:200, value:x && x.note, hint:'Par exemple : inventaire, livraison tardive.'});
   const v = await askForm({title:x ? 'Corriger la déclaration' : 'Déclarer des heures supplémentaires', fields,
-    check: v => {const h = v.h == null ? 0 : v.h, mi = v.m == null ? 0 : v.m;
-      if(!Number.isInteger(h) || !Number.isInteger(mi) || h < 0 || mi < 0 || mi > 59) return 'Indiquez des heures et des minutes entières (minutes de 0 à 59).';
-      const t = h * 60 + mi; if(t < 1) return 'Indiquez la durée (au moins 1 minute).'; if(t > 960) return 'Une journée ne peut pas dépasser 16 heures.';
+    check: v => {
       if(v.p_user === '') return 'Choisissez la personne.';
+      const t = ptHsMin(v.d, v.f);
+      if(!t) return 'L’heure de début et l’heure de fin doivent être différentes.';
+      if(t > 960) return 'Une journée ne peut pas dépasser 16 heures.';
       if(v.jour > today) return 'Le jour ne peut pas être dans le futur.';
-      if(!admin && dayDiff(v.jour, today) > 31) return 'Vous pouvez déclarer jusqu’à 31 jours en arrière.'; return ''}});
+      if(!admin && dayDiff(v.jour, today) > 31) return 'Vous pouvez déclarer jusqu’à 31 jours en arrière.';
+      if((v.f < v.d ? addDays(v.jour, 1) : v.jour) + ' ' + v.f > hsNowDZ()) return 'Ces heures ne sont pas encore écoulées : vous ne pouvez pas déclarer des heures à venir.';
+      return ''}});
   if(!v) return;
-  const total = (v.h || 0) * 60 + (v.m || 0);
-  const {data, error} = await db.rpc('hs_save', {p_id:x ? x.id : null, p_user:x ? null : (v.p_user || null), p_jour:v.jour, p_minutes:total, p_note:v.note});
-  if(error) toast('Enregistrement impossible : ' + error.message);
+  const {data, error} = await db.rpc('hs_declarer', {p_id:x ? x.id : null, p_user:x ? null : (v.p_user || null), p_jour:v.jour, p_debut:v.d, p_fin:v.f, p_note:v.note});
+  if(error) toast('Enregistrement impossible : ' + error.message + hsNeed20(error));
   else if(!data.ok) toast(HSERR[data.error] || 'Enregistrement refusé.');
   else toast(x ? (data.reset ? 'Heures corrigées : elles repassent en attente de validation.' : 'Déclaration corrigée.') : 'Déclaration enregistrée : en attente de validation.');
   loadHS();
 }
-async function hsRateEdit(uid){
-  const m = HS.members.find(x => x.id === uid); if(!m) return loadHS();
-  const rt = HS.rates.find(z => z.user_id === uid);
-  const v = await askForm({title:'Taux horaire de ' + (m.full_name || ''), fields:[
-    {k:'mode', label:'Mode de calcul', type:'select', req:true, value:rt ? rt.mode : 'salaire', opts:[['salaire', 'À partir du salaire mensuel (avec coefficient ×1, ×1,5 ou ×2)'], ['forfait', 'Taux forfaitaire par heure (sans coefficient)']]},
-    {k:'_s', type:'sep', label:'Mode « salaire »', hint:'Taux horaire = salaire mensuel ÷ heures par mois. Repères : 173,33 h = 40 h par semaine ; 156 h = 36 h par semaine (36 × 52 ÷ 12).'},
-    {k:'sal', label:'Salaire mensuel (DA)', type:'number', value:rt && rt.salaire_mensuel != null ? Number(rt.salaire_mensuel) : ''},
-    {k:'hm', label:'Heures par mois', type:'number', value:rt ? Number(rt.heures_mensuelles) : 173.33},
-    {k:'_f', type:'sep', label:'Mode « forfait »'},
-    {k:'fo', label:'Taux forfaitaire par heure (DA)', type:'number', value:rt && rt.taux_forfait != null ? Number(rt.taux_forfait) : ''}],
-    check: v => {
-      if(v.mode === 'salaire'){ if(!(v.sal > 0)) return 'Indiquez le salaire mensuel.'; if(!(v.hm >= 1 && v.hm <= 744)) return 'Heures par mois : de 1 à 744.' }
-      else if(!(v.fo > 0)) return 'Indiquez le taux forfaitaire par heure.';
-      if(v.sal != null && !(v.sal > 0)) return 'Salaire mensuel invalide.'; if(v.fo != null && !(v.fo > 0)) return 'Taux forfaitaire invalide.';
-      return ''}});
-  if(!v) return;
-  const {data, error} = await db.rpc('remuneration_save', {p_user:uid, p_mode:v.mode, p_salaire:v.sal, p_heures:v.hm, p_forfait:v.fo});
-  toast(error ? 'Enregistrement impossible : ' + error.message : data.ok ? 'Taux enregistré.' : (RERR[data.error] || 'Enregistrement refusé.'));
-  loadHS();
+
+/* ---- Écran « Gérer » : méthode de calcul, puis Valider ou Retour (étape 20) ---- */
+const hsR2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+const HSCOEF = [['1', '×1'], ['1.5', '×1,5'], ['2', '×2']];
+function hsGestOpen(r){
+  const rt = HS.rates.find(z => z.user_id === r.user_id), m = HS.members.find(x => x.id === r.user_id);
+  HS.gest = {id:r.id, calc:can('paie', 'modifier'), known:!!(rt || (m && m.has_rate)), mode:rt ? rt.mode : (m && m.mode) || 'salaire',
+    sal:rt && rt.salaire_mensuel != null ? String(Number(rt.salaire_mensuel)) : '',
+    sem:rt ? String(hsR2(Number(rt.heures_mensuelles) * 12 / 52)) : '40',
+    fo:rt && rt.taux_forfait != null ? String(Number(rt.taux_forfait)) : '',
+    coef:'1.5', busy:false};
+  drawHS(); window.scrollTo(0, 0);
+}
+function hsGestCalc(g, minutes){   // même calcul que le serveur ; null tant que les valeurs sont incomplètes
+  if(g.mode === 'forfait'){const fo = Number(g.fo); return g.fo !== '' && fo > 0 ? {rate:fo, coef:null, hm:null, amount:hsR2(minutes / 60 * fo)} : null}
+  const sal = Number(g.sal), sem = Number(g.sem);
+  if(!(g.sal !== '' && sal > 0 && g.sem !== '' && sem >= 1 && sem <= 168)) return null;
+  const hm = hsR2(sem * 52 / 12), rate = Math.round(sal / hm * 1e4) / 1e4, coef = Number(g.coef);
+  return {rate, coef, hm, amount:hsR2(minutes / 60 * rate * coef)};
+}
+function hsGestOut(g, r){
+  if(!g.calc){
+    if(!g.known) return {ok:false, html:'<span class="t-warn">Le salaire (ou le tarif forfaitaire) de cette personne n’est pas encore renseigné : le propriétaire doit le faire.</span>'};
+    return {ok:true, html:'<span class="mut">Le montant est calculé à la validation, avec le calcul enregistré pour cette personne.</span>'};
+  }
+  const c = hsGestCalc(g, r.minutes);
+  if(!c) return {ok:false, html:'<span class="mut">Remplissez les champs ci-dessus pour voir le montant.</span>'};
+  return {ok:true, html:c.coef === null
+    ? `<div>Tarif forfaitaire : <b>${fmoney(c.rate)}</b> par heure (sans coefficient)</div><div class="hs-tot">${fdur(r.minutes)} → <b>${fmoney(c.amount)}</b></div>`
+    : `<div>Salaire net ${fmoney(Number(g.sal))} ÷ ${fnum(c.hm)} h = <b>${fmoney(c.rate)}</b> par heure</div><div>${fcoef(c.coef)} : <b>${fmoney(c.rate * c.coef)}</b> par heure</div><div class="hs-tot">${fdur(r.minutes)} → <b>${fmoney(c.amount)}</b></div>`};
+}
+function drawGest(box, r){
+  const g = HS.gest, name = hsNames()[r.user_id] || 'Ancien membre', st = HSTAT[r.statut];
+  const edit = can('heures_supp', 'modifier') && !r.fiche_id, del = can('heures_supp', 'supprimer') && !r.fiche_id;
+  const by = r.saisi_par && r.saisi_par !== r.user_id && r.saisi_par_nom ? `Saisi par ${r.saisi_par_nom}` : '';
+  const coefHtml = `<div class="fgrp">Coefficient</div><div class="hs-meth hs-coef" role="group" aria-label="Coefficient">${HSCOEF.map(([v, l]) => `<button type="button" data-hs="gcoef" data-id="${v}" class="${g.coef === v ? 'on' : ''}" aria-pressed="${g.coef === v}">${l}</button>`).join('')}</div>`;
+  let calc;
+  if(g.calc){
+    calc = `<div class="hs-meth" role="group" aria-label="Méthode de calcul">${[['salaire', 'À partir du salaire net'], ['forfait', 'Tarif forfaitaire']].map(([v, l]) => `<button type="button" data-hs="gmeth" data-id="${v}" class="${g.mode === v ? 'on' : ''}" aria-pressed="${g.mode === v}">${l}</button>`).join('')}</div>`
+      + (g.mode === 'salaire'
+        ? `<label>Salaire net mensuel (DA)<input id="hgSal" type="number" min="0" step="any" inputmode="decimal" value="${esc(g.sal)}"></label>
+           <label>Heures par semaine<input id="hgSem" type="number" min="1" max="168" step="any" inputmode="decimal" value="${esc(g.sem)}"><small class="mut" id="hgHm"></small></label>${coefHtml}`
+        : `<label>Tarif forfaitaire par heure (DA)<input id="hgFo" type="number" min="0" step="any" inputmode="decimal" value="${esc(g.fo)}"><small class="mut">Montant = tarif × heures, sans coefficient.</small></label>`);
+  }else if(!g.known) calc = '';
+  else calc = g.mode === 'forfait' ? '<p style="margin:.2rem 0">Tarif forfaitaire enregistré pour cette personne : pas de coefficient.</p>' : coefHtml;
+  box.innerHTML = `<div class="card" id="hsG"><div class="acts"><button data-hs="gback" id="hgBack">‹ Retour</button></div>
+      <h3 style="margin:.6rem 0 .3rem">Gérer ces heures</h3>
+      <div><b>${esc(name)}</b> · <span class="num">${esc(hsDay(r.jour))}</span>${r.heure_debut ? ` · <span class="num">${esc(hhmm(r.heure_debut))} → ${esc(hhmm(r.heure_fin))}</span>` : ''} · <b class="num">${fdur(r.minutes)}</b> <span class="tag ${st[1]}">${st[0]}</span></div>
+      ${r.note ? `<div><small>${esc(r.note)}</small></div>` : ''}${r.statut === 'refusee' ? `<div><small class="mut">Refusée${r.decide_par_nom ? ' par ' + esc(r.decide_par_nom) : ''}${r.motif ? ' : ' + esc(r.motif) : ''}</small></div>` : ''}${by ? `<div><small class="mut">${esc(by)}</small></div>` : ''}${hsHint(r) ? `<div>${hsHint(r).replace(/^<br>/, '')}</div>` : ''}</div>
+    <div class="card" id="hsGcalc"><h3 style="margin:0 0 .3rem">Méthode de calcul</h3>${calc}<div class="hs-res" id="hgRes" aria-live="polite"></div>
+      ${g.calc ? '<small class="mut">Ces réglages sont gardés pour cette personne : vous les retrouverez la prochaine fois.</small>' : ''}</div>
+    <div class="card"><div class="acts hs-final"><button class="pri" id="hgVal" data-hs="gval">Valider</button><button id="hgRet" data-hs="gback">Retour</button></div>
+      ${(edit || del || can('heures_supp', 'valider')) ? `<div class="fgrp">Autres actions</div><div class="acts"><button class="danger" data-hs="gref" data-id="${r.id}" id="hgRef">Refuser</button>${edit ? `<button data-hs="gedit" data-id="${r.id}" id="hgEdit">Corriger les heures</button>` : ''}${del ? `<button class="danger" data-hs="gdel" data-id="${r.id}" id="hgDel">Supprimer</button>` : ''}</div>` : ''}</div>`;
+  const upd = () => {
+    const o = hsGestOut(g, r); $('#hgRes').innerHTML = o.html; $('#hgVal').disabled = !o.ok || g.busy;
+    const hm = $('#hgHm'), s = Number(g.sem); if(hm) hm.textContent = g.sem !== '' && s >= 1 && s <= 168 ? '= ' + fnum(hsR2(s * 52 / 12)) + ' h par mois (× 52 semaines ÷ 12 mois)' : '';
+  };
+  [['hgSal', 'sal'], ['hgSem', 'sem'], ['hgFo', 'fo']].forEach(([id, k]) => {const el = $('#' + id); if(el) el.oninput = () => {g[k] = el.value; upd()}});
+  upd();
+  box.querySelectorAll('[data-hs]').forEach(b => b.onclick = () => hsAction(b.dataset.hs, b.dataset.id));
+}
+async function hsGestValidate(){
+  const g = HS.gest; if(!g || g.busy) return;
+  const a = {p_id:g.id, p_mode:null, p_salaire:null, p_heures_sem:null, p_forfait:null, p_coef:null};
+  if(g.calc){
+    a.p_mode = g.mode;
+    if(g.mode === 'salaire'){a.p_salaire = Number(g.sal); a.p_heures_sem = Number(g.sem); a.p_coef = Number(g.coef)} else a.p_forfait = Number(g.fo);
+  }else if(g.mode !== 'forfait') a.p_coef = Number(g.coef);
+  g.busy = true; const b = $('#hgVal'); if(b) b.disabled = true;
+  const {data, error} = await db.rpc('hs_valider', a);
+  g.busy = false;
+  if(HS.gest !== g) return;
+  const again = () => {const b2 = $('#hgVal'); if(b2) b2.disabled = false};
+  if(error){toast('Validation impossible : ' + error.message + hsNeed20(error)); return again()}
+  if(!data.ok){
+    toast(GERR[data.error] || HSERR[data.error] || 'Validation refusée.');
+    if(['introuvable', 'deja_validee', 'deja_en_fiche', 'desactive', 'pas_de_droit'].includes(data.error)){HS.gest = null; return loadHS()}
+    return again();
+  }
+  HS.gest = null; toast(`Heures validées : ${fmoney(data.montant)}.`); loadHS();
 }
 
 /* ---- Demandes des employés : congé, absence, documents (étape 12) ---- */
