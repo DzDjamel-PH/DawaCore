@@ -182,6 +182,7 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 .sur-t{color:var(--txt)}.sur-t.sur{border-left-color:var(--warn)}.sur-t.sous{border-left-color:var(--info)}button.sur-t.on{background:var(--card);color:var(--txt);border-color:var(--pri);outline:2px solid var(--pri);outline-offset:-1px}
 .sur-t small{display:block;color:var(--mut);line-height:1.3}.sur-t .big{display:block;font:700 1.3rem/1.25 Georgia,serif;margin:.1rem 0;font-variant-numeric:tabular-nums}
 .sur-list{margin:.5rem 0 .2rem}
+.sur-coh{margin-bottom:.6rem;line-height:1.45}
 .sur-2{display:flex;flex-direction:column;gap:.1rem;margin:.2rem 0}.sur-2>span{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem}.sur-2 em{font-style:normal;color:var(--mut);font-size:.8rem}.sur-t .sur-2 b{display:inline;font:700 1.05rem/1.25 Georgia,serif;margin:0;font-variant-numeric:tabular-nums}
 .sur-pg{display:flex;flex-wrap:wrap;gap:.4rem .9rem;align-items:center;justify-content:space-between;margin:.5rem 0}.sur-pb{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap}.sur-pn{padding:0 .35rem;white-space:nowrap}.card .sur-ps{display:flex;gap:.35rem;align-items:center;margin:0}.sur-ps select{width:auto;min-width:4.2rem}
 .surc-i{display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center;justify-content:space-between;padding:.6rem .3rem;border-top:1px solid var(--line)}.surc-i.on{outline:2px solid var(--pri);outline-offset:-2px;border-radius:8px}.surc-b{flex:1 1 14rem;overflow-wrap:anywhere}
@@ -3603,7 +3604,7 @@ function viewSurstock(){
   SUR.sel.sur.clear(); SUR.sel.sous.clear(); SUR.qty = {sur:{}, sous:{}};
   surPrefLoad();
   $('#surBox').addEventListener('toggle', e => {
-    if(e.target && e.target.id === 'surSetD') SUR.open = e.target.open;
+    if(e.target && e.target.id === 'surSetD' && e.target.isConnected && !$('#surCalcGo')) SUR.open = e.target.open;
     else if(e.target && e.target.id === 'surCasD') SUR.casOpen = e.target.open;
   }, true);
   surFetch(true);
@@ -3636,22 +3637,32 @@ const surTot = a => ({n:a.length, u:a.reduce((t, x) => t + x.qte, 0), va:a.reduc
 function surCalc(){
   if(SUR.view) return;
   const d = SUR.d, M = d && d.jeu ? Number(d.jeu.mois) : 0, S = SUR.s, O = SUR.o, T = Math.max(SUR.t, SUR.o), mn = SUR.mn, K = SUR.keep || 0, r3 = x => Math.round(x * 1000) / 1000;
-  const sold = [], dorm = [], sous = []; let unites = 0;
+  const sold = [], dorm = [], sous = [], ratios = [], cS = {q:0, v:0}, cV = {q:0, v:0}, mv = {q:0, v:0}; let unites = 0;
   for(const r of SUR.rows){
     if(r.stock > 0) unites += r.stock;
     const R = M > 0 && r.vt > 0 ? r.vt / M : 0;
-    const cu = r.stock > 0 && r.vs > 0 ? r.vs / r.stock : (r.vt > 0 && r.vv > 0 ? r.vv / r.vt : null);
-    const cp = r.stock > 0 && r.ps > 0 ? r.ps / r.stock : (r.vt > 0 && r.pv > 0 ? r.pv / r.vt : null);
-    const o = {id:r.id, nom:r.nom, nn:r.nn, stock:r.stock, vt:r.vt, R, cu, cp, cov:R > 0 ? r.stock / R : null};
-    const mk = (q, extra) => ({...o, qte:q, val:cu != null ? q * cu : null, valp:cp != null ? q * cp : null, ...extra});
+    // prix d'une unité : d'après le stock (pour chiffrer le surstock) et d'après les ventes (pour chiffrer ce qu'on commande)
+    const uS = r.stock > 0 && r.vs > 0 ? r.vs / r.stock : null, uV = r.vt > 0 && r.vv > 0 ? r.vv / r.vt : null;
+    const pS = r.stock > 0 && r.ps > 0 ? r.ps / r.stock : null, pV = r.vt > 0 && r.pv > 0 ? r.pv / r.vt : null;
+    if(uS != null && uV != null){ratios.push(uS / uV); cS.q += r.stock; cS.v += r.vs; cV.q += r.vt; cV.v += r.vv}
+    if(r.vt > 0 && r.vv > 0){mv.q += r.vt; mv.v += r.vv}
+    const o = {id:r.id, nom:r.nom, nn:r.nn, stock:r.stock, vt:r.vt, R, cov:R > 0 ? r.stock / R : null};
+    const mk = (q, extra, sous) => {
+      const cu = sous ? (uV ?? uS) : (uS ?? uV), cp = sous ? (pV ?? pS) : (pS ?? pV);
+      return {...o, cu, cp, qte:q, val:cu != null ? q * cu : null, valp:cp != null ? q * cp : null, ...extra};
+    };
     if(r.stock >= 1){
       if(R > 0){const ex = r3(r.stock - Math.max(S * R, K)); if(ex >= 1) sold.push(mk(Math.floor(ex)))}
       else{const ex = r3(r.stock - K); if(ex >= 1) dorm.push(mk(Math.floor(ex), {dormant:true}))}
     }
-    if(O > 0 && R > 0 && r.vt >= mn && r3(O * R - r.stock) > 0) sous.push(mk(Math.ceil(r3(T * R - r.stock)), {rupture:r.stock < 1}));
+    if(O > 0 && R > 0 && r.vt >= mn && r3(O * R - r.stock) > 0) sous.push(mk(Math.ceil(r3(T * R - r.stock)), {rupture:r.stock < 1}, true));
   }
   const sur = SUR.dorm ? sold.concat(dorm) : sold;
-  SUR.calc = {sur, sous, a:{sur:surTot(sur), sous:surTot(sous)}, dorm:surTot(dorm), nRupt:sous.filter(x => x.rupture).length, unites};
+  ratios.sort((a, b) => a - b);
+  const med = ratios.length ? ratios[Math.floor(ratios.length / 2)] : null;
+  const coh = {n:ratios.length, med, uS:cS.q > 0 ? cS.v / cS.q : null, uV:cV.q > 0 ? cV.v / cV.q : null,
+    bad:ratios.length >= 5 && med != null && (med > 1.6 || med < 0.625), mois:M > 0 && mv.v > 0 ? mv.v / M : null};
+  SUR.calc = {sur, sous, a:{sur:surTot(sur), sous:surTot(sous)}, dorm:surTot(dorm), nRupt:sous.filter(x => x.rupture).length, unites, coh};
   for(const k of ['sur', 'sous']){const ok = new Set(SUR.calc[k].map(x => x.id)); SUR.sel[k] = new Set([...SUR.sel[k]].filter(id => ok.has(id) && !SUR.pub[k].has(id)))}
 }
 // un cas enregistré : les listes figées reprennent la même forme que le calcul en direct
@@ -3721,12 +3732,26 @@ function drawSUR(){
   if(SUR.view){
     box.innerHTML = '<div id="surBan"></div><div id="surSumm"></div><div id="surCas"></div><div id="surRes"></div>';
     surPaintBan(); surPaintSum(); surCasPaint(); surPaintRes();
+  }else if(hasData && surPending()){
+    // fichiers importés mais pas encore calculés : on montre les fichiers et les réglages, puis le bouton « Calculer »
+    const c = SUR.calc && SUR.calc.coh;
+    box.innerHTML = `<div class="card sur-pend" id="surPend"><b>Fichiers prêts pour le calcul</b><br><small class="mut">Vérifiez vos fichiers et les réglages ci-dessous, puis appuyez sur « Calculer ».</small>
+      <div class="acts" style="margin-top:.5rem"><button class="pri" data-sur="calc" id="surCalcGo">Calculer</button></div></div>` + surCohHtml(c) + surFilesHtml() + '<div id="surSet"></div><div class="acts" style="margin:-.3rem 0 .8rem"><button class="pri" data-sur="calc" id="surCalcGo2">Calculer</button></div><div id="surCas"></div>';
+    const op = SUR.open; SUR.open = true; surPaintSet(); SUR.open = op; surCasPaint();
   }else{
     box.innerHTML = hasData ? '<div id="surSumm"></div>' + surFilesHtml() + '<div id="surSet"></div><div id="surCas"></div><div id="surRes"></div>' : surFilesHtml() + '<div id="surCas"></div>';
     if(hasData){surPaintSum(); surPaintSet()}
     surCasPaint();
     if(hasData) surPaintRes();
   }
+}
+// le calcul n'est affiché qu'après « Calculer », à chaque nouveau fichier importé (ou autres ventes choisies)
+const surSig = () => {const d = SUR.d || {}, s = d.stock || {}, j = d.jeu; return `${s.maj || ''}|${j ? j.id : ''}`};
+function surPending(){let v = null; try{v = localStorage.getItem('ph_sur_sig')}catch(_){} return v !== surSig()}
+function surDoCalc(){
+  try{localStorage.setItem('ph_sur_sig', surSig())}catch(_){}
+  SUR.pg = {sur:1, sous:1}; surCalc(); drawSUR();
+  const el = $('#surSumm'); if(el && el.scrollIntoView) el.scrollIntoView({block:'start', behavior:'smooth'});
 }
 function surFilesHtml(){
   const d = SUR.d, s = d.stock, j = d.jeu, canImp = surCanImp(), hasData = s.produits > 0 && !!j;
@@ -3739,10 +3764,10 @@ function surFilesHtml(){
     : '<div class="surf-i"><span class="tag t-bad">Ventes manquantes</span> <small class="mut">Importez votre fichier de ventes (par exemple les 12 derniers mois).</small></div>';
   const jeux = d.jeux || [];
   return `<div class="card" id="surFiles"><b>${hasData ? 'Vos fichiers' : 'Pour commencer'}</b>${stockLine}${ventesLine}
-    ${canImp ? '<div class="acts" style="margin-top:.5rem"><button class="pri" data-sur="imp" id="surImp">Importer des fichiers</button><small class="mut">Stock et ventes, ensemble ou séparément — vous pouvez aussi les glisser ici. Pour chaque fichier, vous vérifiez les colonnes (nom, quantité, valeurs).</small></div><input type="file" id="surFile" multiple hidden accept=".xls,.xlsx,.xlsm,.ods,.csv,.txt,.tsv">'
-      : `<small class="mut">${hasData ? '' : 'Demandez à une personne autorisée d’importer les fichiers. '}L’import demande le droit « Surstock — modifier » (ou « Bons de commande — modifier »).</small>`}
+    ${canImp ? '<div class="acts" style="margin-top:.5rem"><button class="pri" data-sur="imp" id="surImp">Importer des fichiers</button>' + (hasData ? '<button data-sur="calc" id="surCalcB">Calculer</button>' : '') + '<small class="mut">Stock et ventes, ensemble ou séparément — vous pouvez aussi les glisser ici. Pour chaque fichier, vous vérifiez les colonnes (nom, quantité, valeurs).</small></div><input type="file" id="surFile" multiple hidden accept=".xls,.xlsx,.xlsm,.ods,.csv,.txt,.tsv">'
+      : `${hasData ? '<div class="acts" style="margin-top:.5rem"><button class="pri" data-sur="calc" id="surCalcB">Calculer</button></div>' : ''}<small class="mut">${hasData ? '' : 'Demandez à une personne autorisée d’importer les fichiers. '}L’import demande le droit « Surstock — modifier » (ou « Bons de commande — modifier »).</small>`}
     ${jeux.length > 1 ? `<label>Ventes utilisées pour le calcul<select id="surJ">${jeux.map(x => `<option value="${x.id}"${j && x.id === j.id ? ' selected' : ''}>${esc(achJeuTxt(x))}</option>`).join('')}</select></label>` : ''}
-    <details class="sur-aide"><summary class="mut">Quels fichiers ?</summary><small class="mut">Fichiers Excel (.xls, .xlsx) ou CSV de votre logiciel de gestion : colonnes « Produit », « Nbr. Unités » (des unités, pas des lots), et pour les montants en DA « Valeur Achat » et « Valeur PPA » (prix de vente). Le stock et les ventes sont aussi ceux du volet « Bons de commande ».</small></details></div>`;
+    <details class="sur-aide"><summary class="mut">Quels fichiers ?</summary><small class="mut">Fichiers Excel (.xls, .xlsx) ou CSV de votre logiciel de gestion : colonnes « Produit », « Nbr. Unités » (des unités, pas des lots), et pour les montants en DA « Valeur Achat » et « Valeur PPA » (prix de vente) — un total par ligne ou un prix à l’unité, vous l’indiquez à l’import. Le stock et les ventes sont aussi ceux du volet « Bons de commande ».</small></details></div>`;
 }
 // la bannière d'un cas enregistré ouvert
 function surPaintBan(){
@@ -3758,18 +3783,27 @@ function surStockInfo(){
   if(SUR.view){const s = (SUR.view.resume || {}).stock || {}; return {n:Number(s.n) || 0, u:Number(s.u) || 0, va:Number(s.va) || 0, vp:Number(s.vp) || 0}}
   const s = SUR.d.stock; return {n:Number(s.produits) || 0, u:Math.round(SUR.calc.unites), va:Number(s.valeur) || 0, vp:Number(s.valeur_ppa) || 0};
 }
+// alerte : le stock et les ventes ne comptent pas la même chose (lots ou boîtes au lieu d'unités)
+function surCohHtml(h){
+  const f0 = x => fnum(Math.round(x));
+  return h && h.bad ? `<div class="card t-bad sur-coh" id="surCoh"><b>⚠ Les quantités du stock et des ventes ne sont pas dans la même unité : le calcul est faux.</b><br>
+    Pour les mêmes produits, une unité en stock vaut en moyenne <b>${f0(h.uS)} DA</b> alors qu’une unité vendue vaut <b>${f0(h.uV)} DA</b> (${h.med > 1 ? 'environ ' + fnum(Math.round(h.med * 10) / 10) + ' fois plus' : 'environ ' + fnum(Math.round(10 / h.med) / 10) + ' fois moins'}).
+    ${h.med > 1 ? 'La colonne de quantité choisie pour le <b>stock</b> compte sans doute des lots ou des boîtes au lieu des unités.' : 'La colonne de quantité choisie pour les <b>ventes</b> compte sans doute des lots ou des boîtes au lieu des unités (ou celle du stock compte autre chose).'}
+    Réimportez le fichier en choisissant la colonne des unités (par exemple « Nbr. Unités »).</div>` : '';
+}
 function surPaintSum(){
   const el = $('#surSumm'); if(!el || !SUR.calc) return;
   const c = SUR.calc, st = surStockInfo(), k = SUR.sub, P = surP(), A = c.a.sur, B = c.a.sous;
   const two = (a, p) => `<span class="sur-2"><span><em>Achat</em><b>${surDA0(a)}</b></span><span><em>PPA</em><b>${surDA0(p)}</b></span></span>`;
   const pct = st.va > 0 && A.va > 0 ? Math.round(A.va / st.va * 100) : null;
   const dn = c.sur.filter(x => x.dormant), dt = surTot(dn);
-  const sp = A.sa + B.sa;
-  el.innerHTML = `<div class="sur-sum">
-    <div class="sur-t"><small>Stock immobilisé</small>${two(st.va, st.vp)}<small>${fnum(st.n)} ${plural(st.n, 'produit', 'produits')}${st.u ? ' · ' + fnum(st.u) + ' unités' : ''}</small></div>
+  const sp = A.sa + B.sa, h = c.coh || {}, ma = h.mois, f0 = x => fnum(Math.round(x));
+  const warn = surCohHtml(h);
+  el.innerHTML = warn + `<div class="sur-sum">
+    <div class="sur-t"><small>Stock immobilisé</small>${two(st.va, st.vp)}<small>${fnum(st.n)} ${plural(st.n, 'produit', 'produits')}${st.u ? ' · ' + fnum(st.u) + ' unités' : ''}${st.u > 0 && st.va > 0 ? ` · ≈ ${f0(st.va / st.u)} DA l’unité` : ''}</small></div>
     <button class="sur-t sur${k === 'sur' ? ' on' : ''}" data-sur="sub" data-k="sur" id="surTSur"><small>En surstock</small>${two(A.va, A.vp)}<small>${fnum(A.n)} ${plural(A.n, 'produit', 'produits')}${pct != null ? ` · ${pct} % du stock` : ''}${dn.length ? `<br>dont ${fnum(dn.length)} jamais ${plural(dn.length, 'vendu', 'vendus')} (${surDA(dt.va)})` : ''}</small></button>
     <button class="sur-t sous${k === 'sous' ? ' on' : ''}" data-sur="sub" data-k="sous" id="surTSous"><small>En sous-stock</small>${two(B.va, B.vp)}<small>${fnum(B.n)} ${plural(B.n, 'produit', 'produits')} à réapprovisionner${c.nRupt ? ` · dont ${fnum(c.nRupt)} en rupture` : ''}</small></button></div>
-    <small class="mut">Achat = prix d’achat · PPA = prix de vente public. Le sous-stock chiffre ce qu’il faut commander pour revenir à ${fnum(Math.max(P.t, P.o))} mois de ventes.${sp ? ` Prix d’achat inconnu pour ${fnum(sp)} ${plural(sp, 'produit', 'produits')} (non chiffrés).` : ''}${st.va > 0 ? '' : ' Les montants apparaîtront après l’import d’un stock contenant la colonne « Valeur Achat ».'}${st.vp > 0 ? '' : ' Les montants PPA apparaîtront après l’import d’un stock contenant la colonne « Valeur PPA ».'}</small>`;
+    <small class="mut">Achat = prix d’achat · PPA = prix de vente public. Le sous-stock chiffre ce qu’il faut commander pour revenir à ${fnum(Math.max(P.t, P.o))} mois de ventes, au prix d’achat des ventes.${ma ? ` Repère : vos ventes représentent ≈ ${surDA(Math.round(ma))} d’achat par mois.` : ''}${sp ? ` Prix d’achat inconnu pour ${fnum(sp)} ${plural(sp, 'produit', 'produits')} (non chiffrés).` : ''}${st.va > 0 ? '' : ' Les montants apparaîtront après l’import d’un stock contenant la colonne « Valeur Achat ».'}${st.vp > 0 ? '' : ' Les montants PPA apparaîtront après l’import d’un stock contenant la colonne « Valeur PPA ».'}</small>`;
 }
 const surSetText = () => `Surstock au-delà de ${fnum(surP().s)} mois · sous-stock sous ${fnum(surP().o)} mois`;
 // ce que représente l'option « jamais vendus » avec les chiffres du moment, pour qu'elle ne change pas les résultats sans explication
@@ -3904,6 +3938,7 @@ async function surAction(a, ds){
   if(a === 'pub') return surPublish();
   if(a === 'xls') return surExport();
   if(a === 'imp'){const f = $('#surFile'); if(f) f.click(); return}
+  if(a === 'calc') return surDoCalc();
   if(a === 'goEch'){tab = 'echanges'; return render()}
   if(a === 'casSave') return surCasSave();
   if(a === 'casOpen') return surCasOpen(Number(ds.id));
@@ -4074,13 +4109,30 @@ function surBuildFile(rows, hr, m){
     const q = achNum(r[m.q]);
     if(Number.isNaN(q) || q <= 0 || q >= 1e9){ign++; continue}
     const num = c => {const x = c >= 0 ? achNum(r[c]) : NaN; return Number.isFinite(x) && Math.abs(x) < 1e11 ? x : null};
-    const va = num(m.va), vp = num(m.vp), k = achNorm(d), o = map.get(k);
+    let va = num(m.va), vp = num(m.vp); const k = achNorm(d), o = map.get(k);
+    if(m.vaU && va != null) va *= q; if(m.vpU && vp != null) vp *= q; // prix d'une unité : × quantité de la ligne
     if(o){o.q += q; if(va != null) o.va = (o.va || 0) + va; if(vp != null) o.vp = (o.vp || 0) + vp}
     else map.set(k, {k, d:d.slice(0, 200), q, va, vp});
   }
   const rd = x => x == null ? null : Math.round(x * 100) / 100, out = [...map.values()].map(o => ({k:o.k, d:o.d, q:rd(o.q), va:rd(o.va), vp:rd(o.vp)}));
   return {rows:out, ign, q:out.reduce((t, o) => t + o.q, 0), va:out.reduce((t, o) => t + (o.va || 0), 0), vp:out.reduce((t, o) => t + (o.vp || 0), 0),
     hasVa:out.some(o => o.va != null), hasVp:out.some(o => o.vp != null)};
+}
+// contrôle à l'import : pour les produits déjà connus, une unité du fichier doit valoir à peu près autant qu'une unité de l'autre fichier
+function surCohFile(list, genre){
+  if(!SUR.rows || !SUR.rows.length || !list.length) return '';
+  const by = new Map(SUR.rows.map(r => [r.nn, r])), rs = []; let fq = 0, fv = 0, oq = 0, ov = 0;
+  for(const x of list){
+    const r = by.get(x.k); if(!r || !(x.q > 0) || !(x.va > 0)) continue;
+    const oQ = genre === 'stock' ? r.vt : r.stock, oV = genre === 'stock' ? r.vv : r.vs;
+    if(!(oQ > 0) || !(oV > 0)) continue;
+    rs.push((x.va / x.q) / (oV / oQ)); fq += x.q; fv += x.va; oq += oQ; ov += oV;
+  }
+  if(rs.length < 5) return '';
+  rs.sort((a, b) => a - b); const med = rs[Math.floor(rs.length / 2)];
+  if(med <= 1.6 && med >= 0.625) return '';
+  const other = genre === 'stock' ? 'vendue (fichier des ventes déjà importé)' : 'en stock (stock déjà importé)';
+  return `Avec cette colonne de quantité, une unité de ce fichier vaut en moyenne ${fnum(Math.round(fv / fq))} DA, alors qu’une unité ${other} vaut ${fnum(Math.round(ov / oq))} DA pour les mêmes produits (${fnum(rs.length)} produits comparés). La quantité choisie n’est sûrement pas en unités : le calcul serait faux.`;
 }
 // la fenêtre de vérification d'un fichier : contenu, colonnes, aperçu des premières lignes
 async function surAsk(p, i, n){
@@ -4089,12 +4141,20 @@ async function surAsk(p, i, n){
   const exOf = (hr, j) => {for(let x = hr; x < Math.min(rows.length, hr + 12); x++){const c = (rows[x] || [])[j]; if(c !== undefined && String(c).trim() !== '') return String(c).trim().slice(0, 16)} return ''};
   const lab = (hr, j) => {const h = headOf(hr)[j], e = exOf(hr, j); return `${achLetter(j)} — ${h ? h.slice(0, 34) : '(vide)'}${e ? ' · ex. ' + e : ''}`};
   const hr0 = p.hr + 1, opts = (none) => [['', none], ...Array.from({length:ncol}, (_, j) => [String(j), lab(hr0, j)])], val = j => j >= 0 ? String(j) : '';
+  // montant par ligne : déjà le total (quantité × prix) ou le prix d'une seule unité ? deviné d'après le titre, à confirmer
+  const MOPT = [['tot', 'le total de la ligne (déjà multiplié par la quantité)'], ['pu', 'le prix d’une unité (à multiplier par la quantité)']];
+  const pu0 = (j, hr = hr0) => {const h = j >= 0 ? (headOf(hr)[j] || '') : ''; return !/valeur|montant|total/i.test(h) && /prix|unitaire|^\s*p\.?\s?u\b|^\s*ppa\s*$|^\s*pa\s*$/i.test(h) ? 'pu' : 'tot'};
   const qcand = head => head.map((h, j) => [h, j]).filter(([h]) => /unit[ée]|qt[ée]|quantit|^\s*nbr|^\s*nb\b|lot|bo[iî]te|colis|vendu/i.test(h) && !/prix|valeur|%|marge|montant/i.test(h)).map(([, j]) => j);
   const prev = box => {
     const g = k => box.querySelector('#hf_' + k), out = box.querySelector('#hf_prev'); if(!out) return;
-    const hr = Number(g('hr').value), num = k => g(k).value === '' ? -1 : Number(g(k).value), m = {d:num('d'), q:num('q'), va:num('va'), vp:num('vp')};
+    const hr = Number(g('hr').value), num = k => g(k).value === '' ? -1 : Number(g(k).value), m = {d:num('d'), q:num('q'), va:num('va'), vp:num('vp'), vaU:g('vam').value === 'pu', vpU:g('vpm').value === 'pu'};
     if(!(Number.isInteger(hr) && hr >= 1 && hr <= rows.length) || m.d < 0 || m.q < 0){out.innerHTML = '<small class="mut">Choisissez la colonne du nom et celle de la quantité pour voir l’aperçu.</small>'; return}
     const b = surBuildFile(rows, hr - 1, m), head = headOf(hr), sample = [], warns = [];
+    for(const [c, u, nm] of [[m.va, m.vaU, 'd’achat'], [m.vp, m.vpU, 'PPA']]){
+      if(c < 0) continue; const h = head[c] || '';
+      if(u && /valeur|montant|total/i.test(h)) warns.push(`La colonne « ${h} » s’appelle comme un total, mais vous avez indiqué un prix d’une unité : la valeur ${nm} serait multipliée par la quantité une fois de trop.`);
+      else if(!u && !/valeur|montant|total/i.test(h) && /prix|unitaire|^\s*p\.?\s?u\b|^\s*ppa\s*$|^\s*pa\s*$/i.test(h)) warns.push(`La colonne « ${h} » ressemble à un prix d’une unité : choisissez « prix d’une unité » pour que la valeur ${nm} soit multipliée par la quantité.`);
+    }
     for(let x = hr; x < rows.length && sample.length < 5; x++){const r = rows[x] || []; if(!r.some(c => String(c).trim() !== '')) continue; if(!String(r[m.d] ?? '').trim()) continue; sample.push(r)}
     const cell = (r, j) => j < 0 ? '—' : esc(String(r[j] ?? '').slice(0, 40)) || '—';
     const qh = head[m.q] || '';
@@ -4102,7 +4162,8 @@ async function surAsk(p, i, n){
     const other = qcand(head).filter(j => j !== m.q && j !== m.d);
     if(other.length) warns.push(`D’autres colonnes ressemblent à une quantité (${other.map(j => achLetter(j) + ' — ' + (head[j] || '?')).join(' ; ')}) : vérifiez que la colonne choisie donne bien des unités.`);
     if(!b.rows.length) warns.push('Aucun produit lu avec ces colonnes.');
-    out.innerHTML = `<div class="surprev-w"><table><thead><tr><th>Produit</th><th>Quantité</th><th>Valeur d’achat</th><th>Valeur PPA</th></tr></thead><tbody>${sample.map(r => `<tr><td>${cell(r, m.d)}</td><td>${cell(r, m.q)}</td><td>${cell(r, m.va)}</td><td>${cell(r, m.vp)}</td></tr>`).join('')}</tbody></table></div>
+    const cw = surCohFile(b.rows, g('genre').value); if(cw) warns.unshift(cw);
+    out.innerHTML = `<div class="surprev-w"><table><thead><tr><th>Produit</th><th>Quantité</th><th>${m.vaU ? 'Prix d’achat (unité)' : 'Valeur d’achat'}</th><th>${m.vpU ? 'PPA (unité)' : 'Valeur PPA'}</th>${m.vaU ? '<th>Total achat</th>' : ''}</tr></thead><tbody>${sample.map(r => `<tr><td>${cell(r, m.d)}</td><td>${cell(r, m.q)}</td><td>${cell(r, m.va)}</td><td>${cell(r, m.vp)}</td>${m.vaU ? `<td>${(() => {const q = achNum(r[m.q]), v = m.va >= 0 ? achNum(r[m.va]) : NaN; return Number.isFinite(q) && Number.isFinite(v) ? esc(fnum(Math.round(q * v))) : '—'})()}</td>` : ''}</tr>`).join('')}</tbody></table></div>
       <small class="mut"><b>${fnum(b.rows.length)}</b> ${plural(b.rows.length, 'produit lu', 'produits lus')} · quantité totale <b>${fnum(Math.round(b.q))}</b>${b.hasVa ? ` · valeur d’achat <b>${surDA(b.va)}</b>${b.q > 0 ? ` (≈ ${fnum(Math.round(b.va / b.q))} DA par unité)` : ''}` : ' · pas de valeur d’achat'}${b.hasVp ? ` · valeur PPA <b>${surDA(b.vp)}</b>` : ' · pas de valeur PPA'}${b.ign ? ` · ${fnum(b.ign)} ${plural(b.ign, 'ligne ignorée', 'lignes ignorées')}` : ''}</small>
       ${warns.map(w => `<small class="t-warn" style="display:block;margin-top:.25rem">⚠ ${esc(w)}</small>`).join('')}`;
   };
@@ -4112,9 +4173,16 @@ async function surAsk(p, i, n){
       const mo = g('mois') && g('mois').closest('label'); if(mo) mo.hidden = g('genre').value !== 'ventes';
       const hr = Number(g('hr').value);
       if(hr >= 1 && hr <= rows.length) for(const k of ['d', 'q', 'va', 'vp']) [...g(k).options].forEach(o => {if(o.value !== '') o.textContent = lab(hr, Number(o.value))});
+      for(const k of ['va', 'vp']){const l = g(k + 'm') && g(k + 'm').closest('label'); if(l) l.hidden = g(k).value === ''}
       prev(box);
     };
-    box.oninput = all; box.onchange = all; all();
+    box.oninput = all;
+    box.onchange = ev => {
+      const t = ev && ev.target, k = t && (t.id === 'hf_va' ? 'va' : t.id === 'hf_vp' ? 'vp' : null);
+      if(k) g(k + 'm').value = pu0(t.value === '' ? -1 : Number(t.value), Number(g('hr').value));
+      all();
+    };
+    all();
   };
   const v = await askForm({title:n > 1 ? `Fichier ${i + 1} sur ${n} : vérifier avant l’import` : 'Vérifier le fichier avant l’import', ok:'Importer', init, fields:[
     {k:'_i', type:'sep', label:p.file.name, hint:`${fnum(rows.length)} lignes lues. ${p.auto ? 'Le contenu a été deviné d’après le nom du fichier ou ses colonnes : vérifiez-le.' : 'Indiquez ce que contient ce fichier.'}`},
@@ -4124,7 +4192,9 @@ async function surAsk(p, i, n){
     {k:'d', label:'Colonne du nom du produit', type:'select', req:true, value:val(p.m.d), opts:opts('— Choisir —')},
     {k:'q', label:'Colonne de la quantité (unités)', type:'select', req:true, value:val(p.m.q), opts:opts('— Choisir —')},
     {k:'va', label:'Colonne de la valeur d’achat en DA (facultatif)', type:'select', value:val(p.m.va), opts:opts('— Aucune —')},
+    {k:'vam', label:'Ce montant d’achat est…', type:'select', value:pu0(p.m.va), opts:MOPT},
     {k:'vp', label:'Colonne de la valeur PPA, prix de vente (facultatif)', type:'select', value:val(p.m.vp), opts:opts('— Aucune —')},
+    {k:'vpm', label:'Ce montant PPA est…', type:'select', value:pu0(p.m.vp), opts:MOPT},
     {k:'hr', label:'Numéro de la ligne des titres', type:'number', req:true, value:hr0, hint:'Les produits commencent à la ligne suivante.'},
     {k:'prev', type:'html', html:''},
     {k:'_n', type:'sep', label:'Ce qui va se passer', hint:'Stock : il remplace le stock actuel (les produits absents du fichier passent à 0). Ventes : de nouvelles statistiques sont créées ; les 6 dernières sont conservées.'}],
@@ -4133,11 +4203,11 @@ async function surAsk(p, i, n){
       if(v.d === v.q) return 'Le nom et la quantité doivent être dans deux colonnes différentes.';
       if(v.genre === 'ventes' && !(v.mois >= 0.5 && v.mois <= 36)) return 'Le nombre de mois doit être compris entre 0,5 et 36.';
       const nn = x => x === '' || x == null ? -1 : Number(x);
-      return surBuildFile(rows, v.hr - 1, {d:nn(v.d), q:nn(v.q), va:nn(v.va), vp:nn(v.vp)}).rows.length ? '' : 'Aucun produit lu avec ces colonnes : vérifiez le choix des colonnes.';
+      return surBuildFile(rows, v.hr - 1, {d:nn(v.d), q:nn(v.q), va:nn(v.va), vp:nn(v.vp), vaU:v.vam === 'pu', vpU:v.vpm === 'pu'}).rows.length ? '' : 'Aucun produit lu avec ces colonnes : vérifiez le choix des colonnes.';
     }});
   if(!v) return null;
   const nn = x => x === '' || x == null ? -1 : Number(x);
-  return {genre:v.genre, mois:v.mois, hr:v.hr - 1, m:{d:nn(v.d), q:nn(v.q), va:nn(v.va), vp:nn(v.vp)}};
+  return {genre:v.genre, mois:v.mois, hr:v.hr - 1, m:{d:nn(v.d), q:nn(v.q), va:nn(v.va), vp:nn(v.vp), vaU:v.vam === 'pu', vpU:v.vpm === 'pu'}};
 }
 async function surImportFiles(files){
   if(SUR.imp) return;
