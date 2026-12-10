@@ -182,6 +182,12 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 .sur-t{color:var(--txt)}.sur-t.sur{border-left-color:var(--warn)}.sur-t.sous{border-left-color:var(--info)}button.sur-t.on{background:var(--card);color:var(--txt);border-color:var(--pri);outline:2px solid var(--pri);outline-offset:-1px}
 .sur-t small{display:block;color:var(--mut);line-height:1.3}.sur-t .big{display:block;font:700 1.3rem/1.25 Georgia,serif;margin:.1rem 0;font-variant-numeric:tabular-nums}
 .sur-list{margin:.5rem 0 .2rem}
+.sur-2{display:flex;flex-direction:column;gap:.1rem;margin:.2rem 0}.sur-2>span{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem}.sur-2 em{font-style:normal;color:var(--mut);font-size:.8rem}.sur-t .sur-2 b{display:inline;font:700 1.05rem/1.25 Georgia,serif;margin:0;font-variant-numeric:tabular-nums}
+.sur-pg{display:flex;flex-wrap:wrap;gap:.4rem .9rem;align-items:center;justify-content:space-between;margin:.5rem 0}.sur-pb{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap}.sur-pn{padding:0 .35rem;white-space:nowrap}.card .sur-ps{display:flex;gap:.35rem;align-items:center;margin:0}.sur-ps select{width:auto;min-width:4.2rem}
+.surc-i{display:flex;flex-wrap:wrap;gap:.4rem .8rem;align-items:center;justify-content:space-between;padding:.6rem .3rem;border-top:1px solid var(--line)}.surc-i.on{outline:2px solid var(--pri);outline-offset:-2px;border-radius:8px}.surc-b{flex:1 1 14rem;overflow-wrap:anywhere}
+details.sur-cas>summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:.1rem .7rem;align-items:baseline}.sur-ban{border-left:5px solid var(--info)}
+.sur-it.ro{grid-template-columns:0 1fr auto;column-gap:.2rem}.sur-qn{font-size:1.1rem;font-variant-numeric:tabular-nums}
+.surprev-w{overflow:auto;max-height:12rem;border:1px solid var(--line);border-radius:8px;margin:.4rem 0}.surprev-w table{width:100%;border-collapse:collapse;font-size:.8rem}.surprev-w th,.surprev-w td{padding:.25rem .45rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.surprev-w td:first-child{min-width:9rem}.surprev-w th{color:var(--mut);font-weight:600;white-space:nowrap}
 .sur-it{display:grid;grid-template-columns:auto 1fr auto;gap:.65rem;align-items:start;padding:.7rem .1rem;border-top:1px solid var(--line)}
 .sur-it:first-child{border-top:0}.sur-it.off{opacity:.6}.sur-it>input[type=checkbox]{margin-top:.15rem}
 .sur-n{overflow-wrap:anywhere;line-height:1.3}.sur-m{display:flex;flex-wrap:wrap;gap:.05rem .9rem;color:var(--mut);font-size:.88rem;margin-top:.2rem}.sur-m b{color:var(--txt);font-weight:600}
@@ -212,7 +218,7 @@ details.sur-set>summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:.1rem .7r
 <!-- Connexion / inscription -->
 <section id="auth" class="box" hidden>
   <h1>DawaCore</h1>
-  <p class="mut" style="margin:-.3rem 0 .5rem"><small>Version : étape 20 (heures supp.)</small></p>
+  <p class="mut" style="margin:-.3rem 0 .5rem"><small>Version : étape 21 (surstock v3)</small></p>
   <p class="mut">Connectez-vous ou créez votre compte. Le propriétaire valide chaque nouveau compte.</p>
   <div class="row"><button id="mIn" class="on">Connexion</button><button id="mUp">Nouveau compte</button></div>
   <div class="card">
@@ -835,7 +841,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 20 (heures supp.)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 21 (surstock v3)</b></div>
   </div>
   <form id="nmf" class="card"><h2>Mon nom</h2>
     ${adminNom?'':'<div id="nmst"></div>'}
@@ -1095,6 +1101,7 @@ function askForm(o){return new Promise(res => {
   box.innerHTML = o.fields.map(f => {
     const id = 'hf_' + f.k, v = f.value ?? '';
     if(f.type === 'sep') return `<div class="fgrp">${esc(f.label)}</div>${f.hint ? `<small class="mut">${esc(f.hint)}</small>` : ''}`;
+    if(f.type === 'html') return `<div id="${id}">${f.html || ''}</div>`;
     if(f.type === 'amount') return `<label>${esc(f.label)}<span class="amt2"><input id="${id}" type="number" min="0" step="any" inputmode="decimal" value="${esc(v)}" placeholder="Aucune"><select id="${id}_u" aria-label="Unité">${[['montant', 'DA'], ['pourcentage', '%']].map(([a, b]) => `<option value="${a}"${a === (f.unit || 'montant') ? ' selected' : ''}>${b}</option>`).join('')}</select></span>${f.hint ? `<small class="mut">${esc(f.hint)}</small>` : ''}</label>`;
     if(f.type === 'check') return `<label class="fopt"><input type="checkbox" id="${id}"${f.value ? ' checked' : ''}><span>${esc(f.label)}</span></label>`;
     if(f.type === 'week') return weekHtml(f);
@@ -1106,14 +1113,15 @@ function askForm(o){return new Promise(res => {
     return `<label>${esc(f.label)}${inp}${f.hint ? `<small class="mut">${esc(f.hint)}</small>` : ''}</label>${f.addNew ? `<div id="${id}_new" class="newn" hidden aria-live="polite"></div>` : ''}`;
   }).join('');
   o.fields.forEach(f => {if(f.type === 'week') weekInit(f); if(f.addNew) newNameInit(f)});
+  if(o.init) o.init(box);
   ov.hidden = false; $('#app').inert = true;
   const first = box.querySelector('input:not([type=checkbox]),textarea,select'); if(first) first.focus();
-  const end = v => {$('#hovf').onsubmit = null; $('#hovX').onclick = null; ov.onkeydown = null; closeHov(); res(v)};
+  const end = v => {$('#hovf').onsubmit = null; $('#hovX').onclick = null; ov.onkeydown = null; box.oninput = null; box.onchange = null; closeHov(); res(v)};
   $('#hovf').onsubmit = e => {
     e.preventDefault();
     const vals = {};
     for(const f of o.fields){
-      if(f.type === 'sep') continue;
+      if(f.type === 'sep' || f.type === 'html') continue;
       if(f.type === 'week'){const w = weekCollect(f); if(w.error){er.textContent = w.error; return} vals[f.k] = w.list; continue}
       const el = $('#hf_' + f.k); let v;
       if(f.type === 'photo'){vals[f.k] = el.files && el.files[0] || null; continue}
@@ -3550,40 +3558,54 @@ async function achAction(a, ds){
   }
 }
 
-/* ---- Surstock / sous-stock (étape 19 : version 2) ---- */
-const SUR_DEF = {s:6, o:1, t:2, mn:3, dorm:true};
+/* ---- Surstock / sous-stock (étape 19 : version 2 ; étape 21 : version 3) ---- */
+const SUR_DEF = {s:6, o:1, t:2, mn:3, dorm:true, keep:0};
+const SUR_PS = [10, 20, 50, 100];
 let SUR = {loaded:false, err:'', d:null, rows:[], calc:null, pub:{sur:new Set(), sous:new Set()}, tok:0, jeu:null, sub:'sur', q:'', hideDone:false, open:false,
-  sort:{sur:'val', sous:'val'}, lim:{sur:50, sous:50}, sel:{sur:new Set(), sous:new Set()}, qty:{sur:{}, sous:{}}, busy:false, done:0, imp:false, ...SUR_DEF};
+  sort:{sur:'val', sous:'val'}, pg:{sur:1, sous:1}, ps:20, kind:'all', view:null, cas:null, casOpen:false,
+  sel:{sur:new Set(), sous:new Set()}, qty:{sur:{}, sous:{}}, busy:false, done:0, imp:false, ...SUR_DEF};
 const SURERR = {
   pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', jeu_introuvable:'Ces statistiques de ventes n’existent plus.',
   fichier_vide:'Le fichier ne contient aucun produit exploitable.', trop_de_lignes:'Fichier trop gros (20 000 produits au plus).',
   donnees_invalides:'Le fichier contient des valeurs invalides (nom vide, quantité ou montant illisible) : vérifiez les colonnes.',
   periode_invalide:'Le nombre de mois doit être compris entre 0,5 et 36.', aucune_vente:'Aucune vente trouvée dans ce fichier : est-ce bien le fichier des ventes ?',
   selection_invalide:'Sélection invalide : quantités entières de 1 à 1 000 000, 100 produits au plus par envoi.',
-  introuvable:'Un produit sélectionné n’existe plus : rechargez la page.', type_invalide:'Type invalide.'};
+  introuvable:'Un produit sélectionné n’existe plus : rechargez la page.', type_invalide:'Type invalide.',
+  nom_invalide:'Donnez un nom au cas (80 caractères au plus).', trop_de_cas:'Trop de cas enregistrés (40 au plus) : supprimez-en un d’abord.'};
 const surErr = c => SURERR[c] || ECHERR[c] || ACHERR[c] || 'Action refusée.';
+const surCasErr = c => c === 'introuvable' ? 'Ce cas n’existe plus.' : c === 'trop_de_lignes' ? 'Ce cas contient trop de produits pour être enregistré (12 000 lignes au plus).' : surErr(c);
 const surPrefGet = () => {try{return JSON.parse(localStorage.getItem('ph_sur2') || '{}') || {}}catch(_){return {}}};
-const surPrefSet = () => {try{localStorage.setItem('ph_sur2', JSON.stringify({s:SUR.s, o:SUR.o, t:SUR.t, m:SUR.mn, d:SUR.dorm}))}catch(_){}};
+const surPrefSet = () => {try{localStorage.setItem('ph_sur2', JSON.stringify({s:SUR.s, o:SUR.o, t:SUR.t, m:SUR.mn, d:SUR.dorm, k:SUR.keep, ps:SUR.ps}))}catch(_){}};
 const surCanImp = () => (can('surstock', 'modifier') || can('bons_commande', 'modifier')) && !isPoste();
+const surCanSave = () => can('surstock', 'ajouter') && !isPoste() && !SUR.view;
 const surDA = v => v == null || !Number.isFinite(Number(v)) ? '—' : fnum(Math.round(Number(v))) + ' DA';
+const surDA0 = v => Number(v) > 0 ? surDA(v) : '—';
 const surCouv = c => c == null ? 'jamais vendu' : c < 1 ? Math.round(c * 30.4375) + ' j' : fnum(Math.round(c * 10) / 10) + ' mois';
 const surDays = iso => iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 864e5) : null;
+const surP = () => SUR.view ? SUR.view.params : SUR;   // réglages affichés : ceux de l'écran, ou ceux du cas ouvert
 function surPrefLoad(){
-  Object.assign(SUR, SUR_DEF);
+  Object.assign(SUR, SUR_DEF, {ps:20});
   const pf = surPrefGet(), ok = (v, a, b) => Number.isFinite(Number(v)) && v !== null && v !== '' && Number(v) >= a && Number(v) <= b;
   if(ok(pf.s, 0.5, 60)) SUR.s = Number(pf.s);
   if(ok(pf.o, 0, 24)) SUR.o = Number(pf.o);
   if(ok(pf.t, 0.5, 24)) SUR.t = Number(pf.t);
   if(ok(pf.m, 0, 1000)) SUR.mn = Number(pf.m);
+  if(ok(pf.k, 0, 1000)) SUR.keep = Math.floor(Number(pf.k));
   if(typeof pf.d === 'boolean') SUR.dorm = pf.d;
+  if(SUR_PS.includes(Number(pf.ps))) SUR.ps = Number(pf.ps);
   if(SUR.o > SUR.s) Object.assign(SUR, {s:SUR_DEF.s, o:SUR_DEF.o});
+  // le stock visé reste entre le seuil du sous-stock et celui du surstock
+  SUR.t = Math.min(Math.max(SUR.t, SUR.o > 0 ? SUR.o : 0.5), SUR.s);
 }
 function viewSurstock(){
   $('#view').innerHTML = '<h2>Surstock / Sous-stock</h2><div id="surBox"><div class="card mut">Chargement…</div></div>';
-  Object.assign(SUR, {loaded:false, err:'', d:null, rows:[], calc:null, q:'', sub:'sur', hideDone:false, jeu:null, lim:{sur:50, sous:50}, done:0, busy:false, imp:false});
+  Object.assign(SUR, {loaded:false, err:'', d:null, rows:[], calc:null, q:'', sub:'sur', hideDone:false, jeu:null, pg:{sur:1, sous:1}, kind:'all', view:null, cas:null, done:0, busy:false, imp:false});
   SUR.sel.sur.clear(); SUR.sel.sous.clear(); SUR.qty = {sur:{}, sous:{}};
   surPrefLoad();
-  $('#surBox').addEventListener('toggle', e => {if(e.target && e.target.id === 'surSetD') SUR.open = e.target.open}, true);
+  $('#surBox').addEventListener('toggle', e => {
+    if(e.target && e.target.id === 'surSetD') SUR.open = e.target.open;
+    else if(e.target && e.target.id === 'surCasD') SUR.casOpen = e.target.open;
+  }, true);
   surFetch(true);
 }
 async function surFetch(first){
@@ -3596,38 +3618,59 @@ async function surFetch(first){
     if(data && data.error === 'jeu_introuvable' && SUR.jeu){SUR.jeu = null; return surFetch(first)}
     return fail(esc(surErr(data && data.error)));
   }
+  const nb = x => x == null ? null : Number(x);
   SUR.d = data;
-  SUR.rows = (data.rows || []).map(r => ({id:r[0], nom:String(r[1] || ''), nn:achNorm(r[1]), stock:Number(r[2]) || 0, vs:r[3] == null ? null : Number(r[3]), vt:r[4] == null ? 0 : Number(r[4]), vv:r[5] == null ? null : Number(r[5])}));
+  SUR.rows = (data.rows || []).map(r => ({id:r[0], nom:String(r[1] || ''), nn:achNorm(r[1]), stock:Number(r[2]) || 0, vs:nb(r[3]), vt:r[4] == null ? 0 : Number(r[4]), vv:nb(r[5]), ps:nb(r[6]), pv:nb(r[7])}));
   SUR.pub = {sur:new Set(data.pub_sur || []), sous:new Set(data.pub_besoin || [])};
   SUR.loaded = true; surCalc(); drawSUR();
+  if(first || SUR.cas === null) surCasFetch();
 }
 
-/* ----- Calcul (sur l'écran, instantané) ----- */
+/* ----- Calcul (sur l'écran, instantané) -----
+   rotation = ventes de la période ÷ nombre de mois
+   surstock : stock supérieur à S mois de rotation ; en trop = stock − max(S × rotation, unités à garder)
+   sous-stock : stock inférieur à O mois de rotation ; à prendre = T × rotation − stock ; seulement si le produit s'est assez vendu
+   jamais vendu (aucune vente sur la période) : tout son stock sauf les unités à garder, si l'option est cochée */
+const surTot = a => ({n:a.length, u:a.reduce((t, x) => t + x.qte, 0), va:a.reduce((t, x) => t + (x.val || 0), 0), vp:a.reduce((t, x) => t + (x.valp || 0), 0),
+  sa:a.filter(x => x.val == null).length, sp:a.filter(x => x.valp == null).length});
 function surCalc(){
-  const d = SUR.d, M = d && d.jeu ? Number(d.jeu.mois) : 0, S = SUR.s, O = SUR.o, T = Math.max(SUR.t, SUR.o), mn = SUR.mn, r3 = x => Math.round(x * 1000) / 1000;
-  const sur = [], sous = []; let unites = 0;
+  if(SUR.view) return;
+  const d = SUR.d, M = d && d.jeu ? Number(d.jeu.mois) : 0, S = SUR.s, O = SUR.o, T = Math.max(SUR.t, SUR.o), mn = SUR.mn, K = SUR.keep || 0, r3 = x => Math.round(x * 1000) / 1000;
+  const sold = [], dorm = [], sous = []; let unites = 0;
   for(const r of SUR.rows){
     if(r.stock > 0) unites += r.stock;
     const R = M > 0 && r.vt > 0 ? r.vt / M : 0;
     const cu = r.stock > 0 && r.vs > 0 ? r.vs / r.stock : (r.vt > 0 && r.vv > 0 ? r.vv / r.vt : null);
-    const o = {id:r.id, nom:r.nom, nn:r.nn, stock:r.stock, vt:r.vt, R, cu, cov:R > 0 ? r.stock / R : null};
+    const cp = r.stock > 0 && r.ps > 0 ? r.ps / r.stock : (r.vt > 0 && r.pv > 0 ? r.pv / r.vt : null);
+    const o = {id:r.id, nom:r.nom, nn:r.nn, stock:r.stock, vt:r.vt, R, cu, cp, cov:R > 0 ? r.stock / R : null};
+    const mk = (q, extra) => ({...o, qte:q, val:cu != null ? q * cu : null, valp:cp != null ? q * cp : null, ...extra});
     if(r.stock >= 1){
-      if(R > 0){const ex = r3(r.stock - S * R); if(ex >= 1){const q = Math.floor(ex); sur.push({...o, qte:q, val:cu != null ? q * cu : null})}}
-      else if(SUR.dorm){const q = Math.floor(r.stock); sur.push({...o, qte:q, val:cu != null ? q * cu : null, dormant:true})}
+      if(R > 0){const ex = r3(r.stock - Math.max(S * R, K)); if(ex >= 1) sold.push(mk(Math.floor(ex)))}
+      else{const ex = r3(r.stock - K); if(ex >= 1) dorm.push(mk(Math.floor(ex), {dormant:true}))}
     }
-    if(O > 0 && R > 0 && r.vt >= mn){
-      if(r3(O * R - r.stock) > 0){const q = Math.ceil(r3(T * R - r.stock)); sous.push({...o, qte:q, val:cu != null ? q * cu : null, rupture:r.stock < 1})}
-    }
+    if(O > 0 && R > 0 && r.vt >= mn && r3(O * R - r.stock) > 0) sous.push(mk(Math.ceil(r3(T * R - r.stock)), {rupture:r.stock < 1}));
   }
-  const tot = a => a.reduce((t, x) => t + (x.val || 0), 0), un = a => a.reduce((t, x) => t + x.qte, 0);
-  SUR.calc = {sur, sous, vSur:tot(sur), vSous:tot(sous), uSur:un(sur), uSous:un(sous), spSur:sur.filter(x => x.val == null).length, spSous:sous.filter(x => x.val == null).length,
-    nRupt:sous.filter(x => x.rupture).length, unites};
+  const sur = SUR.dorm ? sold.concat(dorm) : sold;
+  SUR.calc = {sur, sous, a:{sur:surTot(sur), sous:surTot(sous)}, dorm:surTot(dorm), nRupt:sous.filter(x => x.rupture).length, unites};
   for(const k of ['sur', 'sous']){const ok = new Set(SUR.calc[k].map(x => x.id)); SUR.sel[k] = new Set([...SUR.sel[k]].filter(id => ok.has(id) && !SUR.pub[k].has(id)))}
+}
+// un cas enregistré : les listes figées reprennent la même forme que le calcul en direct
+function surViewBuild(cas){
+  const P = cas.params || {}, M = Number(P.mois) || 0, L = cas.lignes || {}, nb = x => x == null ? null : Number(x);
+  const mk = x => {
+    const q = Number(x.q) || 0, s = Number(x.s) || 0, v = Number(x.v) || 0, a = nb(x.a), p = nb(x.p), R = M > 0 && v > 0 ? v / M : 0;
+    return {id:x.i, nom:String(x.n || ''), nn:achNorm(x.n), stock:s, vt:v, R, cov:R > 0 ? s / R : null, qte:q, val:a, valp:p,
+      cu:q > 0 && a != null ? a / q : null, cp:q > 0 && p != null ? p / q : null, dormant:!!x.d, rupture:!!x.r};
+  };
+  const sur = (L.sur || []).map(mk), sous = (L.sous || []).map(mk);
+  SUR.calc = {sur, sous, a:{sur:surTot(sur), sous:surTot(sous)}, dorm:surTot(sur.filter(x => x.dormant)), nRupt:sous.filter(x => x.rupture).length, unites:0};
 }
 function surList(k){
   let a = SUR.calc[k]; const ws = achNorm(SUR.q).split(' ').filter(Boolean);
   if(SUR.q.trim() && ws.length) a = a.filter(x => ws.every(w => x.nn.includes(w)));
-  if(SUR.hideDone) a = a.filter(x => !SUR.pub[k].has(x.id));
+  if(SUR.hideDone && !SUR.view) a = a.filter(x => !SUR.pub[k].has(x.id));
+  if(k === 'sur' && SUR.kind === 'dorm') a = a.filter(x => x.dormant);
+  else if(k === 'sur' && SUR.kind === 'sold') a = a.filter(x => !x.dormant);
   const s = SUR.sort[k], cmp = {
     val:(x, y) => (y.val == null ? -1 : y.val) - (x.val == null ? -1 : x.val) || y.qte - x.qte,
     qte:(x, y) => y.qte - x.qte,
@@ -3643,14 +3686,14 @@ function drawSUR(){
   box.onclick = ev => {const b = ev.target.closest('[data-sur]'); if(b) surAction(b.dataset.sur, b.dataset)};
   box.oninput = ev => {
     const t = ev.target;
-    if(t.id === 'surS' || t.id === 'surO' || t.id === 'surT' || t.id === 'surM'){clearTimeout(surSetApply.t); surSetApply.t = setTimeout(surSetApply, 200)}
-    else if(t.id === 'surQ'){clearTimeout(surRows.t); surRows.t = setTimeout(() => {SUR.q = t.value; SUR.lim[SUR.sub] = 50; surRows()}, 200)}
+    if(t.id === 'surS' || t.id === 'surO' || t.id === 'surT' || t.id === 'surM' || t.id === 'surK'){clearTimeout(surSetApply.t); surSetApply.t = setTimeout(surSetApply, 200)}
+    else if(t.id === 'surQ'){clearTimeout(surRows.t); surRows.t = setTimeout(() => {SUR.q = t.value; SUR.pg[SUR.sub] = 1; surRows()}, 200)}
     else if(t.classList.contains('surq')){
       const k = SUR.sub, id = Number(t.dataset.id), v = t.value === '' ? NaN : Number(t.value), l = SUR.calc[k].find(x => x.id === id);
       SUR.qty[k][id] = t.value === '' ? '' : v;
       if(l){
         t.classList.toggle('ed', !(v === l.qte));
-        const el = t.closest('.sur-it') && t.closest('.sur-it').querySelector('.sur-v b'); if(el) el.textContent = surDA(l.cu != null && Number.isFinite(v) ? v * l.cu : l.val);
+        const el = t.closest('.sur-it') && t.closest('.sur-it').querySelector('.sur-v'); if(el) el.innerHTML = surValHtml(k, l, Number.isFinite(v) ? v : l.qte);
       }
       surSelUpdate();
     }
@@ -3660,137 +3703,214 @@ function drawSUR(){
     if(t.id === 'surFile'){const f = [...(t.files || [])]; t.value = ''; if(f.length) surImportFiles(f)}
     else if(t.id === 'surJ'){SUR.jeu = Number(t.value) || null; SUR.sel.sur.clear(); SUR.sel.sous.clear(); surFetch(false)}
     else if(t.id === 'surD') surSetApply();
-    else if(t.id === 'surSort'){SUR.sort[SUR.sub] = t.value; SUR.lim[SUR.sub] = 50; surRows()}
-    else if(t.id === 'surHide'){SUR.hideDone = t.checked; SUR.lim[SUR.sub] = 50; surRows()}
+    else if(t.id === 'surSort'){SUR.sort[SUR.sub] = t.value; SUR.pg[SUR.sub] = 1; surRows()}
+    else if(t.id === 'surKind'){SUR.kind = t.value; SUR.pg.sur = 1; surRows()}
+    else if(t.id === 'surHide'){SUR.hideDone = t.checked; SUR.pg[SUR.sub] = 1; surRows()}
+    else if(t.classList.contains('surps')){SUR.ps = SUR_PS.includes(Number(t.value)) ? Number(t.value) : 20; SUR.pg = {sur:1, sous:1}; surPrefSet(); surRows()}
     else if(t.classList.contains('surck')){const k = SUR.sub, id = Number(t.dataset.id); if(t.checked) SUR.sel[k].add(id); else SUR.sel[k].delete(id); surSelUpdate()}
   };
-  box.ondragover = ev => {if(surCanImp() && ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes('Files')){ev.preventDefault(); box.classList.add('drop')}};
+  box.ondragover = ev => {if(!SUR.view && surCanImp() && ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes('Files')){ev.preventDefault(); box.classList.add('drop')}};
   box.ondragleave = ev => {if(!box.contains(ev.relatedTarget)) box.classList.remove('drop')};
   box.ondrop = ev => {
     if(!(ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length)) return;
     ev.preventDefault(); box.classList.remove('drop');
+    if(SUR.view) return toast('Revenez d’abord au calcul actuel pour importer des fichiers.');
     if(!surCanImp()) return toast('Votre compte n’a pas le droit d’importer le stock et les ventes.');
     surImportFiles([...ev.dataTransfer.files]);
   };
-  box.innerHTML = hasData ? '<div id="surSumm"></div>' + surFilesHtml() + '<div id="surSet"></div><div id="surRes"></div>' : surFilesHtml();
-  if(hasData){surPaintSum(); surPaintSet(); surPaintRes()}
+  if(SUR.view){
+    box.innerHTML = '<div id="surBan"></div><div id="surSumm"></div><div id="surCas"></div><div id="surRes"></div>';
+    surPaintBan(); surPaintSum(); surCasPaint(); surPaintRes();
+  }else{
+    box.innerHTML = hasData ? '<div id="surSumm"></div>' + surFilesHtml() + '<div id="surSet"></div><div id="surCas"></div><div id="surRes"></div>' : surFilesHtml() + '<div id="surCas"></div>';
+    if(hasData){surPaintSum(); surPaintSet()}
+    surCasPaint();
+    if(hasData) surPaintRes();
+  }
 }
 function surFilesHtml(){
   const d = SUR.d, s = d.stock, j = d.jeu, canImp = surCanImp(), hasData = s.produits > 0 && !!j;
   const sAge = surDays(s.le || s.maj), jAge = j ? surDays(j.created_at) : null;
   const stockLine = s.produits > 0
-    ? `<div class="surf-i"><span class="tag t-ok">✓ Stock</span> <b>${esc(s.fichier || 'Stock actuel')}</b>${sAge != null && sAge >= 7 ? ` <span class="tag t-warn">il y a ${fnum(sAge)} jours</span>` : ''}<br><small class="mut">${fnum(s.produits)} ${plural(s.produits, 'produit', 'produits')} en stock · valeur d’achat ${s.valeur > 0 ? surDA(s.valeur) : 'inconnue (réimportez le fichier de stock)'} · ${esc(achWhen(s.le || s.maj))}${s.par ? ' · ' + esc(s.par) : ''}</small></div>`
+    ? `<div class="surf-i"><span class="tag t-ok">✓ Stock</span> <b>${esc(s.fichier || 'Stock actuel')}</b>${sAge != null && sAge >= 7 ? ` <span class="tag t-warn">il y a ${fnum(sAge)} jours</span>` : ''}<br><small class="mut">${fnum(s.produits)} ${plural(s.produits, 'produit', 'produits')} en stock · valeur d’achat ${s.valeur > 0 ? surDA(s.valeur) : 'inconnue (réimportez le fichier de stock)'}${s.valeur_ppa > 0 ? ' · PPA ' + surDA(s.valeur_ppa) : ''} · ${esc(achWhen(s.le || s.maj))}${s.par ? ' · ' + esc(s.par) : ''}</small></div>`
     : '<div class="surf-i"><span class="tag t-bad">Stock manquant</span> <small class="mut">Importez votre fichier de stock.</small></div>';
   const ventesLine = j
     ? `<div class="surf-i"><span class="tag t-ok">✓ Ventes</span> <b>${esc(j.fichier || 'Ventes')}</b>${jAge != null && jAge >= 60 ? ` <span class="tag t-warn">il y a ${fnum(jAge)} jours</span>` : ''}<br><small class="mut">${j.mensuel ? 'Rotation mensuelle' : `${fnum(j.mois)} mois de ventes${j.debut && j.fin ? ` (${fday(j.debut)} → ${fday(j.fin)})` : ''}`} · ${fnum(j.nb_lignes)} ${plural(j.nb_lignes, 'produit vendu', 'produits vendus')} · ${esc(achWhen(j.created_at))}${j.auteur_nom ? ' · ' + esc(j.auteur_nom) : ''}</small></div>`
     : '<div class="surf-i"><span class="tag t-bad">Ventes manquantes</span> <small class="mut">Importez votre fichier de ventes (par exemple les 12 derniers mois).</small></div>';
   const jeux = d.jeux || [];
   return `<div class="card" id="surFiles"><b>${hasData ? 'Vos fichiers' : 'Pour commencer'}</b>${stockLine}${ventesLine}
-    ${canImp ? '<div class="acts" style="margin-top:.5rem"><button class="pri" data-sur="imp" id="surImp">Importer des fichiers</button><small class="mut">Stock et ventes, ensemble ou séparément — vous pouvez aussi les glisser ici.</small></div><input type="file" id="surFile" multiple hidden accept=".xls,.xlsx,.xlsm,.ods,.csv,.txt,.tsv">'
+    ${canImp ? '<div class="acts" style="margin-top:.5rem"><button class="pri" data-sur="imp" id="surImp">Importer des fichiers</button><small class="mut">Stock et ventes, ensemble ou séparément — vous pouvez aussi les glisser ici. Pour chaque fichier, vous vérifiez les colonnes (nom, quantité, valeurs).</small></div><input type="file" id="surFile" multiple hidden accept=".xls,.xlsx,.xlsm,.ods,.csv,.txt,.tsv">'
       : `<small class="mut">${hasData ? '' : 'Demandez à une personne autorisée d’importer les fichiers. '}L’import demande le droit « Surstock — modifier » (ou « Bons de commande — modifier »).</small>`}
     ${jeux.length > 1 ? `<label>Ventes utilisées pour le calcul<select id="surJ">${jeux.map(x => `<option value="${x.id}"${j && x.id === j.id ? ' selected' : ''}>${esc(achJeuTxt(x))}</option>`).join('')}</select></label>` : ''}
-    <details class="sur-aide"><summary class="mut">Quels fichiers ?</summary><small class="mut">Fichiers Excel (.xls, .xlsx) ou CSV de votre logiciel de gestion : colonnes « Produit », « Nbr. Unités » et, pour les montants en DA, « Valeur Achat ». Le stock et les ventes sont aussi ceux du volet « Bons de commande ».</small></details></div>`;
+    <details class="sur-aide"><summary class="mut">Quels fichiers ?</summary><small class="mut">Fichiers Excel (.xls, .xlsx) ou CSV de votre logiciel de gestion : colonnes « Produit », « Nbr. Unités » (des unités, pas des lots), et pour les montants en DA « Valeur Achat » et « Valeur PPA » (prix de vente). Le stock et les ventes sont aussi ceux du volet « Bons de commande ».</small></details></div>`;
+}
+// la bannière d'un cas enregistré ouvert
+function surPaintBan(){
+  const el = $('#surBan'), v = SUR.view; if(!el || !v) return;
+  const f = [v.params && v.params.stock && v.params.stock.fichier ? 'stock : ' + v.params.stock.fichier : '', v.params && v.params.jeu && v.params.jeu.fichier ? 'ventes : ' + v.params.jeu.fichier : ''].filter(Boolean).join(' · ');
+  el.innerHTML = `<div class="card sur-ban"><b>Cas enregistré : ${esc(v.nom)}</b><br><small class="mut">Étudié le ${esc(fdate(v.created_at))}${v.auteur_nom ? ' par ' + esc(v.auteur_nom) : ''} · les chiffres sont figés : ils ne changent pas si vous importez de nouveaux fichiers.${f ? '<br>' + esc(f) : ''}</small>
+    ${v.note ? `<div style="margin-top:.3rem">${esc(v.note)}</div>` : ''}
+    <small class="mut" style="display:block;margin-top:.3rem">${esc(surSetText())}${surP().keep ? ` · ${fnum(surP().keep)} ${plural(surP().keep, 'unité gardée', 'unités gardées')} par produit` : ''}</small>
+    <div class="acts" style="margin-top:.5rem"><button class="pri" data-sur="casBack" id="surCasBack">Revenir au calcul actuel</button>${v.peut_supprimer ? `<button class="danger" data-sur="casDel" data-id="${v.id}" id="surCasDelV">Supprimer ce cas</button>` : ''}</div></div>`;
+}
+// le stock au total : celui de l'écran, ou celui du cas ouvert
+function surStockInfo(){
+  if(SUR.view){const s = (SUR.view.resume || {}).stock || {}; return {n:Number(s.n) || 0, u:Number(s.u) || 0, va:Number(s.va) || 0, vp:Number(s.vp) || 0}}
+  const s = SUR.d.stock; return {n:Number(s.produits) || 0, u:Math.round(SUR.calc.unites), va:Number(s.valeur) || 0, vp:Number(s.valeur_ppa) || 0};
 }
 function surPaintSum(){
   const el = $('#surSumm'); if(!el || !SUR.calc) return;
-  const c = SUR.calc, s = SUR.d.stock, sv = Number(s.valeur) || 0, k = SUR.sub;
-  const pct = sv > 0 ? Math.round(c.vSur / sv * 100) : null;
+  const c = SUR.calc, st = surStockInfo(), k = SUR.sub, P = surP(), A = c.a.sur, B = c.a.sous;
+  const two = (a, p) => `<span class="sur-2"><span><em>Achat</em><b>${surDA0(a)}</b></span><span><em>PPA</em><b>${surDA0(p)}</b></span></span>`;
+  const pct = st.va > 0 && A.va > 0 ? Math.round(A.va / st.va * 100) : null;
+  const dn = c.sur.filter(x => x.dormant), dt = surTot(dn);
+  const sp = A.sa + B.sa;
   el.innerHTML = `<div class="sur-sum">
-    <div class="sur-t"><small>Stock immobilisé</small><span class="big">${sv > 0 ? surDA(sv) : '—'}</span><small>${fnum(s.produits)} ${plural(s.produits, 'produit', 'produits')} · ${fnum(Math.round(c.unites))} unités</small></div>
-    <button class="sur-t sur${k === 'sur' ? ' on' : ''}" data-sur="sub" data-k="sur" id="surTSur"><small>En surstock</small><span class="big">${surDA(c.vSur)}</span><small>${fnum(c.sur.length)} ${plural(c.sur.length, 'produit', 'produits')}${pct != null ? ` · ${pct} % du stock` : ''}</small></button>
-    <button class="sur-t sous${k === 'sous' ? ' on' : ''}" data-sur="sub" data-k="sous" id="surTSous"><small>En sous-stock</small><span class="big">${surDA(c.vSous)}</span><small>${fnum(c.sous.length)} ${plural(c.sous.length, 'produit', 'produits')} à réapprovisionner${c.nRupt ? ` · dont ${fnum(c.nRupt)} en rupture` : ''}</small></button></div>
-    <small class="mut">Montants au prix d’achat. Le sous-stock chiffre ce qu’il faut commander pour revenir à ${fnum(Math.max(SUR.t, SUR.o))} mois de ventes.${c.spSur + c.spSous ? ` Prix inconnu pour ${fnum(c.spSur + c.spSous)} ${plural(c.spSur + c.spSous, 'produit', 'produits')} (non chiffrés).` : ''}${sv > 0 ? '' : ' Les montants en DA apparaîtront après l’import d’un stock contenant la colonne « Valeur Achat ».'}</small>`;
+    <div class="sur-t"><small>Stock immobilisé</small>${two(st.va, st.vp)}<small>${fnum(st.n)} ${plural(st.n, 'produit', 'produits')}${st.u ? ' · ' + fnum(st.u) + ' unités' : ''}</small></div>
+    <button class="sur-t sur${k === 'sur' ? ' on' : ''}" data-sur="sub" data-k="sur" id="surTSur"><small>En surstock</small>${two(A.va, A.vp)}<small>${fnum(A.n)} ${plural(A.n, 'produit', 'produits')}${pct != null ? ` · ${pct} % du stock` : ''}${dn.length ? `<br>dont ${fnum(dn.length)} jamais ${plural(dn.length, 'vendu', 'vendus')} (${surDA(dt.va)})` : ''}</small></button>
+    <button class="sur-t sous${k === 'sous' ? ' on' : ''}" data-sur="sub" data-k="sous" id="surTSous"><small>En sous-stock</small>${two(B.va, B.vp)}<small>${fnum(B.n)} ${plural(B.n, 'produit', 'produits')} à réapprovisionner${c.nRupt ? ` · dont ${fnum(c.nRupt)} en rupture` : ''}</small></button></div>
+    <small class="mut">Achat = prix d’achat · PPA = prix de vente public. Le sous-stock chiffre ce qu’il faut commander pour revenir à ${fnum(Math.max(P.t, P.o))} mois de ventes.${sp ? ` Prix d’achat inconnu pour ${fnum(sp)} ${plural(sp, 'produit', 'produits')} (non chiffrés).` : ''}${st.va > 0 ? '' : ' Les montants apparaîtront après l’import d’un stock contenant la colonne « Valeur Achat ».'}${st.vp > 0 ? '' : ' Les montants PPA apparaîtront après l’import d’un stock contenant la colonne « Valeur PPA ».'}</small>`;
 }
-const surSetText = () => `Surstock au-delà de ${fnum(SUR.s)} mois · sous-stock sous ${fnum(SUR.o)} mois`;
+const surSetText = () => `Surstock au-delà de ${fnum(surP().s)} mois · sous-stock sous ${fnum(surP().o)} mois`;
+// ce que représente l'option « jamais vendus » avec les chiffres du moment, pour qu'elle ne change pas les résultats sans explication
+function surDormText(){
+  const c = SUR.calc; if(!c) return '';
+  const g = c.dorm, st = surStockInfo(), pct = st.va > 0 && g.va > 0 ? Math.round(g.va / st.va * 100) : null;
+  if(!g.n) return 'Aucun produit en stock n’est resté sans vente sur la période : cette option ne change rien pour le moment.';
+  return `Concerne <b>${fnum(g.n)}</b> ${plural(g.n, 'produit', 'produits')} (${fnum(g.u)} unités) : <b>${surDA(g.va)}</b> d’achat · <b>${surDA(g.vp)}</b> PPA${pct != null ? ` · ${pct} % de la valeur du stock` : ''}. ${SUR.dorm ? 'Ils sont comptés dans le surstock.' : 'Ils ne sont pas comptés dans le surstock.'}<br>Attention : un produit arrivé récemment en stock, ou écrit autrement dans le fichier des ventes, apparaît ici à tort.`;
+}
+const surExText = () => {
+  const R = 10, f = x => fnum(Math.round(x * 10) / 10), T = Math.max(SUR.t, SUR.o);
+  return `Exemple : un produit vendu ${R} par mois est en surstock au-delà de ${f(SUR.s * R)} unités${SUR.o > 0 ? `, en sous-stock sous ${f(SUR.o * R)} unités, et on en prend pour arriver à ${f(T * R)} unités` : ''}.`;
+};
 function surPaintSet(){
   const el = $('#surSet'); if(!el) return;
   el.innerHTML = `<details class="card sur-set" id="surSetD"${SUR.open ? ' open' : ''}><summary><b>Réglages du calcul</b> <small class="mut" id="surSetTxt">${esc(surSetText())}</small></summary>
     <div class="sur-sent">Un produit est en <b>surstock</b> quand son stock dépasse <input id="surS" type="number" min="0.5" max="60" step="0.5" inputmode="decimal" value="${esc(SUR.s)}" aria-label="Mois de ventes du surstock"> mois de ventes.</div>
     <div class="sur-sent">Il est en <b>sous-stock</b> quand son stock couvre moins de <input id="surO" type="number" min="0" max="24" step="0.5" inputmode="decimal" value="${esc(SUR.o)}" aria-label="Mois de ventes du sous-stock"> mois de ventes (0 : pas de liste).</div>
-    <div class="sur-sent">Pour réapprovisionner, je vise <input id="surT" type="number" min="0.5" max="24" step="0.5" inputmode="decimal" value="${esc(SUR.t)}" aria-label="Stock visé en mois"> mois de ventes.</div>
-    <div class="sur-sent">Ignorer les produits vendus moins de <input id="surM" type="number" min="0" max="1000" step="1" inputmode="numeric" value="${esc(SUR.mn)}" aria-label="Ventes minimales"> fois sur la période (sous-stock).</div>
+    <div class="sur-sent">Pour réapprovisionner, je vise <input id="surT" type="number" min="0.5" max="24" step="0.5" inputmode="decimal" value="${esc(SUR.t)}" aria-label="Stock visé en mois"> mois de ventes (entre le sous-stock et le surstock).</div>
+    <div class="sur-sent">Sous-stock : ignorer les produits dont les ventes sur la période sont inférieures à <input id="surM" type="number" min="0" max="1000" step="1" inputmode="numeric" value="${esc(SUR.mn)}" aria-label="Ventes minimales"> unités.</div>
+    <div class="sur-sent">Surstock : garder au moins <input id="surK" type="number" min="0" max="1000" step="1" inputmode="numeric" value="${esc(SUR.keep)}" aria-label="Unités à garder par produit"> unité(s) de chaque produit (elles ne comptent jamais en trop).</div>
     <label class="fopt"><input type="checkbox" id="surD"${SUR.dorm ? ' checked' : ''}><span>Compter comme surstock les produits en stock jamais vendus sur la période</span></label>
+    <small class="mut" id="surDormI">${surDormText()}</small>
     <small class="t-bad" id="surSetE" role="alert"></small>
-    <small class="mut">Ventes par mois = ventes de la période ÷ nombre de mois. Quantité en trop = stock − (seuil du surstock × ventes par mois). Quantité à prendre = (stock visé × ventes par mois) − stock. Les réglages sont gardés sur cet appareil.</small>
+    <small class="mut" id="surEx">${esc(surExText())}</small>
+    <small class="mut">Ventes par mois = ventes de la période ÷ nombre de mois. Quantité en trop = stock − (seuil du surstock × ventes par mois), sans descendre sous les unités gardées. Quantité à prendre = (stock visé × ventes par mois) − stock. Les réglages sont gardés sur cet appareil.</small>
     <div class="acts"><button data-sur="reset" id="surReset">Réglages d’origine</button></div></details>`;
 }
 function surSetApply(){
   const n = id => {const e = $(id); return !e || e.value === '' ? NaN : Number(e.value)};
-  const s = n('#surS'), o = n('#surO'), t = n('#surT'), m = n('#surM'), er = $('#surSetE'); let bad = '';
+  const s = n('#surS'), o = n('#surO'), t = n('#surT'), m = n('#surM'), kp = n('#surK'), er = $('#surSetE'); let bad = '';
   if(!(s >= 0.5 && s <= 60)) bad = 'Surstock : entre 0,5 et 60 mois.';
   else if(!(o >= 0 && o <= 24)) bad = 'Sous-stock : entre 0 et 24 mois (0 : pas de liste).';
   else if(o > s) bad = 'Le seuil du sous-stock ne peut pas dépasser celui du surstock.';
   else if(!(t >= 0.5 && t <= 24)) bad = 'Stock visé : entre 0,5 et 24 mois.';
+  else if(o > 0 && t < o) bad = `Le stock visé (${fnum(t)} mois) doit être au moins égal au seuil du sous-stock (${fnum(o)} mois), sinon le produit resterait en sous-stock après la commande.`;
+  else if(t > s) bad = `Le stock visé (${fnum(t)} mois) ne peut pas dépasser le seuil du surstock (${fnum(s)} mois), sinon la commande créerait du surstock.`;
   else if(!(m >= 0 && m <= 1000)) bad = 'Ventes minimales : un nombre de 0 à 1000.';
+  else if(!(Number.isInteger(kp) && kp >= 0 && kp <= 1000)) bad = 'Unités à garder : un nombre entier de 0 à 1000.';
   if(er) er.textContent = bad;
   if(bad) return;
-  Object.assign(SUR, {s, o, t, mn:m, dorm:!!$('#surD').checked}); surPrefSet();
+  Object.assign(SUR, {s, o, t, mn:m, keep:kp, dorm:!!$('#surD').checked}); surPrefSet();
   const tx = $('#surSetTxt'); if(tx) tx.textContent = surSetText();
-  SUR.lim = {sur:50, sous:50}; surCalc(); surPaintSum(); surPaintRes();
+  SUR.pg = {sur:1, sous:1}; surCalc(); surPaintSum(); surPaintRes();
+  const di = $('#surDormI'); if(di) di.innerHTML = surDormText();
+  const ex = $('#surEx'); if(ex) ex.textContent = surExText();
 }
 function surPaintRes(){
   const el = $('#surRes'); if(!el || !SUR.calc) return;
-  const c = SUR.calc, k = SUR.sub, canPub = can('surstock', 'ajouter') && can('echanges', 'ajouter') && echOn() && !isPoste();
-  const why = canPub ? '' : !echOn() ? 'Le volet « Échanges » est désactivé.' : 'Votre compte ne peut pas publier dans Échanges.';
-  const sorts = [['val', 'Montant en DA'], ['qte', 'Quantité'], ['couv', k === 'sur' ? 'Couverture (la plus longue)' : 'Couverture (la plus courte)'], ['nom', 'Nom A → Z']];
+  const c = SUR.calc, k = SUR.sub, ro = !!SUR.view, canPub = !ro && can('surstock', 'ajouter') && can('echanges', 'ajouter') && echOn() && !isPoste();
+  const why = ro ? 'Cas enregistré : les listes sont figées (la publication dans Échanges se fait depuis le calcul actuel).' : canPub ? '' : !echOn() ? 'Le volet « Échanges » est désactivé.' : 'Votre compte ne peut pas publier dans Échanges.';
+  const sorts = [['val', 'Achat (DA)'], ['qte', 'Quantité'], ['couv', k === 'sur' ? 'Couverture (la plus longue)' : 'Couverture (la plus courte)'], ['nom', 'Nom A → Z']];
+  const kinds = [['all', 'Tous'], ['dorm', 'Jamais vendus'], ['sold', 'Vendus']];
+  const hasDorm = c.sur.some(x => x.dormant);
+  if(!hasDorm) SUR.kind = 'all';
   el.innerHTML = `<div class="row" id="surSub">${[['sur', `Surstock (${fnum(c.sur.length)})`], ['sous', `Sous-stock (${fnum(c.sous.length)})`]].map(([x, l]) => `<button data-sur="sub" data-k="${x}"${k === x ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
-    ${SUR.done ? `<div class="card t-ok"><b>${fnum(SUR.done)} ${plural(SUR.done, 'publication créée', 'publications créées')} dans Échanges.</b> <button data-sur="goEch" id="surGoEch">Voir les Échanges</button></div>` : ''}
+    ${SUR.done && !ro ? `<div class="card t-ok"><b>${fnum(SUR.done)} ${plural(SUR.done, 'publication créée', 'publications créées')} dans Échanges.</b> <button data-sur="goEch" id="surGoEch">Voir les Échanges</button></div>` : ''}
     <div class="card"><div id="surSub2" class="mut"></div>
       <div class="row"><label style="flex:2 1 9rem">Rechercher<input id="surQ" type="search" value="${esc(SUR.q)}" maxlength="60" placeholder="Nom du produit…"></label>
-        <label style="flex:1 1 8rem">Trier par<select id="surSort">${sorts.map(([v, l]) => `<option value="${v}"${SUR.sort[k] === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
-      ${SUR.pub[k].size ? `<label class="fopt"><input type="checkbox" id="surHide"${SUR.hideDone ? ' checked' : ''}><span>Masquer les produits déjà publiés dans Échanges</span></label>` : ''}
-      <div class="acts"><button data-sur="selall" id="surSelAll">Tout cocher</button><button data-sur="selnone" id="surSelNone">Tout décocher</button>
-        ${canPub ? '<button class="pri" data-sur="pub" id="surPub">Publier dans Échanges</button>' : ''}<button data-sur="xls" id="surXls">Exporter Excel</button></div>
+        <label style="flex:1 1 8rem">Trier par<select id="surSort">${sorts.map(([v, l]) => `<option value="${v}"${SUR.sort[k] === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+        ${k === 'sur' && hasDorm ? `<label style="flex:1 1 8rem">Afficher<select id="surKind">${kinds.map(([v, l]) => `<option value="${v}"${SUR.kind === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}</div>
+      ${!ro && SUR.pub[k].size ? `<label class="fopt"><input type="checkbox" id="surHide"${SUR.hideDone ? ' checked' : ''}><span>Masquer les produits déjà publiés dans Échanges</span></label>` : ''}
+      <div class="acts">${ro ? '' : '<button data-sur="selall" id="surSelAll">Tout cocher</button><button data-sur="selnone" id="surSelNone">Tout décocher</button>'}
+        ${canPub ? '<button class="pri" data-sur="pub" id="surPub">Publier dans Échanges</button>' : ''}<button data-sur="xls" id="surXls">Exporter Excel</button>${surCanSave() && SUR.cas !== false ? '<button data-sur="casSave" id="surCasSave">Enregistrer ce cas</button>' : ''}</div>
       ${why ? `<small class="mut">${esc(why)}</small>` : ''}<div><small class="mut" id="surSelInfo"></small></div>
-      <div id="surRows" class="sur-list"></div><div id="surMore" class="acts"></div></div>`;
+      <div id="surPgT"></div><div id="surRows" class="sur-list"></div><div id="surPgB"></div></div>`;
   surRows();
+}
+function surPager(n, pg, pages){
+  if(n <= SUR_PS[0]) return '';
+  const ps = SUR.ps, a = (pg - 1) * ps + 1, b = Math.min(n, pg * ps);
+  const btn = (d, lab, off, t) => `<button data-sur="pg" data-d="${d}"${off ? ' disabled' : ''} aria-label="${t}">${lab}</button>`;
+  return `<div class="sur-pg"><small class="mut">${fnum(a)}–${fnum(b)} sur ${fnum(n)}</small>
+    <label class="sur-ps"><small>Par page</small><select class="surps" aria-label="Produits par page">${SUR_PS.map(x => `<option value="${x}"${x === ps ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
+    ${pages > 1 ? `<span class="sur-pb">${btn('first', '«', pg === 1, 'Première page')}${btn('prev', '‹ Précédent', pg === 1, 'Page précédente')}<span class="sur-pn">Page <b>${pg}</b> / ${pages}</span>${btn('next', 'Suivant ›', pg === pages, 'Page suivante')}${btn('last', '»', pg === pages, 'Dernière page')}</span>` : ''}</div>`;
 }
 function surRows(){
   const body = $('#surRows'); if(!body || !SUR.calc) return;
-  const k = SUR.sub, c = SUR.calc, all = c[k], rows = surList(k), lim = SUR.lim[k], shown = rows.slice(0, lim);
-  const n = all.length, u = k === 'sur' ? c.uSur : c.uSous, v = k === 'sur' ? c.vSur : c.vSous, sp = k === 'sur' ? c.spSur : c.spSous;
+  const k = SUR.sub, c = SUR.calc, P = surP(), all = c[k], rows = surList(k), ps = SUR.ps, pages = Math.max(1, Math.ceil(rows.length / ps));
+  SUR.pg[k] = Math.min(Math.max(1, SUR.pg[k] || 1), pages);
+  const pg = SUR.pg[k], shown = rows.slice((pg - 1) * ps, pg * ps), T = c.a[k], n = T.n;
   const inf = $('#surSub2');
   if(inf) inf.innerHTML = n
-    ? `<b>${fnum(n)}</b> ${plural(n, 'produit', 'produits')} · <b>${fnum(u)}</b> ${plural(u, 'unité', 'unités')} ${k === 'sur' ? 'en trop' : 'à prendre'}${v > 0 ? ` · <b>${surDA(v)}</b>${sp ? ' (partiel)' : ''}` : ''}<br><small>${k === 'sur'
-        ? `Quantité en trop = stock − ${fnum(SUR.s)} mois de ventes${SUR.dorm ? ' (un produit jamais vendu : tout son stock)' : ''}.`
-        : `Quantité à prendre = ${fnum(Math.max(SUR.t, SUR.o))} mois de ventes − stock actuel. Produits dont le stock couvre moins de ${fnum(SUR.o)} mois.`}</small>`
-    : (k === 'sous' && !(SUR.o > 0) ? 'Seuil du sous-stock à 0 : aucune liste.' : 'Aucun produit avec ces réglages.');
+    ? `<b>${fnum(n)}</b> ${plural(n, 'produit', 'produits')} · <b>${fnum(T.u)}</b> ${plural(T.u, 'unité', 'unités')} ${k === 'sur' ? 'en trop' : 'à prendre'}${T.va > 0 ? ` · achat <b>${surDA(T.va)}</b>${T.sa ? ' (partiel)' : ''}` : ''}${T.vp > 0 ? ` · PPA <b>${surDA(T.vp)}</b>${T.sp ? ' (partiel)' : ''}` : ''}<br><small>${k === 'sur'
+        ? `Quantité en trop = stock − ${fnum(P.s)} mois de ventes${P.keep ? ` (au moins ${fnum(P.keep)} ${plural(P.keep, 'unité gardée', 'unités gardées')})` : ''}${P.dorm ? ` ; un produit jamais vendu : tout son stock${P.keep ? ' sauf les unités gardées' : ''}` : ''}.`
+        : `Quantité à prendre = ${fnum(Math.max(P.t, P.o))} mois de ventes − stock actuel. Produits dont le stock couvre moins de ${fnum(P.o)} mois.`}</small>`
+    : (k === 'sous' && !(P.o > 0) ? 'Seuil du sous-stock à 0 : aucune liste.' : 'Aucun produit avec ces réglages.');
   body.innerHTML = shown.length ? shown.map(l => surItem(k, l)).join('') : `<div class="mut" style="padding:.6rem 0">${all.length ? 'Aucun produit ne correspond.' : 'Aucun produit.'}</div>`;
-  const more = $('#surMore');
-  if(more) more.innerHTML = rows.length > lim ? `<button data-sur="more" id="surMoreB">Afficher ${fnum(Math.min(50, rows.length - lim))} de plus (reste ${fnum(rows.length - lim)})</button>` : (rows.length > 50 ? `<small class="mut">${fnum(rows.length)} produits affichés.</small>` : '');
+  const bar = surPager(rows.length, pg, pages), t = $('#surPgT'), b = $('#surPgB');
+  if(t) t.innerHTML = bar; if(b) b.innerHTML = bar;
   surSelUpdate();
 }
+function surValHtml(k, l, Q){
+  const a = l.cu != null ? Q * l.cu : null, p = l.cp != null ? Q * l.cp : null;
+  return `Achat <b>${surDA(a)}</b> · PPA <b>${surDA(p)}</b> ${k === 'sur' ? 'immobilisés en trop' : 'à commander'}`;
+}
 function surItem(k, l){
-  const id = l.id, pub = SUR.pub[k].has(id), on = SUR.sel[k].has(id) && !pub, raw = SUR.qty[k][id], q = raw === undefined ? l.qte : raw, ed = !(Number(q) === l.qte && q !== '');
-  const Q = q !== '' && Number.isFinite(Number(q)) ? Number(q) : l.qte, val = l.cu != null ? Q * l.cu : null;
+  const ro = !!SUR.view, id = l.id, pub = !ro && SUR.pub[k].has(id), on = !ro && SUR.sel[k].has(id) && !pub, raw = SUR.qty[k][id], q = ro || raw === undefined ? l.qte : raw, ed = !ro && !(Number(q) === l.qte && q !== '');
+  const Q = q !== '' && Number.isFinite(Number(q)) ? Number(q) : l.qte;
   const tags = [l.rupture ? '<span class="tag t-bad">Rupture</span>' : '', l.dormant ? '<span class="tag t-gray">Jamais vendu</span>' : '', pub ? '<span class="tag t-info">Déjà publié</span>' : ''].filter(Boolean).join(' ');
-  return `<div class="sur-it${pub ? ' off' : ''}" data-id="${id}">
-    <input type="checkbox" class="surck" data-id="${id}"${on ? ' checked' : ''}${pub ? ' disabled' : ''} aria-label="Choisir : ${esc(l.nom)}">
+  return `<div class="sur-it${pub ? ' off' : ''}${ro ? ' ro' : ''}" data-id="${id}">
+    ${ro ? '<span></span>' : `<input type="checkbox" class="surck" data-id="${id}"${on ? ' checked' : ''}${pub ? ' disabled' : ''} aria-label="Choisir : ${esc(l.nom)}">`}
     <div class="sur-b"><div class="sur-n"><b>${esc(l.nom)}</b>${tags ? ' ' + tags : ''}</div>
       <div class="sur-m"><span>Stock <b>${fnum(l.stock)}</b></span><span>Ventes <b>${l.R > 0 ? fnum(Math.round(l.R * 10) / 10) + '/mois' : 'aucune'}</b></span><span>Couvre <b>${surCouv(l.cov)}</b></span></div>
-      <div class="sur-v"><b>${surDA(val)}</b> ${k === 'sur' ? 'immobilisés en trop' : 'à commander'}</div></div>
-    <label class="sur-q"><small>${k === 'sur' ? 'En trop' : 'À prendre'}</small><input class="achq surq${ed ? ' ed' : ''}" type="number" min="1" max="1000000" step="1" inputmode="numeric" value="${esc(q)}" data-id="${id}" aria-label="Quantité : ${esc(l.nom)}"></label></div>`;
+      <div class="sur-v">${surValHtml(k, l, Q)}</div></div>
+    <label class="sur-q"><small>${k === 'sur' ? 'En trop' : 'À prendre'}</small>${ro ? `<b class="sur-qn">${fnum(l.qte)}</b>` : `<input class="achq surq${ed ? ' ed' : ''}" type="number" min="1" max="1000000" step="1" inputmode="numeric" value="${esc(q)}" data-id="${id}" aria-label="Quantité : ${esc(l.nom)}">`}</label></div>`;
 }
 function surSelUpdate(){
   const k = SUR.sub; if(!SUR.calc) return;
-  const sel = SUR.calc[k].filter(l => SUR.sel[k].has(l.id) && !SUR.pub[k].has(l.id)), b = $('#surPub');
+  const sel = SUR.view ? [] : SUR.calc[k].filter(l => SUR.sel[k].has(l.id) && !SUR.pub[k].has(l.id)), b = $('#surPub');
   if(b){b.textContent = sel.length ? `Publier dans Échanges (${sel.length})` : 'Publier dans Échanges'; b.disabled = SUR.busy}
   const inf = $('#surSelInfo');
-  if(inf){const v = sel.reduce((t, l) => {const raw = SUR.qty[k][l.id], Q = raw === undefined || raw === '' || !Number.isFinite(Number(raw)) ? l.qte : Number(raw); return t + (l.cu != null ? Q * l.cu : 0)}, 0); inf.textContent = sel.length ? `${fnum(sel.length)} ${plural(sel.length, 'produit coché', 'produits cochés')}${v > 0 ? ' · ' + surDA(v) : ''}` : ''}
+  if(inf){
+    const qq = l => {const raw = SUR.qty[k][l.id]; return raw === undefined || raw === '' || !Number.isFinite(Number(raw)) ? l.qte : Number(raw)};
+    const va = sel.reduce((t, l) => t + (l.cu != null ? qq(l) * l.cu : 0), 0), vp = sel.reduce((t, l) => t + (l.cp != null ? qq(l) * l.cp : 0), 0);
+    inf.textContent = sel.length ? `${fnum(sel.length)} ${plural(sel.length, 'produit coché', 'produits cochés')}${va > 0 ? ' · achat ' + surDA(va) : ''}${vp > 0 ? ' · PPA ' + surDA(vp) : ''}` : '';
+  }
 }
 
 /* ----- Actions ----- */
 async function surAction(a, ds){
   if(a === 'sub'){if(SUR.sub === (ds.k === 'sous' ? 'sous' : 'sur')) return; SUR.sub = ds.k === 'sous' ? 'sous' : 'sur'; SUR.q = ''; surPaintSum(); return surPaintRes()}
-  if(a === 'more'){SUR.lim[SUR.sub] += 50; return surRows()}
+  if(a === 'pg'){
+    const k = SUR.sub, pages = Math.max(1, Math.ceil(surList(k).length / SUR.ps)), cur = SUR.pg[k] || 1;
+    SUR.pg[k] = ds.d === 'first' ? 1 : ds.d === 'last' ? pages : ds.d === 'prev' ? Math.max(1, cur - 1) : Math.min(pages, cur + 1);
+    surRows(); const top = $('#surSub2'); if(top && top.getBoundingClientRect().top < 0) top.scrollIntoView({block:'start'});
+    return;
+  }
   if(a === 'selall'){const k = SUR.sub; surList(k).filter(l => !SUR.pub[k].has(l.id)).forEach(l => SUR.sel[k].add(l.id)); return surRows()}
   if(a === 'selnone'){SUR.sel[SUR.sub].clear(); return surRows()}
-  if(a === 'reset'){Object.assign(SUR, SUR_DEF); surPrefSet(); SUR.open = true; surPaintSet(); SUR.lim = {sur:50, sous:50}; surCalc(); surPaintSum(); return surPaintRes()}
+  if(a === 'reset'){Object.assign(SUR, SUR_DEF); surPrefSet(); SUR.open = true; SUR.pg = {sur:1, sous:1}; surPaintSet(); surCalc(); surPaintSum(); surPaintRes(); const di = $('#surDormI'); if(di) di.innerHTML = surDormText(); return}
   if(a === 'pub') return surPublish();
   if(a === 'xls') return surExport();
   if(a === 'imp'){const f = $('#surFile'); if(f) f.click(); return}
   if(a === 'goEch'){tab = 'echanges'; return render()}
+  if(a === 'casSave') return surCasSave();
+  if(a === 'casOpen') return surCasOpen(Number(ds.id));
+  if(a === 'casBack') return surCasBack();
+  if(a === 'casDel') return surCasDel(Number(ds.id));
 }
+
 async function surPublish(){
   if(SUR.busy || !SUR.calc) return;
   const k = SUR.sub, need = k === 'sous';
@@ -3829,16 +3949,18 @@ async function surPublish(){
 }
 async function surExport(){
   if(!SUR.calc) return;
-  const c = SUR.calc, d = SUR.d, j = d.jeu, head = k => ['Produit', 'Stock', 'Ventes sur la période', 'Ventes par mois', 'Couvre (mois)', k === 'sur' ? 'Quantité en trop' : 'Quantité à prendre', 'Montant (DA, prix d’achat)', 'Remarque'];
-  const rows = k => [...c[k]].sort((x, y) => (y.val == null ? -1 : y.val) - (x.val == null ? -1 : x.val) || y.qte - x.qte).map(l => [l.nom, l.stock, l.vt, Math.round(l.R * 100) / 100, l.cov == null ? '' : Math.round(l.cov * 10) / 10, l.qte, l.val == null ? '' : Math.round(l.val), l.rupture ? 'Rupture' : l.dormant ? 'Jamais vendu' : '']);
-  const info = j ? `${j.mensuel ? 'Rotation mensuelle' : fnum(j.mois) + ' mois de ventes'}${j.fichier ? ' (' + j.fichier + ')' : ''}` : '';
-  const A = [[`Surstock : stock supérieur à ${fnum(SUR.s)} mois de ventes — ${surDA(c.vSur)}`], [info], [], head('sur'), ...rows('sur')];
-  const B = [[`Sous-stock : stock inférieur à ${fnum(SUR.o)} mois de ventes, objectif ${fnum(Math.max(SUR.t, SUR.o))} mois — ${surDA(c.vSous)}`], [info], [], head('sous'), ...rows('sous')];
-  const name = 'Surstock-sous-stock-' + todayDZ();
+  const c = SUR.calc, P = surP(), v = SUR.view, j = v ? (v.params || {}).jeu : SUR.d.jeu;
+  const head = k => ['Produit', 'Stock', 'Ventes sur la période', 'Ventes par mois', 'Couvre (mois)', k === 'sur' ? 'Quantité en trop' : 'Quantité à prendre', 'Valeur d’achat (DA)', 'Valeur PPA (DA)', 'Remarque'];
+  const rows = k => [...c[k]].sort((x, y) => (y.val == null ? -1 : y.val) - (x.val == null ? -1 : x.val) || y.qte - x.qte).map(l => [l.nom, l.stock, l.vt, Math.round(l.R * 100) / 100, l.cov == null ? '' : Math.round(l.cov * 10) / 10, l.qte, l.val == null ? '' : Math.round(l.val), l.valp == null ? '' : Math.round(l.valp), l.rupture ? 'Rupture' : l.dormant ? 'Jamais vendu' : '']);
+  const info = (v ? `Cas enregistré « ${v.nom} » du ${fdate(v.created_at)} · ` : '') + (j ? `${j.mensuel ? 'Rotation mensuelle' : fnum(j.mois) + ' mois de ventes'}${j.fichier ? ' (' + j.fichier + ')' : ''}` : '');
+  const tt = t => `achat ${surDA(t.va)} · PPA ${surDA(t.vp)}`;
+  const A = [[`Surstock : stock supérieur à ${fnum(P.s)} mois de ventes${P.keep ? `, ${fnum(P.keep)} ${plural(P.keep, 'unité gardée', 'unités gardées')} par produit` : ''} — ${tt(c.a.sur)}`], [info], [], head('sur'), ...rows('sur')];
+  const B = [[`Sous-stock : stock inférieur à ${fnum(P.o)} mois de ventes, objectif ${fnum(Math.max(P.t, P.o))} mois — ${tt(c.a.sous)}`], [info], [], head('sous'), ...rows('sous')];
+  const name = 'Surstock-sous-stock-' + todayDZ() + (v ? '-cas' : '');
   let X = null; try{X = await achXlsx()}catch(_){}
   if(X){
     const wb = X.utils.book_new();
-    [[A, 'Surstock'], [B, 'Sous-stock']].forEach(([aoa, n]) => {const ws = X.utils.aoa_to_sheet(aoa); ws['!cols'] = [{wch:55}, {wch:9}, {wch:12}, {wch:11}, {wch:11}, {wch:12}, {wch:16}, {wch:14}]; X.utils.book_append_sheet(wb, ws, n)});
+    [[A, 'Surstock'], [B, 'Sous-stock']].forEach(([aoa, n]) => {const ws = X.utils.aoa_to_sheet(aoa); ws['!cols'] = [{wch:55}, {wch:9}, {wch:12}, {wch:11}, {wch:11}, {wch:12}, {wch:16}, {wch:16}, {wch:14}]; X.utils.book_append_sheet(wb, ws, n)});
     X.writeFile(wb, name + '.xlsx');
     return toast('Listes exportées en Excel.');
   }
@@ -3847,7 +3969,84 @@ async function surExport(){
   toast('Excel indisponible : les listes ont été exportées au format CSV (ouvrable avec Excel).');
 }
 
-/* ----- Import : un ou deux fichiers, reconnus automatiquement ----- */
+/* ----- Les cas enregistrés ----- */
+async function surCasFetch(){
+  const {data, error} = await db.rpc('surstock_cas_liste');
+  if(tab !== 'surstock') return;
+  SUR.cas = error || !data || !data.ok ? false : (data.cas || []);
+  surCasPaint();
+  if($('#surRes') && !SUR.view) surPaintRes();
+}
+function surCasPaint(){
+  const el = $('#surCas'); if(!el) return;
+  const a = SUR.cas;
+  if(!a || !a.length){el.innerHTML = ''; return}
+  el.innerHTML = `<details class="card sur-cas" id="surCasD"${SUR.casOpen || SUR.view ? ' open' : ''}><summary><b>Cas enregistrés</b> <small class="mut">${fnum(a.length)} ${plural(a.length, 'cas', 'cas')}</small></summary>
+    ${a.map(x => {
+      const r = x.resume || {}, s = r.sur || {}, o = r.sous || {};
+      return `<div class="surc-i${SUR.view && SUR.view.id === x.id ? ' on' : ''}" data-id="${x.id}"><div class="surc-b"><b>${esc(x.nom)}</b><br><small class="mut">${esc(fdate(x.created_at))}${x.auteur_nom ? ' · ' + esc(x.auteur_nom) : ''} · surstock ${fnum(s.n || 0)} (${surDA(s.va)}) · sous-stock ${fnum(o.n || 0)} (${surDA(o.va)})</small>${x.note ? `<br><small>${esc(x.note)}</small>` : ''}</div>
+        <div class="acts"><button data-sur="casOpen" data-id="${x.id}">Ouvrir</button>${x.peut_supprimer ? `<button class="danger" data-sur="casDel" data-id="${x.id}">Supprimer</button>` : ''}</div></div>`;
+    }).join('')}</details>`;
+}
+async function surCasSave(){
+  if(SUR.view || !SUR.calc || SUR.busy) return;
+  if(!surCanSave()) return toast(SURERR.pas_de_droit);
+  const c = SUR.calc, d = SUR.d, j = d.jeu, st = surStockInfo(), r2 = x => Math.round(x * 100) / 100;
+  const v = await askForm({title:'Enregistrer ce cas', ok:'Enregistrer', fields:[
+    {k:'_i', type:'sep', label:'Ce qui sera gardé', hint:`Les réglages, les chiffres et les deux listes (${fnum(c.sur.length)} en surstock, ${fnum(c.sous.length)} en sous-stock) tels qu’ils sont maintenant. Vous pourrez les rouvrir ou les supprimer plus tard.`},
+    {k:'nom', label:'Nom du cas', type:'text', req:true, max:80, value:`Cas du ${fday(todayDZ())} — surstock au-delà de ${fnum(SUR.s)} mois`},
+    {k:'note', label:'Note (facultatif)', type:'textarea', max:400}]});
+  if(!v) return;
+  const lines = a => a.map(l => {const o = {i:l.id, n:l.nom, s:l.stock, v:l.vt, q:l.qte}; if(l.val != null) o.a = r2(l.val); if(l.valp != null) o.p = r2(l.valp); if(l.dormant) o.d = 1; if(l.rupture) o.r = 1; return o});
+  const tt = t => ({n:t.n, u:t.u, va:r2(t.va), vp:r2(t.vp)});
+  const params = {s:SUR.s, o:SUR.o, t:SUR.t, mn:SUR.mn, keep:SUR.keep, dorm:SUR.dorm, mois:j ? Number(j.mois) : 0,
+    jeu:j ? {id:j.id, fichier:j.fichier || null, mois:Number(j.mois), debut:j.debut || null, fin:j.fin || null, mensuel:!!j.mensuel} : null,
+    stock:{fichier:d.stock.fichier || null, le:d.stock.le || d.stock.maj || null}};
+  const resume = {stock:{n:st.n, u:st.u, va:r2(st.va), vp:r2(st.vp)}, sur:tt(c.a.sur), sous:{...tt(c.a.sous), rupt:c.nRupt}, dorm:tt(c.dorm)};
+  SUR.busy = true;
+  let res;
+  try{res = await db.rpc('surstock_cas_enregistrer', {p_nom:v.nom, p_note:v.note, p_params:params, p_resume:resume, p_lignes:{sur:lines(c.sur), sous:lines(c.sous)}})}
+  finally{SUR.busy = false}
+  const {data, error} = res;
+  if(error) return toast('Enregistrement impossible : ' + error.message + ' (avez-vous lancé l’étape 21 dans Supabase ?)');
+  if(!data || !data.ok) return toast(surCasErr(data && data.error));
+  toast(`Cas enregistré : ${v.nom}.`);
+  SUR.casOpen = true; await surCasFetch();
+}
+async function surCasOpen(id){
+  if(!id || SUR.busy) return;
+  SUR.busy = true; let res;
+  try{res = await db.rpc('surstock_cas_lire', {p_id:id})}finally{SUR.busy = false}
+  const {data, error} = res;
+  if(error) return toast('Lecture impossible : ' + error.message);
+  if(!data || !data.ok){if(data && data.error === 'introuvable') await surCasFetch(); return toast(surCasErr(data && data.error))}
+  const lst = (SUR.cas || []).find(x => x.id === id);
+  SUR.view = {...data.cas, peut_supprimer:!!(lst && lst.peut_supprimer)};
+  SUR.sub = 'sur'; SUR.q = ''; SUR.kind = 'all'; SUR.hideDone = false; SUR.pg = {sur:1, sous:1}; SUR.sel.sur.clear(); SUR.sel.sous.clear();
+  surViewBuild(SUR.view); drawSUR();
+  const b = $('#surBan'); if(b) b.scrollIntoView({block:'start'});
+}
+function surCasBack(){
+  if(!SUR.view) return;
+  SUR.view = null; SUR.sub = 'sur'; SUR.q = ''; SUR.kind = 'all'; SUR.pg = {sur:1, sous:1};
+  surCalc(); drawSUR();
+}
+async function surCasDel(id){
+  if(!id || SUR.busy) return;
+  const x = (SUR.cas || []).find(y => y.id === id) || (SUR.view && SUR.view.id === id ? SUR.view : null);
+  if(!confirm(`Supprimer le cas « ${x ? x.nom : id} » ?\nSes chiffres et ses listes seront perdus (le stock et les ventes ne changent pas).`)) return;
+  SUR.busy = true; let res;
+  try{res = await db.rpc('surstock_cas_supprimer', {p_id:id})}finally{SUR.busy = false}
+  const {data, error} = res;
+  if(error) return toast('Suppression impossible : ' + error.message);
+  if(!data || !data.ok){await surCasFetch(); return toast(surCasErr(data && data.error))}
+  toast('Cas supprimé.');
+  const wasView = SUR.view && SUR.view.id === id;
+  await surCasFetch();
+  if(wasView) surCasBack();
+}
+
+/* ----- Import : un ou deux fichiers, avec vérification des colonnes ----- */
 function surParse(file, rows){
   if(rows.filter(r => r.some(c => String(c).trim() !== '')).length < 2) return {ok:false, err:'le fichier ne contient pas assez de lignes.'};
   const isName = c => /^\s*(produit|d[ée]signation|libell|article|m[ée]dicament|nom)/i.test(String(c)), isQty = c => /unit[ée]|qt[ée]|quantit|stock|vendu|^\s*nbr|^\s*nb\b/i.test(String(c));
@@ -3856,9 +4055,10 @@ function surParse(file, rows){
   if(hr < 0) hr = achHeaderRow(rows);
   const head = (rows[hr] || []).map(h => String(h).trim()), low = head.map(h => h.toLowerCase());
   const find = (res, skip) => {for(const re of res){const i = low.findIndex(h => re.test(h) && !(skip && skip.test(h))); if(i >= 0) return i} return -1};
+  // la quantité : les unités d'abord ; jamais une colonne de lots, de boîtes, de prix ou de valeur
   const m = {d:find([/^\s*(produit|d[ée]signation|libell|article|m[ée]dicament|nom)/]),
-    q:find([/unit[ée]/, /^\s*nbr/, /qt[ée]|quantit/, /vendu|vente/, /stock/], /prix|valeur|%|marge|montant/),
-    va:find([/valeur.*achat|achat.*valeur|montant.*achat|total.*achat/]), vp:find([/valeur.*ppa|ppa.*valeur|montant.*ppa|total.*ppa|valeur.*public/])};
+    q:find([/unit[ée]/, /qt[ée]|quantit/, /^\s*nbr/, /vendu|vente/, /stock/], /prix|valeur|%|marge|montant|lot|bo[iî]te|colis/),
+    va:find([/valeur.*achat|achat.*valeur|montant.*achat|total.*achat/]), vp:find([/valeur.*ppa|ppa.*valeur|montant.*ppa|total.*ppa|valeur.*public|valeur.*vente/])};
   const fn = (file.name || '').toLowerCase(), byName = /vente|rotation|sold/.test(fn) ? 'ventes' : /stock/.test(fn) ? 'stock' : null;
   const pctPpa = low.some(h => /%\s*ppa/.test(h)), pctAch = low.some(h => /%\s*achat|shp/.test(h)), byCols = pctPpa && !pctAch ? 'ventes' : pctAch && !pctPpa ? 'stock' : null;
   const mm = fn.match(/(\d+(?:[.,]\d+)?)\s*mois/), mois = mm ? Number(mm[1].replace(',', '.')) : 12;
@@ -3879,23 +4079,65 @@ function surBuildFile(rows, hr, m){
     else map.set(k, {k, d:d.slice(0, 200), q, va, vp});
   }
   const rd = x => x == null ? null : Math.round(x * 100) / 100, out = [...map.values()].map(o => ({k:o.k, d:o.d, q:rd(o.q), va:rd(o.va), vp:rd(o.vp)}));
-  return {rows:out, ign, q:out.reduce((t, o) => t + o.q, 0), va:out.reduce((t, o) => t + (o.va || 0), 0), hasVa:out.some(o => o.va != null)};
+  return {rows:out, ign, q:out.reduce((t, o) => t + o.q, 0), va:out.reduce((t, o) => t + (o.va || 0), 0), vp:out.reduce((t, o) => t + (o.vp || 0), 0),
+    hasVa:out.some(o => o.va != null), hasVp:out.some(o => o.vp != null)};
 }
-async function surManual(p){
-  const ncol = Math.max(...p.rows.slice(0, 80).map(r => r.length), 1), opts = Array.from({length:ncol}, (_, i) => [String(i), `${achLetter(i)} — ${p.head[i] ? p.head[i].slice(0, 40) : '(vide)'}`]);
-  const val = i => i >= 0 ? String(i) : '';
-  const v = await askForm({title:'Colonnes du fichier', ok:'Continuer', fields:[
-    {k:'_i', type:'sep', label:'Fichier : ' + p.file.name, hint:'Les colonnes n’ont pas été reconnues toutes seules : indiquez-les.'},
-    {k:'d', label:'Colonne du nom du produit', type:'select', req:true, value:val(p.m.d), opts:[['', '— Choisir —'], ...opts]},
-    {k:'q', label:'Colonne de la quantité (stock ou ventes)', type:'select', req:true, value:val(p.m.q), opts:[['', '— Choisir —'], ...opts]},
-    {k:'va', label:'Colonne de la valeur d’achat en DA (facultatif)', type:'select', value:val(p.m.va), opts:[['', '— Aucune —'], ...opts]},
-    {k:'vp', label:'Colonne de la valeur au prix public (facultatif)', type:'select', value:val(p.m.vp), opts:[['', '— Aucune —'], ...opts]},
-    {k:'hr', label:'Numéro de la ligne des titres', type:'number', req:true, value:p.hr + 1, hint:'Les produits commencent à la ligne suivante.'}],
-    check:v => !Number.isInteger(v.hr) || v.hr < 1 || v.hr > p.rows.length ? 'Numéro de la ligne des titres invalide.' : new Set([v.d, v.q]).size < 2 ? 'Le nom et la quantité doivent être dans deux colonnes différentes.' : ''});
-  if(!v) return false;
-  const n = x => x === '' || x === null ? -1 : Number(x);
-  p.hr = v.hr - 1; p.head = (p.rows[p.hr] || []).map(h => String(h).trim()); p.m = {d:n(v.d), q:n(v.q), va:n(v.va), vp:n(v.vp)}; p.found = true;
-  return true;
+// la fenêtre de vérification d'un fichier : contenu, colonnes, aperçu des premières lignes
+async function surAsk(p, i, n){
+  const rows = p.rows, ncol = Math.max(...rows.slice(0, 80).map(r => r.length), 1);
+  const headOf = hr => (rows[hr - 1] || []).map(h => String(h).trim());
+  const exOf = (hr, j) => {for(let x = hr; x < Math.min(rows.length, hr + 12); x++){const c = (rows[x] || [])[j]; if(c !== undefined && String(c).trim() !== '') return String(c).trim().slice(0, 16)} return ''};
+  const lab = (hr, j) => {const h = headOf(hr)[j], e = exOf(hr, j); return `${achLetter(j)} — ${h ? h.slice(0, 34) : '(vide)'}${e ? ' · ex. ' + e : ''}`};
+  const hr0 = p.hr + 1, opts = (none) => [['', none], ...Array.from({length:ncol}, (_, j) => [String(j), lab(hr0, j)])], val = j => j >= 0 ? String(j) : '';
+  const qcand = head => head.map((h, j) => [h, j]).filter(([h]) => /unit[ée]|qt[ée]|quantit|^\s*nbr|^\s*nb\b|lot|bo[iî]te|colis|vendu/i.test(h) && !/prix|valeur|%|marge|montant/i.test(h)).map(([, j]) => j);
+  const prev = box => {
+    const g = k => box.querySelector('#hf_' + k), out = box.querySelector('#hf_prev'); if(!out) return;
+    const hr = Number(g('hr').value), num = k => g(k).value === '' ? -1 : Number(g(k).value), m = {d:num('d'), q:num('q'), va:num('va'), vp:num('vp')};
+    if(!(Number.isInteger(hr) && hr >= 1 && hr <= rows.length) || m.d < 0 || m.q < 0){out.innerHTML = '<small class="mut">Choisissez la colonne du nom et celle de la quantité pour voir l’aperçu.</small>'; return}
+    const b = surBuildFile(rows, hr - 1, m), head = headOf(hr), sample = [], warns = [];
+    for(let x = hr; x < rows.length && sample.length < 5; x++){const r = rows[x] || []; if(!r.some(c => String(c).trim() !== '')) continue; if(!String(r[m.d] ?? '').trim()) continue; sample.push(r)}
+    const cell = (r, j) => j < 0 ? '—' : esc(String(r[j] ?? '').slice(0, 40)) || '—';
+    const qh = head[m.q] || '';
+    if(/lot|bo[iî]te|colis/i.test(qh)) warns.push(`La colonne « ${qh} » ressemble à des lots ou des boîtes, pas à des unités.`);
+    const other = qcand(head).filter(j => j !== m.q && j !== m.d);
+    if(other.length) warns.push(`D’autres colonnes ressemblent à une quantité (${other.map(j => achLetter(j) + ' — ' + (head[j] || '?')).join(' ; ')}) : vérifiez que la colonne choisie donne bien des unités.`);
+    if(!b.rows.length) warns.push('Aucun produit lu avec ces colonnes.');
+    out.innerHTML = `<div class="surprev-w"><table><thead><tr><th>Produit</th><th>Quantité</th><th>Valeur d’achat</th><th>Valeur PPA</th></tr></thead><tbody>${sample.map(r => `<tr><td>${cell(r, m.d)}</td><td>${cell(r, m.q)}</td><td>${cell(r, m.va)}</td><td>${cell(r, m.vp)}</td></tr>`).join('')}</tbody></table></div>
+      <small class="mut"><b>${fnum(b.rows.length)}</b> ${plural(b.rows.length, 'produit lu', 'produits lus')} · quantité totale <b>${fnum(Math.round(b.q))}</b>${b.hasVa ? ` · valeur d’achat <b>${surDA(b.va)}</b>${b.q > 0 ? ` (≈ ${fnum(Math.round(b.va / b.q))} DA par unité)` : ''}` : ' · pas de valeur d’achat'}${b.hasVp ? ` · valeur PPA <b>${surDA(b.vp)}</b>` : ' · pas de valeur PPA'}${b.ign ? ` · ${fnum(b.ign)} ${plural(b.ign, 'ligne ignorée', 'lignes ignorées')}` : ''}</small>
+      ${warns.map(w => `<small class="t-warn" style="display:block;margin-top:.25rem">⚠ ${esc(w)}</small>`).join('')}`;
+  };
+  const init = box => {
+    const g = k => box.querySelector('#hf_' + k);
+    const all = () => {
+      const mo = g('mois') && g('mois').closest('label'); if(mo) mo.hidden = g('genre').value !== 'ventes';
+      const hr = Number(g('hr').value);
+      if(hr >= 1 && hr <= rows.length) for(const k of ['d', 'q', 'va', 'vp']) [...g(k).options].forEach(o => {if(o.value !== '') o.textContent = lab(hr, Number(o.value))});
+      prev(box);
+    };
+    box.oninput = all; box.onchange = all; all();
+  };
+  const v = await askForm({title:n > 1 ? `Fichier ${i + 1} sur ${n} : vérifier avant l’import` : 'Vérifier le fichier avant l’import', ok:'Importer', init, fields:[
+    {k:'_i', type:'sep', label:p.file.name, hint:`${fnum(rows.length)} lignes lues. ${p.auto ? 'Le contenu a été deviné d’après le nom du fichier ou ses colonnes : vérifiez-le.' : 'Indiquez ce que contient ce fichier.'}`},
+    {k:'genre', label:'Que contient ce fichier ?', type:'select', req:true, value:p.genre || 'stock', opts:[['stock', 'Mon stock actuel'], ['ventes', 'Mes ventes sur une période']]},
+    {k:'mois', label:'Nombre de mois de ventes dans ce fichier', type:'number', value:p.mois, hint:'12 = une année. La période se termine hier.'},
+    {k:'_c', type:'sep', label:'Colonnes du fichier', hint:'Vérifiez chaque colonne avec l’exemple et l’aperçu : la quantité doit être en unités (pas en lots ni en boîtes).'},
+    {k:'d', label:'Colonne du nom du produit', type:'select', req:true, value:val(p.m.d), opts:opts('— Choisir —')},
+    {k:'q', label:'Colonne de la quantité (unités)', type:'select', req:true, value:val(p.m.q), opts:opts('— Choisir —')},
+    {k:'va', label:'Colonne de la valeur d’achat en DA (facultatif)', type:'select', value:val(p.m.va), opts:opts('— Aucune —')},
+    {k:'vp', label:'Colonne de la valeur PPA, prix de vente (facultatif)', type:'select', value:val(p.m.vp), opts:opts('— Aucune —')},
+    {k:'hr', label:'Numéro de la ligne des titres', type:'number', req:true, value:hr0, hint:'Les produits commencent à la ligne suivante.'},
+    {k:'prev', type:'html', html:''},
+    {k:'_n', type:'sep', label:'Ce qui va se passer', hint:'Stock : il remplace le stock actuel (les produits absents du fichier passent à 0). Ventes : de nouvelles statistiques sont créées ; les 6 dernières sont conservées.'}],
+    check:v => {
+      if(!Number.isInteger(v.hr) || v.hr < 1 || v.hr > rows.length) return 'Numéro de la ligne des titres invalide.';
+      if(v.d === v.q) return 'Le nom et la quantité doivent être dans deux colonnes différentes.';
+      if(v.genre === 'ventes' && !(v.mois >= 0.5 && v.mois <= 36)) return 'Le nombre de mois doit être compris entre 0,5 et 36.';
+      const nn = x => x === '' || x == null ? -1 : Number(x);
+      return surBuildFile(rows, v.hr - 1, {d:nn(v.d), q:nn(v.q), va:nn(v.va), vp:nn(v.vp)}).rows.length ? '' : 'Aucun produit lu avec ces colonnes : vérifiez le choix des colonnes.';
+    }});
+  if(!v) return null;
+  const nn = x => x === '' || x == null ? -1 : Number(x);
+  return {genre:v.genre, mois:v.mois, hr:v.hr - 1, m:{d:nn(v.d), q:nn(v.q), va:nn(v.va), vp:nn(v.vp)}};
 }
 async function surImportFiles(files){
   if(SUR.imp) return;
@@ -3908,7 +4150,6 @@ async function surImportFiles(files){
     for(const f of files){
       let rows; try{rows = await achReadFile(f)}catch(_){toast(`« ${f.name} » ne peut pas être lu ici. Enregistrez-le au format CSV (Fichier > Enregistrer sous) puis réessayez.`); continue}
       const p = surParse(f, rows); if(!p.ok){toast(`« ${f.name} » : ${p.err}`); continue}
-      if(!p.found && !(await surManual(p))) continue;
       parsed.push(p);
     }
     // le genre non reconnu : le premier fichier est le stock, le suivant les ventes
@@ -3924,23 +4165,17 @@ async function surImportFiles(files){
   if(out.length){
     toast(out.join(' '));
     ACH.loaded = false; ACH.labs = null; ACH.sl = null;
-    SUR.jeu = null; SUR.sel.sur.clear(); SUR.sel.sous.clear(); SUR.qty = {sur:{}, sous:{}}; SUR.done = 0;
+    SUR.view = null; SUR.jeu = null; SUR.sel.sur.clear(); SUR.sel.sous.clear(); SUR.qty = {sur:{}, sous:{}}; SUR.done = 0; SUR.pg = {sur:1, sous:1};
     if(tab === 'surstock') await surFetch(false);
   }
 }
 async function surImportOne(p, i, n){
-  const b = surBuildFile(p.rows, p.hr, p.m);
+  const a = await surAsk(p, i, n); if(!a) return 'stop';
+  const b = surBuildFile(p.rows, a.hr, a.m);
   if(!b.rows.length){toast(`« ${p.file.name} » : aucun produit exploitable (colonnes du nom et de la quantité à vérifier).`); return null}
   if(b.rows.length > 20000){toast(SURERR.trop_de_lignes); return null}
-  const v = await askForm({title:n > 1 ? `Importer le fichier ${i + 1} sur ${n}` : 'Importer un fichier', ok:'Importer', fields:[
-    {k:'_i', type:'sep', label:p.file.name, hint:`${fnum(b.rows.length)} produits lus · quantité totale ${fnum(Math.round(b.q))}${b.hasVa ? ' · valeur d’achat ' + surDA(b.va) : ' · aucune colonne « Valeur Achat » : pas de montants en DA'}${b.ign ? ` · ${fnum(b.ign)} ${plural(b.ign, 'ligne ignorée', 'lignes ignorées')} (vides, totaux ou à 0)` : ''}. ${p.auto ? 'Type reconnu automatiquement ; corrigez-le si besoin.' : 'Type non reconnu : choisissez-le.'}`},
-    {k:'genre', label:'Que contient ce fichier ?', type:'select', req:true, value:p.genre, opts:[['stock', 'Mon stock actuel'], ['ventes', 'Mes ventes sur une période']]},
-    {k:'mois', label:'Nombre de mois de ventes dans ce fichier', type:'number', value:p.mois, hint:'Seulement pour un fichier de ventes (12 = une année). La période se termine hier. Pour un stock, laissez tel quel.'},
-    {k:'_n', type:'sep', label:'Ce qui va se passer', hint:'Stock : il remplace le stock actuel (les produits absents du fichier passent à 0). Ventes : de nouvelles statistiques sont créées ; les 6 dernières sont conservées.'}],
-    check:v => v.genre === 'ventes' && !(v.mois >= 0.5 && v.mois <= 36) ? 'Le nombre de mois doit être compris entre 0,5 et 36.' : ''});
-  if(!v) return 'stop';
-  const stock = v.genre === 'stock';
-  const {data, error} = stock ? await db.rpc('surstock_import_stock', {p_rows:b.rows, p_fichier:p.file.name}) : await db.rpc('surstock_import_ventes', {p_rows:b.rows, p_mois:v.mois, p_fichier:p.file.name});
+  const stock = a.genre === 'stock';
+  const {data, error} = stock ? await db.rpc('surstock_import_stock', {p_rows:b.rows, p_fichier:p.file.name}) : await db.rpc('surstock_import_ventes', {p_rows:b.rows, p_mois:a.mois, p_fichier:p.file.name});
   if(error){toast('Import impossible : ' + error.message + ' (avez-vous lancé l’étape 19 dans Supabase ?)'); return 'stop'}
   if(!data || !data.ok){toast(`« ${p.file.name} » : ${surErr(data && data.error)}`); return 'stop'}
   return stock ? `Stock importé : ${fnum(data.produits)} produits${b.hasVa ? ', ' + surDA(data.valeur) : ''}.` : `Ventes importées : ${fnum(data.lignes)} produits vendus sur ${fnum(data.mois)} mois${data.nouveaux ? `, dont ${fnum(data.nouveaux)} sans stock` : ''}.`;
@@ -4782,7 +5017,7 @@ const DR_M = {
   commandes:{voir:'Voir les cahiers de commandes', ajouter:'Noter un produit à commander', modifier:'Modifier une ligne (tant qu’elle n’est pas commandée)', supprimer:'Supprimer une ligne (tant qu’elle n’est pas commandée)', valider:'Marquer « commandé », et modifier une ligne déjà commandée'},
   echanges:{voir:'Voir les échanges entre pharmacies', ajouter:'Publier une offre ou un besoin, répondre', modifier:'Modifier les publications et les réponses', supprimer:'Supprimer des publications', valider:'Choisir l’audience, décider des réponses, gérer les pharmacies partenaires'},
   bons_commande:{voir:'Voir les bons de commande', ajouter:'Créer un bon de commande', modifier:'Modifier un bon, importer le stock et les ventes', supprimer:'Supprimer un bon', valider:'Gérer les statistiques de ventes importées'},
-  surstock:{voir:'Voir les listes de surstock et de sous-stock', ajouter:'Publier des produits dans les échanges', modifier:'Importer le stock et les ventes (fichiers Excel)'},
+  surstock:{voir:'Voir les listes de surstock et de sous-stock, et les cas enregistrés', ajouter:'Publier des produits dans les échanges, enregistrer un cas étudié', modifier:'Importer le stock et les ventes (fichiers Excel)', supprimer:'Supprimer les cas enregistrés par les autres (chacun peut supprimer les siens)'},
   remises:{voir:'Voir les opérations de remises', ajouter:'Créer une opération, saisir des factures', modifier:'Modifier les factures et les opérations', supprimer:'Supprimer une opération', valider:'Clôturer ou rouvrir une opération'},
   cheques:{voir:'Voir la liste des chèques', ajouter:'Enregistrer un chèque', modifier:'Modifier un chèque, le marquer « remis », gérer la liste des bénéficiaires', supprimer:'Supprimer un chèque', valider:'Marquer un chèque « encaissé »'},
   cheques_comptes:{voir:'Voir les soldes bancaires et les alimentations', ajouter:'Ajouter une alimentation (saisie ou fichier Excel), créer une banque', modifier:'Modifier les alimentations, le solde de départ, les banques', supprimer:'Supprimer des alimentations et des banques'},
