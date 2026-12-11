@@ -201,6 +201,7 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 .psy-pl li{display:flex;justify-content:space-between;gap:.5rem;align-items:center;padding:.3rem 0;border-top:1px solid var(--line);font-size:.9rem;overflow-wrap:anywhere}
 .psy-pl li button{padding:.2rem .55rem;font-size:.8rem}
 @media(max-width:520px){.psy-h{display:none}.psy-r{grid-template-columns:1.8rem minmax(0,1fr) 2.4rem;gap:.35rem;padding:.45rem .4rem}.psy-r .psy-p{grid-column:2/4}.psy-r .psy-q{grid-column:2}.psy-r .psy-x{grid-column:3}}
+.rp-doc{margin-bottom:.3rem;overflow-wrap:anywhere}
 .pu-rap{display:flex;flex-wrap:wrap;gap:.35rem;margin:.5rem 0 .2rem}
 .pu-rap button{font-size:.85rem;padding:.3rem .6rem}
 .pu-dot{display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:#9a9a9a;vertical-align:middle}
@@ -326,7 +327,7 @@ $Url = '__URL__'
 $Key = '__KEY__'
 $Cle = '__CLE__'
 $Nom = '__NOM__'
-$Version = '1.0'
+$Version = '1.1'
 $ErrorActionPreference = 'Continue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
 Add-Type -AssemblyName System.Windows.Forms
@@ -334,6 +335,45 @@ Add-Type -AssemblyName System.Drawing
 try { [System.Windows.Forms.Application]::EnableVisualStyles() } catch {}
 $Moi = $MyInvocation.MyCommand.Path
 $Args1 = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $Moi + '"'
+
+$Dossier = Split-Path -Parent $MyInvocation.MyCommand.Path
+$ProgressPreference = 'SilentlyContinue'
+function JP($base, [string]$rel) { if ($base) { return (Join-Path $base $rel) } return $null }
+
+# SumatraPDF (lecteur PDF gratuit) : sert a imprimer sans fenetre sur l'imprimante par defaut
+function Get-Sumatra([switch]$Telecharger) {
+  $exe = Join-Path $Dossier 'SumatraPDF\SumatraPDF.exe'
+  if (Test-Path $exe) { return $exe }
+  foreach ($p in @((JP $env:ProgramFiles 'SumatraPDF\SumatraPDF.exe'), (JP ${env:ProgramFiles(x86)} 'SumatraPDF\SumatraPDF.exe'), (JP $env:LOCALAPPDATA 'SumatraPDF\SumatraPDF.exe'))) {
+    if ($p -and (Test-Path $p)) { return $p }
+  }
+  if (-not $Telecharger) { return $null }
+  $suffixe = ''
+  if ([Environment]::Is64BitOperatingSystem) { $suffixe = '-64' }
+  $nom = 'SumatraPDF-3.5.2' + $suffixe
+  $zip = Join-Path $env:TEMP ($nom + '.zip')
+  $cible = Join-Path $Dossier 'SumatraPDF'
+  try {
+    Invoke-WebRequest -UseBasicParsing -Uri ('https://www.sumatrapdfreader.org/dl/rel/3.5.2/' + $nom + '.zip') -OutFile $zip
+    New-Item -ItemType Directory -Force -Path $cible | Out-Null
+    Expand-Archive -Path $zip -DestinationPath $cible -Force
+    Remove-Item $zip -Force -ErrorAction SilentlyContinue
+    $trouve = Get-ChildItem -Path $cible -Filter 'SumatraPDF*.exe' | Select-Object -First 1
+    if ($trouve -and $trouve.Name -ne 'SumatraPDF.exe') { Move-Item -Path $trouve.FullName -Destination $exe -Force }
+  } catch { return $null }
+  if (Test-Path $exe) { return $exe }
+  return $null
+}
+
+# Edge (present sur Windows 10 et 11) transforme une page HTML de DawaCore en PDF avant l'impression
+function Get-Navigateur {
+  foreach ($p in @((JP ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'), (JP $env:ProgramFiles 'Microsoft\Edge\Application\msedge.exe'),
+                   (JP $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'), (JP ${env:ProgramFiles(x86)} 'Google\Chrome\Application\chrome.exe'),
+                   (JP $env:LOCALAPPDATA 'Google\Chrome\Application\chrome.exe'))) {
+    if ($p -and (Test-Path $p)) { return $p }
+  }
+  return $null
+}
 
 function Stop-Autres {
   try {
@@ -345,8 +385,8 @@ function Stop-Autres {
 
 if ($Installer) {
   Stop-Autres
-  $dossier = [Environment]::GetFolderPath('Startup')
-  $lnk = Join-Path $dossier 'DawaCore pop-up.lnk'
+  $demarrage = [Environment]::GetFolderPath('Startup')
+  $lnk = Join-Path $demarrage 'DawaCore pop-up.lnk'
   $sh = New-Object -ComObject WScript.Shell
   $s = $sh.CreateShortcut($lnk)
   $s.TargetPath = (Join-Path $PSHOME 'powershell.exe')
@@ -354,8 +394,15 @@ if ($Installer) {
   $s.WindowStyle = 7
   $s.Description = 'DawaCore : messages urgents'
   $s.Save()
+  $sum = Get-Sumatra -Telecharger
   Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $Args1 -WindowStyle Hidden
-  [System.Windows.Forms.MessageBox]::Show(('Le récepteur « ' + $Nom + ' » est installé sur ce PC.' + [Environment]::NewLine + [Environment]::NewLine + 'Il démarre tout seul avec Windows et affichera les messages urgents envoyés depuis DawaCore.'), 'DawaCore', 'OK', 'Information') | Out-Null
+  $nl = [Environment]::NewLine
+  $txtImp = 'Impression à distance : prête (SumatraPDF installé).'
+  if (-not $sum) { $txtImp = 'Impression à distance : SumatraPDF n''a pas pu être téléchargé (pas d''internet ?). Il sera retéléchargé au premier document à imprimer.' }
+  $imp = $null
+  try { $imp = Get-CimInstance Win32_Printer -Filter 'Default=TRUE' | Select-Object -First 1 } catch {}
+  if ($imp) { $txtImp = $txtImp + $nl + 'Imprimante par défaut : ' + $imp.Name } else { $txtImp = $txtImp + $nl + 'Attention : aucune imprimante par défaut sur ce PC.' }
+  [System.Windows.Forms.MessageBox]::Show(('Le récepteur « ' + $Nom + ' » est installé sur ce PC.' + $nl + $nl + 'Il démarre tout seul avec Windows et affichera les messages urgents envoyés depuis DawaCore.' + $nl + $nl + $txtImp), 'DawaCore', 'OK', 'Information') | Out-Null
   exit
 }
 
@@ -458,6 +505,60 @@ function Afficher($m) {
   [System.Media.SystemSounds]::Exclamation.Play()
 }
 
+function Imprimer-Un($job) {
+  $id = [long]$job.id
+  $tmp = Join-Path $env:TEMP ('dawacore_impression_' + $id)
+  $pdf = $tmp + '.pdf'
+  $html = $tmp + '.html'
+  try {
+    $imp = $null
+    try { $imp = Get-CimInstance Win32_Printer -Filter 'Default=TRUE' | Select-Object -First 1 } catch {}
+    if (-not $imp) { return 'Aucune imprimante par défaut sur ce PC.' }
+    if ($imp.WorkOffline) { return ('L''imprimante « ' + $imp.Name + ' » est hors ligne.') }
+    if ([string]$job.type -eq 'pdf') {
+      [System.IO.File]::WriteAllBytes($pdf, [Convert]::FromBase64String([string]$job.contenu))
+    } else {
+      [System.IO.File]::WriteAllText($html, [string]$job.contenu, (New-Object System.Text.UTF8Encoding $true))
+      $nav = Get-Navigateur
+      if (-not $nav) { return 'Microsoft Edge est introuvable sur ce PC : impossible de préparer la page.' }
+      $profil = Join-Path $env:TEMP 'dawacore_navigateur'
+      $uri = ([System.Uri]$html).AbsoluteUri
+      $a = '--headless --disable-gpu --no-first-run --no-default-browser-check --no-pdf-header-footer --print-to-pdf-no-header --user-data-dir="' + $profil + '" --print-to-pdf="' + $pdf + '" "' + $uri + '"'
+      $pn = Start-Process -FilePath $nav -ArgumentList $a -WindowStyle Hidden -PassThru
+      if (-not $pn.WaitForExit(90000)) { try { $pn.Kill() } catch {}; return 'La préparation de la page a pris trop de temps.' }
+      $t = 0
+      while (-not ((Test-Path $pdf) -and ((Get-Item $pdf).Length -gt 0)) -and $t -lt 20) { Start-Sleep -Milliseconds 500; $t++ }
+      if (-not (Test-Path $pdf)) { return 'La page n''a pas pu être transformée en PDF.' }
+    }
+    $sum = Get-Sumatra -Telecharger
+    if (-not $sum) { return 'SumatraPDF est introuvable et n''a pas pu être téléchargé.' }
+    $copies = [int]$job.copies; if ($copies -lt 1) { $copies = 1 }
+    $reg = 'fit'
+    if ($copies -gt 1) { $reg = 'fit,' + $copies + 'x' }
+    $a2 = '-silent -print-to-default -print-settings "' + $reg + '" "' + $pdf + '"'
+    $ps = Start-Process -FilePath $sum -ArgumentList $a2 -WindowStyle Hidden -PassThru
+    if (-not $ps.WaitForExit(180000)) { try { $ps.Kill() } catch {}; return 'L''impression a pris trop de temps.' }
+    if ($ps.ExitCode -ne 0) { return ('SumatraPDF n''a pas pu imprimer (code ' + $ps.ExitCode + ') sur « ' + $imp.Name + ' ».') }
+    return $null
+  } catch {
+    return ('Erreur : ' + $_.Exception.Message)
+  } finally {
+    Remove-Item $pdf, $html -Force -ErrorAction SilentlyContinue
+  }
+}
+
+function Imprimer-Docs {
+  for ($n = 0; $n -lt 5; $n++) {
+    $p = $null
+    try { $p = Appel 'popup_impression_prendre' @{ p_cle = $Cle } } catch { return }
+    if (-not $p -or -not $p.ok -or -not $p.impression) { return }
+    $err = Imprimer-Un $p.impression
+    $corps = @{ p_cle = $Cle; p_id = [long]$p.impression.id; p_ok = (-not $err) }
+    if ($err) { $corps.p_erreur = [string]$err }
+    try { Appel 'popup_impression_fin' $corps | Out-Null } catch {}
+  }
+}
+
 function Demander {
   if ($script:arret) { return }
   Confirmer-Lus
@@ -479,6 +580,7 @@ function Demander {
   foreach ($m in @($r.messages)) {
     if ($m -and -not $ouverts.ContainsKey([string]$m.id) -and -not $aConfirmer.Contains([string]$m.id)) { Afficher $m }
   }
+  if ($r.impressions -and [int]$r.impressions -gt 0) { Imprimer-Docs }
 }
 
 $minuteur = New-Object System.Windows.Forms.Timer
@@ -1166,6 +1268,10 @@ async function viewPopup(){
       <div class="acts" style="margin-top:.5rem"><button class="pri" data-pu="send" id="puGo">Envoyer</button></div>
       <small class="mut">Le message reste affiché jusqu’à ce que quelqu’un appuie sur « J’ai lu » sur ce PC, ou jusqu’à la fin de la durée choisie.</small></div>
     <div class="card" id="puHist"><b>Messages envoyés</b><div id="puList"><small class="mut">Chargement…</small></div></div>
+    <div class="card" id="rpCard"><b>Impressions à distance</b>
+      <small class="mut" style="display:block">Imprimez sur l’imprimante d’un PC de la pharmacie, même depuis l’extérieur : bons psychotropes, bons de commande, fiches de paie (bouton « Imprimer à la pharmacie »), ou n’importe quel PDF de ce téléphone.</small>
+      <div class="acts" style="margin-top:.4rem"><button data-pu="rpfile" id="rpSend">Imprimer un PDF de ce téléphone</button></div><input type="file" id="rpFile" accept="application/pdf,.pdf" hidden>
+      <div id="rpList"><small class="mut">Chargement…</small></div></div>
     <div class="card" id="puPcs"><b>PC de la pharmacie</b><div id="puPcList"></div>
       <div class="row" style="margin-top:.5rem"><label style="flex:2 1 12rem">Ajouter un PC<input id="puNom" maxlength="40" placeholder="Ex. : PC caisse"></label><button data-pu="add" id="puAdd" style="align-self:flex-end">Ajouter et télécharger son fichier</button></div>
       <details class="sur-aide"><summary class="mut">Comment installer le récepteur sur un PC ?</summary><small class="mut">
@@ -1182,6 +1288,7 @@ async function viewPopup(){
   };
   v.onchange = ev => {
     const t = ev.target;
+    if(t.id === 'rpFile'){if(t.files && t.files[0]) rpFromFile(t.files[0]); return}
     if(t.id === 'puMin') PU.min = Number(t.value) || 30;
     else if(t.id === 'puTous'){PU.tous = t.checked; puPaintDest()}
     else if(t.classList.contains('pu-ck')){const id = Number(t.dataset.id); t.checked ? PU.sel.add(id) : PU.sel.delete(id)}
@@ -1199,7 +1306,7 @@ async function puFetch(){
   PU.d = data;
   const ids = new Set((data.recepteurs || []).map(r => r.id));
   PU.sel = new Set([...PU.sel].filter(id => ids.has(id)));
-  puPaintDest(); puPaintList(); puPaintPcs();
+  puPaintDest(); puPaintList(); puPaintPcs(); rpFetch();
 }
 const puDot = r => `<span class="pu-dot ${r.en_ligne ? 'on' : ''}" title="${r.en_ligne ? 'en ligne' : 'hors ligne'}"></span>`;
 function puPaintDest(){
@@ -1238,6 +1345,7 @@ function puPaintPcs(){
     : '<small class="mut" style="display:block;margin:.3rem 0">Aucun PC pour le moment.</small>';
 }
 async function puAction(a, ds){
+  if(a.startsWith('rp')) return rpAction(a, ds);
   if(a === 'rap'){const t = $('#puTxt'); t.value = PU_RAPIDES[Number(ds.i)] || ''; $('#puCnt').textContent = `${fnum(t.value.length)} / 500`; t.focus(); return}
   if(a === 'uninst') return puDownload('desinstaller-popup-dawacore.bat', puBatUninstall());
   if(PU.busy) return;
@@ -1316,6 +1424,92 @@ function puBatUninstall(){
     'powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:DCBAT,[Text.Encoding]::UTF8); $m=\'#\'+\'__DAWACORE_PS1__\'; $i=$t.LastIndexOf($m); Invoke-Expression $t.Substring($i+$m.Length)"',
     'exit /b', '#__DAWACORE_PS1__'];
   return (head.join('\n') + '\n' + ps + '\n').replace(/\r?\n/g, '\r\n');
+}
+
+/* ---- Impression à distance sur un PC de la pharmacie (étape 24, administrateur seulement) ---- */
+const RPERR = {pas_de_droit:'Seul l’administrateur peut imprimer à distance.', recepteurs_invalides:'Choisissez au moins un PC.', titre_vide:'Document sans titre.',
+  copies_invalides:'Nombre de copies : de 1 à 20.', document_invalide:'Ce document ne peut pas être imprimé (PDF de 6 Mo au plus).', trop_en_attente:'Trop de documents en attente (100 au plus) : attendez que les PC impriment.',
+  deja_fini:'Ce document est déjà imprimé (ou terminé).', introuvable:'Ce document n’existe plus.'};
+const rpErr = c => RPERR[c] || 'Action impossible (' + (c || 'erreur') + ').';
+const rpPrefGet = () => {try{return JSON.parse(localStorage.getItem('ph_rp') || '[]') || []}catch(_){return []}};
+// une page HTML complète, prête à imprimer (mêmes styles que l'appli, en clair)
+function rpHtmlDoc(inner, titre){
+  const css = [...document.querySelectorAll('style')].map(s => s.textContent).join('\n');
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(titre)}</title><style>${css}
+@page{size:A4;margin:12mm}html,body{background:#fff!important;color:#000!important}body{padding:0!important;margin:0!important;max-width:none!important}
+.slip{border:0!important;max-width:none!important;margin:0!important;box-shadow:none!important;background:#fff!important}.slipe{display:none!important}
+:root{--bg:#fff;--card:#fff;--txt:#000;--mut:#444;--line:#999}</style></head><body>${inner}</body></html>`;
+}
+const rpB64 = buf => {let s = ''; const b = new Uint8Array(buf); for(let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s)};
+// o = {titre, type:'pdf'|'html', contenu: texte (base64 ou HTML) ou fonction qui le donne}
+async function rpPrint(o){
+  if(!puOn()) return toast('Seul l’administrateur peut imprimer à distance.');
+  const {data, error} = await db.rpc('popup_etat');
+  if(error || !data || !data.ok) return toast('Impression à distance indisponible : ' + (error ? error.message : puErr(data && data.error)) + ' (étapes 22 et 24).');
+  const rs = data.recepteurs || [];
+  if(!rs.length) return toast('Aucun PC n’a le récepteur : ajoutez un PC dans « Message urgent ».');
+  const pref = new Set(rpPrefGet().map(Number)), pre = rs.filter(r => pref.has(r.id)).length ? r => pref.has(r.id) : r => rs.length === 1;
+  let sel = [];
+  const v = await askForm({title:'Imprimer à la pharmacie', ok:'Imprimer', fields:[
+    {k:'doc', type:'html', html:`<div class="rp-doc"><small class="mut">Document</small><br><b>${esc(o.titre)}</b></div>`},
+    {k:'pcs', type:'html', html:`<div class="fgrp">Sur quel PC ?</div>${rs.map(r => `<label class="fopt"><input type="checkbox" class="rp-ck" data-id="${r.id}"${pre(r) ? ' checked' : ''}><span>${puDot(r)} ${esc(r.nom)} <small class="mut">${r.en_ligne ? '(en ligne)' : r.dernier_contact ? '(hors ligne : imprimera à son retour)' : '(récepteur pas encore installé)'}</small></span></label>`).join('')}`},
+    {k:'copies', type:'number', label:'Nombre de copies', value:1}],
+    check:vals => {
+      sel = [...document.querySelectorAll('.rp-ck')].filter(c => c.checked).map(c => Number(c.dataset.id));
+      if(!sel.length) return 'Cochez au moins un PC.';
+      const c = vals.copies; if(!(Number.isInteger(c) && c >= 1 && c <= 20)) return 'Nombre de copies : de 1 à 20.';
+      return null;
+    }});
+  if(!v) return;
+  try{localStorage.setItem('ph_rp', JSON.stringify(sel))}catch(_){}
+  let contenu;
+  try{contenu = typeof o.contenu === 'function' ? await o.contenu() : o.contenu}catch(_){return toast('Préparation du document impossible.')}
+  if(!contenu) return toast('Préparation du document impossible.');
+  const r = await db.rpc('popup_imprimer', {p_recepteurs:sel, p_titre:o.titre, p_type:o.type, p_contenu:contenu, p_copies:v.copies});
+  if(r.error) return toast('Envoi impossible : ' + r.error.message);
+  if(!r.data || !r.data.ok) return toast(rpErr(r.data && r.data.error));
+  const noms = rs.filter(x => sel.includes(x.id)).map(x => x.nom).join(', ');
+  toast(`Envoyé à l’impression sur ${noms}. Suivez-le dans « Message urgent ».`);
+  if(tab === 'popup') rpFetch();
+}
+// suivi dans l'écran « Message urgent »
+const RPST = {attente:['En attente', 't-warn'], en_cours:['Impression…', 't-warn'], imprime:['Imprimé', 't-ok'], erreur:['Erreur', 't-bad'], annule:['Annulé', 't-gray']};
+async function rpFetch(){
+  const el = $('#rpList'); if(!el) return;
+  const {data, error} = await db.rpc('popup_impressions_etat');
+  if(!$('#rpList')) return;
+  if(error){el.innerHTML = `<small class="t-bad">Lecture impossible : ${esc(error.message)}<br>Avez-vous bien lancé l’étape 24 dans Supabase ?</small>`; return}
+  if(!data || !data.ok){el.innerHTML = `<small class="t-bad">${esc(rpErr(data && data.error))}</small>`; return}
+  const L = data.impressions || [], fin = L.filter(x => ['imprime', 'erreur', 'annule'].includes(x.statut)).length;
+  el.innerHTML = (L.length ? `<div class="pu-hh"><small class="mut">${plural(L.length, '1 document', fnum(L.length) + ' documents')}</small>${fin ? `<button class="danger" data-pu="rpclear" id="rpClear">Vider l’historique (${fnum(fin)} terminé${fin > 1 ? 's' : ''})</button>` : ''}</div>` : '<small class="mut">Aucun document envoyé à l’impression.</small>')
+    + L.map(x => {const st = RPST[x.statut] || [x.statut, ''];
+      return `<div class="pu-m"><div class="pu-mh"><b>${esc(x.titre)}</b><span class="tag ${st[1]}">${st[0]}</span></div>
+        <small class="mut">${esc(x.recepteur)} · ${x.copies > 1 ? fnum(x.copies) + ' copies · ' : ''}envoyé le ${esc(fdate(x.created_at))}${x.fini_at && x.statut === 'imprime' ? ` · imprimé à ${puHeure(x.fini_at)}` : ''}</small>
+        ${x.erreur ? `<br><small class="t-bad">${esc(x.erreur)}</small>` : ''}
+        ${['attente', 'en_cours'].includes(x.statut) ? `<div class="acts" style="margin-top:.3rem"><button data-pu="rpann" data-id="${x.id}">Annuler</button></div>` : ''}</div>`}).join('');
+}
+async function rpAction(a, ds){
+  if(a === 'rpfile'){const f = $('#rpFile'); if(f){f.value = ''; f.click()} return true}
+  if(a === 'rpann'){
+    const {data, error} = await db.rpc('popup_impression_annuler', {p_id:Number(ds.id)});
+    if(error || !data || !data.ok) toast(error ? error.message : rpErr(data && data.error)); else toast('Impression annulée.');
+    rpFetch(); return true;
+  }
+  if(a === 'rpclear'){
+    if(!confirm('Vider l’historique des impressions terminées (imprimées, en erreur ou annulées) ?')) return true;
+    const {data, error} = await db.rpc('popup_impressions_vider');
+    if(error || !data || !data.ok) toast(error ? error.message : rpErr(data && data.error)); else toast(`${plural(data.supprimes, '1 document retiré', fnum(data.supprimes) + ' documents retirés')} de l’historique.`);
+    rpFetch(); return true;
+  }
+  return false;
+}
+async function rpFromFile(file){
+  if(!file) return;
+  if(!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return toast('Choisissez un fichier PDF.');
+  if(file.size > 6 * 1024 * 1024) return toast('PDF trop gros (6 Mo au plus).');
+  const buf = await file.arrayBuffer(), head = new Uint8Array(buf.slice(0, 5));
+  if(String.fromCharCode(...head) !== '%PDF-') return toast('Ce fichier n’est pas un PDF valide.');
+  await rpPrint({titre:file.name.replace(/\.pdf$/i, ''), type:'pdf', contenu:rpB64(buf)});
 }
 
 /* ---- Bon de commande des psychotropes (étape 23) ---- */
@@ -1402,13 +1596,13 @@ function drawPsy(){
           <button class="psy-x" data-psy="del" data-i="${i}" title="Retirer la ligne" aria-label="Retirer la ligne ${i + 1}">✕</button></div>`).join('')}</div>
       <div class="acts" style="margin-top:.4rem"><button data-psy="add" id="psyAdd"${F.lignes.length >= 40 ? ' disabled' : ''}>+ Ajouter une ligne</button><button data-psy="vider" id="psyVider">Vider le bon</button></div>
       <div class="t-bad" id="psyErr" role="alert"></div>
-      <div class="acts" style="margin-top:.5rem"><button class="pri" data-psy="gen" id="psyGen">Générer bon de commande</button></div>
+      <div class="acts" style="margin-top:.5rem"><button class="pri" data-psy="gen" id="psyGen">Générer bon de commande</button>${puOn() ? '<button data-psy="genrp" id="psyGenRp">Générer et imprimer à la pharmacie</button>' : ''}</div>
       <small class="mut">Le PDF reprend votre modèle : informations de la pharmacie, tableau, griffe et signature, notes de rappel. Les lignes vides du tableau sont barrées et chaque quantité est aussi écrite en lettres.</small></div>`
     : `<div class="card mut">Vous pouvez consulter les bons, mais pas en créer (droit « Créer un bon de commande »).</div>`)
   + `<div class="card" id="psyHist"><b>Bons générés</b>${(d.bons || []).length ? (d.bons || []).map(b => `<div class="psy-b"><div><b>${esc(b.reference)}</b> · ${esc(psyDateFr(b.date_bon))} · ${esc(b.fournisseur)}<br>
         <small class="mut">${plural(b.lignes.length, '1 produit', fnum(b.lignes.length) + ' produits')} · par ${esc(b.auteur_nom || '—')} le ${esc(fdate(b.created_at))}</small>
         <small class="mut psy-bl">${b.lignes.map(l => `${esc(l.nom)} × ${fnum(l.q)}`).join(' · ')}</small></div>
-      <div class="acts"><button data-psy="pdf" data-id="${b.id}">PDF</button>${p.creer ? `<button data-psy="copie" data-id="${b.id}">Refaire</button>` : ''}${p.supprimer ? `<button class="danger" data-psy="bdel" data-id="${b.id}">Supprimer</button>` : ''}</div></div>`).join('') : '<br><small class="mut">Aucun bon pour le moment.</small>'}</div>`
+      <div class="acts"><button data-psy="pdf" data-id="${b.id}">PDF</button>${puOn() ? `<button data-psy="rp" data-id="${b.id}">Imprimer à la pharmacie</button>` : ''}${p.creer ? `<button data-psy="copie" data-id="${b.id}">Refaire</button>` : ''}${p.supprimer ? `<button class="danger" data-psy="bdel" data-id="${b.id}">Supprimer</button>` : ''}</div></div>`).join('') : '<br><small class="mut">Aucun bon pour le moment.</small>'}</div>`
   + `<details class="card" id="psyInfos"><summary><b>Informations de la pharmacie</b></summary>
       <div class="psy-inf">${[['pharmacien', 'Pharmacie/Nom du pharmacien'], ['telephone', 'N° de téléphone'], ['adresse', 'Adresse'], ['inscription', 'N° d’inscription à l’ordre des pharmaciens'], ['agrement', 'N° d’agrément de l’officine']].map(([k, l]) =>
         p.infos ? `<label>${l}<input id="psyI_${k}" maxlength="${k === 'adresse' ? 200 : k === 'pharmacien' ? 150 : 60}" value="${esc(inf[k] || '')}"></label>` : `<div><small class="mut">${l}</small><br>${esc(inf[k] || '—')}</div>`).join('')}</div>
@@ -1476,6 +1670,7 @@ async function psyAction(a, ds){
   if(a === 'vider'){if(!confirm('Vider ce bon (date, fournisseur et lignes) ?')) return; PSY.form = psyNew(); psySaveForm(); drawPsy(); return}
   if(a === 'pimp'){const f = $('#psyFile'); if(f){f.value = ''; f.click()} return}
   if(a === 'pdf'){const b = (PSY.d.bons || []).find(x => String(x.id) === ds.id); if(b) psyPdf(b); return}
+  if(a === 'rp'){const b = (PSY.d.bons || []).find(x => String(x.id) === ds.id); if(b) psyRp(b); return}
   if(a === 'copie'){
     const b = (PSY.d.bons || []).find(x => String(x.id) === ds.id); if(!b) return;
     if(F.lignes.some(l => l.nom || String(l.q).trim()) && !confirm('Remplacer le bon en cours par les produits de ' + b.reference + ' ?')) return;
@@ -1487,7 +1682,7 @@ async function psyAction(a, ds){
   if(PSY.busy) return;
   PSY.busy = true;
   try{
-    if(a === 'gen'){
+    if(a === 'gen' || a === 'genrp'){
       const v = psyCheck(); if(!v) return;
       const btn = $('#psyGen'); if(btn) btn.disabled = true;
       let jspdf;
@@ -1496,8 +1691,9 @@ async function psyAction(a, ds){
       if(btn) btn.disabled = false;
       if(error) return toast('Enregistrement impossible : ' + error.message);
       if(!data || !data.ok){const e = $('#psyErr'); if(e) e.textContent = psyErr(data); return}
-      psyPdf(data.bon, jspdf);
       PSY.form = psyNew(); psySaveForm();
+      if(a === 'genrp'){await psyReload(); PSY.busy = false; return psyRp(data.bon)}
+      psyPdf(data.bon, jspdf);
       toast(`Bon ${data.reference} généré : le PDF est téléchargé.`);
       await psyReload();
     }else if(a === 'bdel'){
@@ -1556,7 +1752,8 @@ function psyLib(){
   return psyLibP;
 }
 // Le PDF : même mise en page que le modèle papier (A4)
-async function psyPdf(b, lib){
+const psyRp = b => rpPrint({titre:`Bon psychotropes ${b.reference} ${b.fournisseur}`, type:'pdf', contenu:() => psyPdf(b, null, true)});
+async function psyPdf(b, lib, b64){
   try{lib = lib || await psyLib()}catch(_){return toast('Impossible de charger l’outil PDF : vérifiez la connexion internet.')}
   const doc = new lib.jsPDF({unit:'mm', format:'a4'}), inf = b.infos || {}, W = 210, X0 = 25, X1 = 185;
   const cols = [X0, X0 + 15, X1 - 38, X1];   // Ordre | Désignation | Quantité
@@ -1636,6 +1833,7 @@ async function psyPdf(b, lib){
     if(nP > 1){doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.text(`Page ${pi + 1}/${nP}`, W / 2, 290, {align:'center'})}
   });
   const nom = `Bon psychotropes ${b.reference} ${String(b.fournisseur || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9 _.-]+/g, ' ').replace(/\s+/g, ' ').trim()}`.trim() + '.pdf';
+  if(b64) return doc.output('datauristring').split(',').pop();
   doc.save(nom);
   return doc;
 }
@@ -3734,7 +3932,7 @@ function drawAchEdit(){
   const box = $('#achBox'), e = ACH.edit, st = ACHST[e.statut], canFill = e.ro && e.id && can('bons_commande', 'voir');
   const vis = e.lines.map((l, i) => [l, i]).filter(([l]) => l.q > 0 || (e.showAll && !e.ro));
   const hidden = e.lines.length - vis.length, t = achTot(e);
-  box.innerHTML = `<div class="card"><div class="acts"><button data-ach="back" id="achBack">‹ Retour</button>${e.ro ? `<button data-ach="xls" data-id="${e.id}" id="achXls">Exporter Excel</button>${canFill ? `<button data-ach="fill" data-id="${e.id}" id="achFillBtn">Remplir le bon du délégué</button>` : ''}<button data-ach="print" data-id="${e.id}" id="achPrint">Imprimer / PDF</button>` : ''}</div>
+  box.innerHTML = `<div class="card"><div class="acts"><button data-ach="back" id="achBack">‹ Retour</button>${e.ro ? `<button data-ach="xls" data-id="${e.id}" id="achXls">Exporter Excel</button>${canFill ? `<button data-ach="fill" data-id="${e.id}" id="achFillBtn">Remplir le bon du délégué</button>` : ''}<button data-ach="print" data-id="${e.id}" id="achPrint">Imprimer / PDF</button>${puOn() ? `<button data-ach="rprint" data-id="${e.id}" id="achRp">Imprimer à la pharmacie</button>` : ''}` : ''}</div>
     <h3 style="margin:.6rem 0 .2rem">${e.id ? 'Bon ' + esc(e.ref) : 'Nouveau bon de commande'} — ${esc(achLabo(e.labo))}</h3>
     <div><span class="tag ${st[1]}">${st[0]}</span>${e.bon && e.bon.joint ? ` <span class="tag t-info">${e.bon.operation_ref ? 'Joint à l’opération ' + esc(e.bon.operation_ref) : 'Joint à une opération'}</span>` : ''}</div>
     <small class="mut">${e.jeuTxt ? esc(e.jeuTxt) : ''}${e.couv ? `${e.jeuTxt ? ' · ' : ''}stock souhaité ${fnum(e.couv)} ${plural(e.couv, 'mois', 'mois')}` : ''}${e.bon ? `<br>Créé par ${esc(e.bon.auteur_nom || '—')} le ${esc(achWhen(e.bon.created_at))}${Date.parse(e.bon.updated_at) - Date.parse(e.bon.created_at) > 60000 ? ` · modifié le ${esc(achWhen(e.bon.updated_at))} par ${esc(e.bon.modifie_par_nom || '—')}` : ''}${e.bon.passe_le ? ` · passé le ${esc(achWhen(e.bon.passe_le))}` : ''}` : ''}</small>
@@ -3790,7 +3988,7 @@ function drawAchBons(){
       <label style="flex:1 1 8rem">Statut<select id="achBs">${[['brouillon', 'Brouillons'], ['passe', 'Passés'], ['annule', 'Annulés'], ['all', 'Tous']].map(([v, l]) => `<option value="${v}"${f.st === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
       <label style="flex:2 1 11rem">Rechercher<input id="achBq" type="search" value="${esc(f.q)}" placeholder="Laboratoire, référence…" maxlength="60"></label></div></div>
     <div id="achBl">${rows.length ? rows.map(b => {
-      const st = ACHST[b.statut], btn = [`<button data-ach="open" data-id="${b.id}">${b.statut === 'brouillon' && canMod ? 'Modifier' : 'Ouvrir'}</button>`, `<button data-ach="xls" data-id="${b.id}">Excel</button>`, `<button data-ach="fill" data-id="${b.id}">Remplir le bon du délégué</button>`, `<button data-ach="print" data-id="${b.id}">Imprimer / PDF</button>`];
+      const st = ACHST[b.statut], btn = [`<button data-ach="open" data-id="${b.id}">${b.statut === 'brouillon' && canMod ? 'Modifier' : 'Ouvrir'}</button>`, `<button data-ach="xls" data-id="${b.id}">Excel</button>`, `<button data-ach="fill" data-id="${b.id}">Remplir le bon du délégué</button>`, `<button data-ach="print" data-id="${b.id}">Imprimer / PDF</button>${puOn() ? `<button data-ach="rprint" data-id="${b.id}">Imprimer à la pharmacie</button>` : ''}`];
       if(canOp && b.statut !== 'annule') btn.push(b.joint ? `<button data-ach="unjoin" data-id="${b.id}" data-op="${b.operation_id || ''}">Détacher de l’opération</button>` : `<button data-ach="join" data-id="${b.id}">Joindre à une opération</button>`);
       if(canMod){
         if(b.statut === 'brouillon') btn.push(`<button class="pri" data-ach="passe" data-id="${b.id}">Marquer comme passé</button>`, `<button data-ach="annule" data-id="${b.id}">Annuler</button>`);
@@ -3997,11 +4195,12 @@ function achBonDoc(d, full){
   return {b, meta, head, rows, tot, name:('Bon_' + b.reference + '_' + achLabo(b.laboratoire)).replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '')};
 }
 async function achExport(id, kind){
-  const v = await askForm({title:kind === 'xls' ? 'Exporter le bon en Excel' : 'Imprimer le bon', ok:kind === 'xls' ? 'Télécharger' : 'Imprimer', fields:[{k:'full', type:'check', label:'Ajouter le stock et la moyenne mensuelle de chaque produit', value:false}]});
+  const v = await askForm({title:kind === 'xls' ? 'Exporter le bon en Excel' : kind === 'rprint' ? 'Imprimer le bon à la pharmacie' : 'Imprimer le bon', ok:kind === 'xls' ? 'Télécharger' : kind === 'rprint' ? 'Continuer' : 'Imprimer', fields:[{k:'full', type:'check', label:'Ajouter le stock et la moyenne mensuelle de chaque produit', value:false}]});
   if(!v) return;
   const d = await achRpc('achat_bon_get', {p_id:Number(id)}); if(!d) return;
   const doc = achBonDoc(d, v.full);
   if(kind === 'print') return achPrintDoc(doc);
+  if(kind === 'rprint'){const t = `Bon de commande ${doc.b.reference} ${achLabo(doc.b.laboratoire)}`; return rpPrint({titre:t, type:'html', contenu:rpHtmlDoc(achSlipHtml(doc), t)})}
   const aoa = [['BON DE COMMANDE'], ...doc.meta, [], doc.head, ...doc.rows, [], v.full ? ['', 'Total', doc.tot] : ['', 'Total', doc.tot]];
   let X = null; try{X = await achXlsx()}catch(_){}
   if(X){
@@ -4016,14 +4215,17 @@ async function achExport(id, kind){
 function achPrintDoc(doc){
   const old = document.getElementById('printSlip'); if(old) old.remove();
   const w = document.createElement('div'); w.id = 'printSlip';
-  w.innerHTML = `<div class="slip"><div class="sliph"><b>Bon de commande</b></div>
-    <div class="slipw">${doc.meta.map(([k, v]) => `<div><small class="mut">${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>
-    <table class="slipt"><thead><tr>${doc.head.map((h, i) => `<th${i >= 2 ? ' class="r"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${doc.rows.map(r => `<tr>${r.map((c, i) => `<td${i >= 2 ? ' class="r"' : ''}>${esc(typeof c === 'number' ? fnum(c) : c)}</td>`).join('')}</tr>`).join('')}
-    <tr class="sub"><td></td><td>Total</td><td class="r">${esc(fnum(doc.tot))}</td>${doc.head.length > 3 ? '<td></td><td></td>' : ''}</tr></tbody></table></div>`;
+  w.innerHTML = achSlipHtml(doc);
   document.body.appendChild(w); document.body.classList.add('pr');
   const done = () => {document.body.classList.remove('pr'); w.remove(); window.removeEventListener('afterprint', done)};
   window.addEventListener('afterprint', done);
   window.print();
+}
+function achSlipHtml(doc){
+  return `<div class="slip"><div class="sliph"><b>Bon de commande</b></div>
+    <div class="slipw">${doc.meta.map(([k, v]) => `<div><small class="mut">${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>
+    <table class="slipt"><thead><tr>${doc.head.map((h, i) => `<th${i >= 2 ? ' class="r"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${doc.rows.map(r => `<tr>${r.map((c, i) => `<td${i >= 2 ? ' class="r"' : ''}>${esc(typeof c === 'number' ? fnum(c) : c)}</td>`).join('')}</tr>`).join('')}
+    <tr class="sub"><td></td><td>Total</td><td class="r">${esc(fnum(doc.tot))}</td>${doc.head.length > 3 ? '<td></td><td></td>' : ''}</tr></tbody></table></div>`;
 }
 
 /* ----- Joindre un bon de commande à une opération (volet Opérations) ----- */
@@ -4252,7 +4454,7 @@ async function achAction(a, ds){
   if(a === 'fillback'){ACH.fill = null; return drawACH()}
   if(a === 'join') return achJoin(ds.id);
   if(a === 'unjoin') return achUnjoin(ds.id, ds.op);
-  if(a === 'xls' || a === 'print') return achExport(ds.id, a);
+  if(a === 'xls' || a === 'print' || a === 'rprint') return achExport(ds.id, a);
   if(a === 'passe' || a === 'annule' || a === 'brouillon'){
     const msg = a === 'passe' ? 'Marquer ce bon comme passé ? Il ne sera plus modifiable (vous pourrez le remettre en brouillon).' : a === 'annule' ? 'Annuler ce bon ?' : '';
     if(msg && !confirm(msg)) return;
@@ -5183,6 +5385,11 @@ async function paAction(a, id){
   if(a === 'save') return paSave();
   if(a === 'saveprofil') return paSaveProfil();
   if(a === 'print') return paPrint();
+  if(a === 'rprint'){
+    const sl = $('#slip'), f0 = PA.detail; if(!sl) return;
+    const t = `Fiche de paie ${[f0 && f0.nom, f0 && f0.prenom].filter(Boolean).join(' ')} ${f0 ? ptYmLabel(String(f0.mois).slice(0, 7)) : ''}`.replace(/\s+/g, ' ').trim();
+    return rpPrint({titre:t, type:'html', contenu:rpHtmlDoc(sl.outerHTML.replace(' id="slip"', ''), t)});
+  }
   const f = PA.fiches.find(x => String(x.id) === String(id));
   if(!f && ['view', 'edit', 'pub', 'unpub', 'del'].includes(a)) return loadPA();
   if(a === 'view'){PA.detail = f; PA.view = 'detail'; return drawPA()}
@@ -5503,7 +5710,7 @@ function drawPADetail(){
   const f = PA.detail, box = $('#paBox'); if(!f || !box) return;
   const canMod = can('paie', 'modifier'), canPub = can('paie', 'valider'), canDel = can('paie', 'supprimer');
   const st = f.statut === 'publiee' ? `<span class="tag t-ok">Publiée${f.vue_le ? ' · lue' : ''}</span>` : '<span class="tag t-warn">Brouillon</span>';
-  box.innerHTML = `<div class="card"><div class="acts"><button data-pa="back">‹ Retour</button><button data-pa="print" id="paPrint">Imprimer / PDF</button>
+  box.innerHTML = `<div class="card"><div class="acts"><button data-pa="back">‹ Retour</button><button data-pa="print" id="paPrint">Imprimer / PDF</button>${puOn() ? '<button data-pa="rprint" id="paRp">Imprimer à la pharmacie</button>' : ''}
     ${f.statut === 'brouillon' ? `${canMod ? `<button data-pa="edit" data-id="${f.id}">Modifier</button>` : ''}${canPub ? `<button class="pri" data-pa="pub" data-id="${f.id}">Publier</button>` : ''}${canDel ? `<button class="danger" data-pa="del" data-id="${f.id}">Supprimer</button>` : ''}` : (canPub ? `<button data-pa="unpub" data-id="${f.id}">Dépublier</button>` : '')}
     ${st}</div></div>${slipHtml(f, true)}`;
   box.oninput = null; box.onchange = null;
