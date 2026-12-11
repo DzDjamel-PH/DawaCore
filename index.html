@@ -192,6 +192,7 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 .psy-o{text-align:center;font-weight:600}
 .psy-r select,.psy-r input{width:100%;min-width:0;margin:0}
 .psy-x{padding:.3rem;min-width:0}
+.psy-ko{border-color:var(--bad)!important}
 .psy-b{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.4rem;border-top:1px solid var(--line);padding:.55rem 0}
 .psy-b:first-of-type{border-top:0}
 .psy-bl{display:block;overflow-wrap:anywhere}
@@ -1318,7 +1319,7 @@ function puBatUninstall(){
 }
 
 /* ---- Bon de commande des psychotropes (étape 23) ---- */
-let PSY = {d:null, form:null, busy:false, q:'', autre:false};
+let PSY = {d:null, form:null, busy:false, q:''};
 const PSYERR = {
   pas_de_droit:'Vous n’avez pas le droit de faire cette action (droits « Bons de commande »).', date_invalide:'Indiquez la date du bon.',
   fournisseur_vide:'Choisissez le fournisseur.', aucune_ligne:'Ajoutez au moins un produit avec sa quantité.', trop_de_lignes:'40 lignes au plus par bon.',
@@ -1358,15 +1359,22 @@ function psyLettres(n){
   return r === 0 ? ms : ms + '-' + sous1000(r);
 }
 
+const psyProd = n => (PSY.d && PSY.d.produits || []).find(x => x.nom.toUpperCase() === String(n || '').toUpperCase());
+function psyGuess(txt, list){
+  const t = achNorm(txt); if(!t) return '';
+  const ex = list.find(n => achNorm(n) === t); if(ex) return ex;
+  const deb = list.filter(n => achNorm(n).startsWith(t)); if(deb.length === 1) return deb[0];
+  const mots = t.split(' '), cont = list.filter(n => {const a = achNorm(n); return mots.every(m => a.includes(m))});
+  return cont.length === 1 ? cont[0] : '';
+}
 async function viewPsy(){
   $('#view').innerHTML = '<h2>Bon de commande — psychotropes</h2><div id="psyBox"><div class="card mut">Chargement…</div></div>';
   if(!PSY.form) PSY.form = psyLoadForm();
-  const [r, f] = await Promise.all([db.rpc('psy_donnees'), db.from('fournisseurs').select('nom').eq('actif', true).order('nom')]);
+  const [r, f] = await Promise.all([db.rpc('psy_donnees'), db.from('fournisseurs').select('nom,type').eq('actif', true).order('nom')]);
   if(tab !== 'psy') return;
   if(r.error) return $('#psyBox').innerHTML = `<div class="card t-bad">Lecture impossible : ${esc(r.error.message)}<br><small>Avez-vous bien lancé l’étape 23 dans Supabase ?</small></div>`;
   if(!r.data || !r.data.ok) return $('#psyBox').innerHTML = `<div class="card t-bad">${esc(psyErr(r.data))}</div>`;
-  PSY.d = r.data; PSY.fours = (f.data || []).map(x => x.nom).filter(Boolean);
-  PSY.autre = !!PSY.form.four && !PSY.fours.includes(PSY.form.four);
+  PSY.d = r.data; PSY.fours = (f.data || []).filter(x => x.type === 'grossiste').map(x => x.nom).filter(Boolean);
   drawPsy();
 }
 async function psyReload(){
@@ -1379,19 +1387,17 @@ function drawPsy(){
   const an = new Date().getFullYear(), nums = (d.bons || []).filter(b => b.reference.startsWith(`PSY-${an}-`)).map(b => Number(b.reference.slice(-4)) || 0);
   const next = `PSY-${an}-${String((nums.length ? Math.max(...nums) : 0) + 1).padStart(4, '0')}`;
   const pris = new Set(F.lignes.map(l => l.nom).filter(Boolean));
-  const opt = cur => `<option value="">— Choisir le produit —</option>` + (d.produits || []).map(x => `<option value="${esc(x.nom)}"${x.nom === cur ? ' selected' : pris.has(x.nom) ? ' disabled' : ''}>${esc(x.nom)}</option>`).join('')
-    + (cur && !(d.produits || []).some(x => x.nom === cur) ? `<option value="${esc(cur)}" selected>${esc(cur)} (retiré de la liste)</option>` : '');
-  const foursOpts = `<option value="">— Choisir —</option>` + PSY.fours.map(n => `<option${!PSY.autre && n === F.four ? ' selected' : ''}>${esc(n)}</option>`).join('') + `<option value="__autre"${PSY.autre ? ' selected' : ''}>Autre fournisseur…</option>`;
+  const dlP = `<datalist id="psyDLp">${(d.produits || []).filter(x => !pris.has(x.nom)).map(x => `<option value="${esc(x.nom)}"></option>`).join('')}</datalist>`;
+  const dlF = `<datalist id="psyDLf">${PSY.fours.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>`;
   box.innerHTML = (p.creer ? `<div class="card" id="psyForm"><b>Nouveau bon</b>
       <div class="row" style="margin-top:.4rem">
         <label style="flex:1 1 9rem">Date<input type="date" id="psyDate" value="${esc(F.date)}"></label>
-        <label style="flex:2 1 12rem">Fournisseur<select id="psyFour">${foursOpts}</select></label>
-        ${PSY.autre ? `<label style="flex:2 1 12rem">Nom du fournisseur<input id="psyFourT" maxlength="120" value="${esc(F.four)}" placeholder="Ex. : VECOPHARM"></label>` : ''}
-      </div>
+        <label style="flex:2 1 12rem">Fournisseur<input id="psyFour" list="psyDLf" maxlength="120" autocomplete="off" value="${esc(F.four)}" placeholder="Tapez le début du nom du grossiste"></label>
+      </div>${dlP}${dlF}
       <small class="mut">Référence : attribuée à la génération (prochaine : <b>${next}</b>).</small>
       <div class="psy-t" id="psyLines"><div class="psy-h"><span>Ordre</span><span>Désignation produit</span><span>Quantité</span><span></span></div>
         ${F.lignes.map((l, i) => `<div class="psy-r" data-i="${i}"><span class="psy-o">${i + 1}</span>
-          <select class="psy-p" data-i="${i}" aria-label="Produit ligne ${i + 1}">${opt(l.nom)}</select>
+          <input class="psy-p${l.nom && !psyProd(l.nom) ? ' psy-ko' : ''}" data-i="${i}" list="psyDLp" autocomplete="off" value="${esc(l.nom)}" placeholder="Tapez quelques lettres du produit" aria-label="Produit ligne ${i + 1}">
           <input class="psy-q" data-i="${i}" type="number" min="1" max="100000" step="1" inputmode="numeric" placeholder="Quantité" value="${esc(l.q)}" aria-label="Quantité ligne ${i + 1}">
           <button class="psy-x" data-psy="del" data-i="${i}" title="Retirer la ligne" aria-label="Retirer la ligne ${i + 1}">✕</button></div>`).join('')}</div>
       <div class="acts" style="margin-top:.4rem"><button data-psy="add" id="psyAdd"${F.lignes.length >= 40 ? ' disabled' : ''}>+ Ajouter une ligne</button><button data-psy="vider" id="psyVider">Vider le bon</button></div>
@@ -1417,15 +1423,25 @@ function drawPsy(){
   box.onclick = ev => {const b = ev.target.closest('[data-psy]'); if(b){ev.preventDefault(); psyAction(b.dataset.psy, b.dataset)}};
   box.onchange = ev => {
     const t = ev.target;
-    if(t.classList.contains('psy-p')){F.lignes[Number(t.dataset.i)].nom = t.value; psySaveForm(); drawPsy(); return}
-    if(t.id === 'psyFour'){if(t.value === '__autre'){PSY.autre = true; F.four = ''} else {PSY.autre = false; F.four = t.value} psySaveForm(); drawPsy(); if(PSY.autre){const i = $('#psyFourT'); if(i) i.focus()} return}
+    if(t.classList.contains('psy-p')){
+      const i = Number(t.dataset.i), m = psyGuess(t.value, (PSY.d.produits || []).map(x => x.nom).filter(n => n === F.lignes[i].nom || !F.lignes.some(l => l.nom === n)));
+      F.lignes[i].nom = m || t.value.replace(/\s+/g, ' ').trim(); psySaveForm(); drawPsy();
+      const q = document.querySelector(`.psy-q[data-i="${i}"]`); if(m && q && !q.value) q.focus();
+      return;
+    }
+    if(t.id === 'psyFour'){F.four = psyGuess(t.value, PSY.fours) || t.value.replace(/\s+/g, ' ').trim(); t.value = F.four; psySaveForm(); return}
     if(t.id === 'psyFile' && t.files && t.files[0]) psyImport(t.files[0]);
   };
   box.oninput = ev => {
     const t = ev.target;
     if(t.classList.contains('psy-q')){F.lignes[Number(t.dataset.i)].q = t.value; psySaveForm()}
+    else if(t.classList.contains('psy-p')){
+      // un nom choisi dans les propositions : on le valide tout de suite et on passe à la quantité
+      if(psyProd(t.value)){box.onchange({target:t}); return}
+      F.lignes[Number(t.dataset.i)].nom = t.value; psySaveForm();
+    }
     else if(t.id === 'psyDate'){F.date = t.value; psySaveForm()}
-    else if(t.id === 'psyFourT'){F.four = t.value; psySaveForm()}
+    else if(t.id === 'psyFour'){F.four = t.value; psySaveForm()}
     else if(t.id === 'psyQ'){PSY.q = t.value; psyPaintProds()}
   };
 }
@@ -1444,6 +1460,7 @@ function psyCheck(){
     const vide = !l.nom && String(l.q).trim() === '';
     if(vide) continue;
     if(!l.nom) return err(`Ligne ${i + 1} : choisissez le produit.`);
+    if(!psyProd(l.nom)) return err(`Ligne ${i + 1} : « ${l.nom} » n’est pas dans la liste des psychotropes. Choisissez une des propositions.`);
     const q = Number(l.q);
     if(!(Number.isInteger(q) && q >= 1 && q <= 100000)) return err(`Ligne ${i + 1} (${l.nom}) : quantité invalide (nombre entier de 1 à 100 000).`);
     lignes.push({nom:l.nom, q});
@@ -1456,14 +1473,14 @@ async function psyAction(a, ds){
   const F = PSY.form;
   if(a === 'add'){if(F.lignes.length < 40){F.lignes.push({nom:'', q:''}); psySaveForm(); drawPsy(); const s = document.querySelectorAll('.psy-p'); if(s.length) s[s.length - 1].focus()} return}
   if(a === 'del'){F.lignes.splice(Number(ds.i), 1); if(!F.lignes.length) F.lignes.push({nom:'', q:''}); psySaveForm(); drawPsy(); return}
-  if(a === 'vider'){if(!confirm('Vider ce bon (date, fournisseur et lignes) ?')) return; PSY.form = psyNew(); PSY.autre = false; psySaveForm(); drawPsy(); return}
+  if(a === 'vider'){if(!confirm('Vider ce bon (date, fournisseur et lignes) ?')) return; PSY.form = psyNew(); psySaveForm(); drawPsy(); return}
   if(a === 'pimp'){const f = $('#psyFile'); if(f){f.value = ''; f.click()} return}
   if(a === 'pdf'){const b = (PSY.d.bons || []).find(x => String(x.id) === ds.id); if(b) psyPdf(b); return}
   if(a === 'copie'){
     const b = (PSY.d.bons || []).find(x => String(x.id) === ds.id); if(!b) return;
     if(F.lignes.some(l => l.nom || String(l.q).trim()) && !confirm('Remplacer le bon en cours par les produits de ' + b.reference + ' ?')) return;
     PSY.form = {date:psyToday(), four:b.fournisseur, lignes:b.lignes.map(l => ({nom:l.nom, q:String(l.q)}))};
-    PSY.autre = !PSY.fours.includes(b.fournisseur); psySaveForm(); drawPsy();
+    psySaveForm(); drawPsy();
     const el = $('#psyForm'); if(el && el.scrollIntoView) el.scrollIntoView({block:'start', behavior:'smooth'});
     toast('Produits repris : vérifiez la date et les quantités, puis générez le bon.'); return;
   }
@@ -1480,7 +1497,7 @@ async function psyAction(a, ds){
       if(error) return toast('Enregistrement impossible : ' + error.message);
       if(!data || !data.ok){const e = $('#psyErr'); if(e) e.textContent = psyErr(data); return}
       psyPdf(data.bon, jspdf);
-      PSY.form = psyNew(); PSY.autre = false; psySaveForm();
+      PSY.form = psyNew(); psySaveForm();
       toast(`Bon ${data.reference} généré : le PDF est téléchargé.`);
       await psyReload();
     }else if(a === 'bdel'){
@@ -1573,7 +1590,7 @@ async function psyPdf(b, lib){
       };
       champ('Pharmacie/Nom du pharmacien', inf.pharmacien); champ('N° de téléphone', inf.telephone); champ('Adresse', inf.adresse);
       champ('N° d\'inscription à l\'ordre des pharmaciens', inf.inscription); champ('N° d\'agrément de l\'officine', inf.agrement);
-      y += 4; champ('Fournisseur', b.fournisseur); champ('Référence bon de commande', b.reference);
+      champ('Fournisseur', b.fournisseur); champ('Référence bon de commande', b.reference);
       y += 3;
     }else{
       doc.setFont('times', 'bold'); doc.setFontSize(11);
