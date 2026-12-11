@@ -193,6 +193,7 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 .pu-m{border-top:1px solid var(--line,#ddd);padding:.55rem 0}
 .pu-m:first-child{border-top:0}
 .pu-mh{display:flex;gap:.5rem;align-items:flex-start;justify-content:space-between;overflow-wrap:anywhere}
+.pu-hh{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:space-between;margin:.3rem 0 .2rem}
 .pu-c{margin:.25rem 0 .35rem 1.1rem;padding:0;font-size:.88rem}
 .pu-pc{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.4rem;align-items:center;border-top:1px solid var(--line,#ddd);padding:.5rem 0}
 .pu-pc:first-child{border-top:0}
@@ -1119,7 +1120,8 @@ const PUERR = {
   duree_invalide:'Durée invalide.', aucun_recepteur:'Aucun PC n’est encore équipé : ajoutez d’abord un PC plus bas.',
   recepteurs_invalides:'Choisissez au moins un PC.', trop_de_messages:'Trop de messages envoyés dans l’heure (60 au plus).',
   nom_invalide:'Donnez un nom au PC (40 caractères au plus).', nom_existe:'Un PC porte déjà ce nom.',
-  trop_nombreux:'30 PC au plus.', introuvable:'Cet élément n’existe plus.'};
+  trop_nombreux:'30 PC au plus.', introuvable:'Cet élément n’existe plus.',
+  encore_affiche:'Ce message est encore affiché : retirez-le d’abord des écrans.', rien_a_supprimer:'Aucun message à supprimer.'};
 const puErr = c => PUERR[c] || 'Action impossible (' + (c || 'erreur') + ').';
 const puOn = () => !!me && me.role === 'owner' && !isPoste();
 const PU_DUREES = [[5, '5 minutes'], [15, '15 minutes'], [30, '30 minutes'], [60, '1 heure'], [120, '2 heures'], [240, '4 heures'], [480, '8 heures']];
@@ -1200,13 +1202,15 @@ function puEtat(c, actif){
 function puPaintList(){
   const el = $('#puList'); if(!el || !PU.d) return;
   const ms = PU.d.messages || [];
-  if(!ms.length){el.innerHTML = '<small class="mut">Aucun message envoyé ces 30 derniers jours.</small>'; return}
-  el.innerHTML = ms.map(m => {
+  if(!ms.length){el.innerHTML = '<small class="mut">Aucun message dans l’historique.</small>'; return}
+  const fin = ms.filter(m => !m.actif).length;
+  el.innerHTML = `<div class="pu-hh"><small class="mut">${plural(ms.length, '1 message', fnum(ms.length) + ' messages')}${fin < ms.length ? ` · ${fnum(ms.length - fin)} encore affiché${ms.length - fin > 1 ? 's' : ''}` : ''} · effacés d’eux-mêmes après 30 jours</small>
+    ${fin ? `<button class="danger" data-pu="hclear" id="puClear">Vider l’historique (${fnum(fin)} terminé${fin > 1 ? 's' : ''})</button>` : ''}</div>` + ms.map(m => {
     const cs = m.cibles || [], lus = cs.filter(c => c.lu_at).length;
     return `<div class="pu-m${m.actif ? ' actif' : ''}"><div class="pu-mh"><b>${esc(m.texte)}</b>${m.actif ? '<span class="tag t-warn">affiché</span>' : ''}</div>
       <small class="mut">${esc(fdate(m.created_at))} · ${cs.length ? `${m.tous ? 'tous les PC' : plural(cs.length, '1 PC', fnum(cs.length) + ' PC')} · lu sur ${fnum(lus)}/${fnum(cs.length)}` : 'PC destinataire supprimé depuis'}${m.actif ? ` · jusqu’à ${puHeure(m.expire_at)}` : ''}</small>
       <ul class="pu-c">${cs.map(c => `<li>${esc(c.nom)} : ${puEtat(c, m.actif)}</li>`).join('')}</ul>
-      ${m.actif ? `<button data-pu="ret" data-id="${m.id}">Retirer des écrans</button>` : ''}</div>`;
+      ${m.actif ? `<button data-pu="ret" data-id="${m.id}">Retirer des écrans</button>` : `<button class="danger" data-pu="hdel" data-id="${m.id}">Supprimer</button>`}</div>`;
   }).join('');
 }
 function puPaintPcs(){
@@ -1237,6 +1241,14 @@ async function puAction(a, ds){
       const {data, error} = await db.rpc('popup_retirer', {p_id:Number(ds.id)});
       if(error || !data || !data.ok) return toast(error ? error.message : puErr(data && data.error));
       toast('Message retiré : il disparaît des écrans dans quelques secondes.'); await puFetch();
+    }else if(a === 'hdel' || a === 'hclear'){
+      const one = a === 'hdel';
+      if(!confirm(one ? 'Supprimer ce message de l’historique ?' : 'Vider l’historique ?\n\nTous les messages terminés (lus ou dont la durée est passée) seront supprimés, avec qui les a lus. Les messages encore affichés restent.')) return;
+      const {data, error} = await db.rpc('popup_supprimer', {p_ids:one ? [Number(ds.id)] : null});
+      if(error) return toast('Suppression impossible : ' + error.message);
+      if(!data || !data.ok) return toast(puErr(data && data.error));
+      toast(one ? 'Message supprimé.' : `${plural(data.supprimes, '1 message supprimé', fnum(data.supprimes) + ' messages supprimés')}.`);
+      await puFetch();
     }else if(a === 'add'){
       const nom = $('#puNom').value.replace(/\s+/g, ' ').trim();
       if(!nom) return toast('Donnez un nom au PC (par exemple « PC caisse »).');
