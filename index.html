@@ -197,6 +197,10 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 .psy-b:first-of-type{border-top:0}
 .psy-bl{display:block;overflow-wrap:anywhere}
 .psy-inf{display:grid;gap:.5rem;margin:.5rem 0}
+.psy-rp{margin-top:.25rem}
+.psy-rpl{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;margin-top:.2rem}
+.psy-rpl button{padding:.15rem .5rem;font-size:.8rem}
+.psy-rpe{flex-basis:100%}
 .psy-pl{list-style:none;margin:0;padding:0;max-height:22rem;overflow:auto}
 .psy-pl li{display:flex;justify-content:space-between;gap:.5rem;align-items:center;padding:.3rem 0;border-top:1px solid var(--line);font-size:.9rem;overflow-wrap:anywhere}
 .psy-pl li button{padding:.2rem .55rem;font-size:.8rem}
@@ -1469,8 +1473,9 @@ async function rpPrint(o){
   if(r.error) return toast('Envoi impossible : ' + r.error.message);
   if(!r.data || !r.data.ok) return toast(rpErr(r.data && r.data.error));
   const noms = rs.filter(x => sel.includes(x.id)).map(x => x.nom).join(', ');
-  toast(`Envoyé à l’impression sur ${noms}. Suivez-le dans « Message urgent ».`);
+  toast(`Envoyé à l’impression sur ${noms}.` + (tab === 'psy' ? ' Le suivi s’affiche sous le bon.' : ' Suivez-le dans « Message urgent ».'));
   if(tab === 'popup') rpFetch();
+  else if(tab === 'psy') psyRpFetch();
 }
 // suivi dans l'écran « Message urgent »
 const RPST = {attente:['En attente', 't-warn'], en_cours:['Impression…', 't-warn'], imprime:['Imprimé', 't-ok'], erreur:['Erreur', 't-bad'], annule:['Annulé', 't-gray']};
@@ -1569,7 +1574,27 @@ async function viewPsy(){
   if(r.error) return $('#psyBox').innerHTML = `<div class="card t-bad">Lecture impossible : ${esc(r.error.message)}<br><small>Avez-vous bien lancé l’étape 23 dans Supabase ?</small></div>`;
   if(!r.data || !r.data.ok) return $('#psyBox').innerHTML = `<div class="card t-bad">${esc(psyErr(r.data))}</div>`;
   PSY.d = r.data; PSY.fours = (f.data || []).filter(x => x.type === 'grossiste').map(x => x.nom).filter(Boolean);
+  PSY.rp = null; psyRpFetch();
   drawPsy();
+}
+// suivi des impressions à distance des bons (administrateur)
+async function psyRpFetch(){
+  if(!puOn() || tab !== 'psy') return;
+  const {data, error} = await db.rpc('popup_impressions_etat');
+  if(tab !== 'psy') return;
+  PSY.rp = !error && data && data.ok ? (data.impressions || []).filter(x => /^Bon psychotropes PSY-/.test(x.titre)) : null;
+  psyRpPaint();
+  clearTimeout(PSY.rpT);
+  if(PSY.rp && PSY.rp.some(x => ['attente', 'en_cours'].includes(x.statut))) PSY.rpT = setTimeout(() => {if(tab === 'psy' && !document.hidden) psyRpFetch(); else if(tab === 'psy') PSY.rpT = setTimeout(psyRpFetch, 10000)}, 10000);
+}
+function psyRpPaint(){
+  if(!PSY.rp) return;
+  document.querySelectorAll('.psy-rp').forEach(el => {
+    const ref = el.dataset.ref, L = PSY.rp.filter(x => x.titre.startsWith(`Bon psychotropes ${ref} `) || x.titre === `Bon psychotropes ${ref}`);
+    el.innerHTML = L.length ? L.map(x => {const st = RPST[x.statut] || [x.statut, ''];
+      return `<div class="psy-rpl"><small>🖨 ${esc(x.recepteur)}${x.copies > 1 ? ` · ${fnum(x.copies)} copies` : ''} :</small> <span class="tag ${st[1]}">${st[0]}${x.statut === 'imprime' && x.fini_at ? ' à ' + puHeure(x.fini_at) : ''}</span>
+        ${x.erreur ? `<small class="t-bad psy-rpe">${esc(x.erreur)}</small>` : ''}${['attente', 'en_cours'].includes(x.statut) ? `<button data-psy="rpann" data-id="${x.id}">Annuler</button>` : ''}</div>`}).join('') : '';
+  });
 }
 async function psyReload(){
   const r = await db.rpc('psy_donnees');
@@ -1601,7 +1626,7 @@ function drawPsy(){
     : `<div class="card mut">Vous pouvez consulter les bons, mais pas en créer (droit « Créer un bon de commande »).</div>`)
   + `<div class="card" id="psyHist"><b>Bons générés</b>${(d.bons || []).length ? (d.bons || []).map(b => `<div class="psy-b"><div><b>${esc(b.reference)}</b> · ${esc(psyDateFr(b.date_bon))} · ${esc(b.fournisseur)}<br>
         <small class="mut">${plural(b.lignes.length, '1 produit', fnum(b.lignes.length) + ' produits')} · par ${esc(b.auteur_nom || '—')} le ${esc(fdate(b.created_at))}</small>
-        <small class="mut psy-bl">${b.lignes.map(l => `${esc(l.nom)} × ${fnum(l.q)}`).join(' · ')}</small></div>
+        <small class="mut psy-bl">${b.lignes.map(l => `${esc(l.nom)} × ${fnum(l.q)}`).join(' · ')}</small>${puOn() ? `<div class="psy-rp" data-ref="${esc(b.reference)}"></div>` : ''}</div>
       <div class="acts"><button data-psy="pdf" data-id="${b.id}">PDF</button>${puOn() ? `<button data-psy="rp" data-id="${b.id}">Imprimer à la pharmacie</button>` : ''}${p.creer ? `<button data-psy="copie" data-id="${b.id}">Refaire</button>` : ''}${p.supprimer ? `<button class="danger" data-psy="bdel" data-id="${b.id}">Supprimer</button>` : ''}</div></div>`).join('') : '<br><small class="mut">Aucun bon pour le moment.</small>'}</div>`
   + `<details class="card" id="psyInfos"><summary><b>Informations de la pharmacie</b></summary>
       <div class="psy-inf">${[['pharmacien', 'Pharmacie/Nom du pharmacien'], ['telephone', 'N° de téléphone'], ['adresse', 'Adresse'], ['inscription', 'N° d’inscription à l’ordre des pharmaciens'], ['agrement', 'N° d’agrément de l’officine']].map(([k, l]) =>
@@ -1613,7 +1638,7 @@ function drawPsy(){
       ${p.produits ? `<div class="row" style="margin-top:.5rem"><label style="flex:3 1 14rem">Ajouter un produit<input id="psyNew" maxlength="150" placeholder="Nom commercial, forme, dosage"></label><button data-psy="padd" id="psyPAdd" style="align-self:flex-end">Ajouter</button></div>
       <div class="acts"><button data-psy="pimp" id="psyPImp">Importer une liste (Excel)</button></div><input type="file" id="psyFile" accept=".xls,.xlsx,.csv" hidden>
       <small class="mut">L’import ajoute les produits de la colonne « Nom » (ou de la première colonne) qui ne sont pas déjà dans la liste ; il ne retire rien.</small>` : ''}</details>`;
-  psyPaintProds();
+  psyPaintProds(); psyRpPaint();
   box.onclick = ev => {const b = ev.target.closest('[data-psy]'); if(b){ev.preventDefault(); psyAction(b.dataset.psy, b.dataset)}};
   box.onchange = ev => {
     const t = ev.target;
@@ -1671,6 +1696,11 @@ async function psyAction(a, ds){
   if(a === 'pimp'){const f = $('#psyFile'); if(f){f.value = ''; f.click()} return}
   if(a === 'pdf'){const b = (PSY.d.bons || []).find(x => String(x.id) === ds.id); if(b) psyPdf(b); return}
   if(a === 'rp'){const b = (PSY.d.bons || []).find(x => String(x.id) === ds.id); if(b) psyRp(b); return}
+  if(a === 'rpann'){
+    const {data, error} = await db.rpc('popup_impression_annuler', {p_id:Number(ds.id)});
+    if(error || !data || !data.ok) toast(error ? error.message : rpErr(data && data.error)); else toast('Impression annulée.');
+    return psyRpFetch();
+  }
   if(a === 'copie'){
     const b = (PSY.d.bons || []).find(x => String(x.id) === ds.id); if(!b) return;
     if(F.lignes.some(l => l.nom || String(l.q).trim()) && !confirm('Remplacer le bon en cours par les produits de ' + b.reference + ' ?')) return;
