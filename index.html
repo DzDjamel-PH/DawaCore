@@ -2,11 +2,14 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta name="theme-color" content="#EEEDE8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1D201B" media="(prefers-color-scheme: dark)">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DawaCore</title>
 <style>
-:root{--bg:#FAF3E3;--card:#EFE2C8;--pri:#8B6B4A;--onpri:#fff;--txt:#3E2C20;--mut:#7a6552;--line:#d9c9a8;--ok:#2e7d32;--warn:#b86e00;--bad:#c62828;--gray:#7d7d7d;--med:#8B6B4A;--para:#4f7a64}
-@media(prefers-color-scheme:dark){:root{--bg:#241b14;--card:#33271d;--pri:#c9a47c;--onpri:#241b14;--txt:#f3e9d8;--mut:#b9a58e;--line:#4a3a2c;--ok:#6fbf73;--warn:#e9a23b;--bad:#ef7a7a;--gray:#a5a5a5;--med:#c9a47c;--para:#7fb597}}
+/* couleurs « Sage Mist » (vert sauge) et « Pearl White » (blanc nacré) */
+:root{--bg:#EEEDE8;--card:#F8F7F3;--pri:#66715A;--onpri:#fff;--txt:#2C3027;--mut:#666B5E;--line:#D5D4CB;--ok:#2e7d32;--warn:#a86400;--bad:#c62828;--gray:#7d7d7d;--med:#66715A;--para:#7A6E58}
+@media(prefers-color-scheme:dark){:root{--bg:#1D201B;--card:#282C25;--pri:#AEB99C;--onpri:#1D201B;--txt:#ECEAE4;--mut:#A6A99C;--line:#3B4035;--ok:#6fbf73;--warn:#e9a23b;--bad:#ef7a7a;--gray:#a5a5a5;--med:#AEB99C;--para:#CBBB9C}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
 [hidden]{display:none!important}
@@ -182,6 +185,17 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 .sur-t{color:var(--txt)}.sur-t.sur{border-left-color:var(--warn)}.sur-t.sous{border-left-color:var(--info)}button.sur-t.on{background:var(--card);color:var(--txt);border-color:var(--pri);outline:2px solid var(--pri);outline-offset:-1px}
 .sur-t small{display:block;color:var(--mut);line-height:1.3}.sur-t .big{display:block;font:700 1.3rem/1.25 Georgia,serif;margin:.1rem 0;font-variant-numeric:tabular-nums}
 .sur-list{margin:.5rem 0 .2rem}
+.pu-rap{display:flex;flex-wrap:wrap;gap:.35rem;margin:.5rem 0 .2rem}
+.pu-rap button{font-size:.85rem;padding:.3rem .6rem}
+.pu-dot{display:inline-block;width:.6rem;height:.6rem;border-radius:50%;background:#9a9a9a;vertical-align:middle}
+.pu-dot.on{background:#2e9b4f}
+.pu-pcs{margin-left:1.4rem}
+.pu-m{border-top:1px solid var(--line,#ddd);padding:.55rem 0}
+.pu-m:first-child{border-top:0}
+.pu-mh{display:flex;gap:.5rem;align-items:flex-start;justify-content:space-between;overflow-wrap:anywhere}
+.pu-c{margin:.25rem 0 .35rem 1.1rem;padding:0;font-size:.88rem}
+.pu-pc{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.4rem;align-items:center;border-top:1px solid var(--line,#ddd);padding:.5rem 0}
+.pu-pc:first-child{border-top:0}
 .sur-coh{margin-bottom:.6rem;line-height:1.45}
 .sur-2{display:flex;flex-direction:column;gap:.1rem;margin:.2rem 0}.sur-2>span{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem}.sur-2 em{font-style:normal;color:var(--mut);font-size:.8rem}.sur-t .sur-2 b{display:inline;font:700 1.05rem/1.25 Georgia,serif;margin:0;font-variant-numeric:tabular-nums}
 .sur-pg{display:flex;flex-wrap:wrap;gap:.4rem .9rem;align-items:center;justify-content:space-between;margin:.5rem 0}.sur-pb{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap}.sur-pn{padding:0 .35rem;white-space:nowrap}.card .sur-ps{display:flex;gap:.35rem;align-items:center;margin:0}.sur-ps select{width:auto;min-width:4.2rem}
@@ -206,7 +220,7 @@ details.sur-set>summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:.1rem .7r
 .slipt{width:100%;border-collapse:collapse}.slipt th,.slipt td{padding:.35rem .4rem;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}
 .slipt th{background:#f3f3f3}.slipt .r{text-align:right;white-space:nowrap}.slipt tr.sub td{font-weight:700;background:#fafafa}
 .slipt tr.tot td{font-weight:700;font-size:1.15rem;border-top:2px solid #222;background:#f3f3f3}
-.slipe{margin-top:.6rem;padding:.4rem .6rem;border:1px dashed #999;border-radius:6px;background:#fffbe6}.slipn{display:block;margin-top:.6rem}
+.slipe{margin-top:.6rem;padding:.4rem .6rem;border:1px dashed var(--mut);border-radius:6px;background:var(--bg)}.slipn{display:block;margin-top:.6rem}
 @media(max-width:560px){.slip{padding:.7rem .6rem}.slipt{font-size:.86rem}.slipt th,.slipt td{padding:.3rem .22rem}.slipt td:first-child{overflow-wrap:anywhere}}
 #printSlip{display:none}
 @media print{body.pr>*:not(#printSlip){display:none!important}body.pr #printSlip{display:block!important;padding:0}body.pr .slip{border:0;max-width:none;margin:0}.slipe{display:none!important}}
@@ -219,7 +233,7 @@ details.sur-set>summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:.1rem .7r
 <!-- Connexion / inscription -->
 <section id="auth" class="box" hidden>
   <h1>DawaCore</h1>
-  <p class="mut" style="margin:-.3rem 0 .5rem"><small>Version : étape 21 (surstock v3)</small></p>
+  <p class="mut" style="margin:-.3rem 0 .5rem"><small>Version : étape 22 (message urgent)</small></p>
   <p class="mut">Connectez-vous ou créez votre compte. Le propriétaire valide chaque nouveau compte.</p>
   <div class="row"><button id="mIn" class="on">Connexion</button><button id="mUp">Nouveau compte</button></div>
   <div class="card">
@@ -288,6 +302,186 @@ details.sur-set>summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:.1rem .7r
   </form>
 </div>
 <div id="toast" hidden></div>
+<script type="text/plain" id="popupPs1">
+param([switch]$Installer)
+# DawaCore - récepteur des messages urgents (pop-up) pour ce PC
+$Url = '__URL__'
+$Key = '__KEY__'
+$Cle = '__CLE__'
+$Nom = '__NOM__'
+$Version = '1.0'
+$ErrorActionPreference = 'Continue'
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+try { [System.Windows.Forms.Application]::EnableVisualStyles() } catch {}
+$Moi = $MyInvocation.MyCommand.Path
+$Args1 = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $Moi + '"'
+
+function Stop-Autres {
+  try {
+    Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object {
+      $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine -like '*DawaCorePopup*recepteur.ps1*' -and $_.CommandLine -notlike '*-Installer*'
+    } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  } catch {}
+}
+
+if ($Installer) {
+  Stop-Autres
+  $dossier = [Environment]::GetFolderPath('Startup')
+  $lnk = Join-Path $dossier 'DawaCore pop-up.lnk'
+  $sh = New-Object -ComObject WScript.Shell
+  $s = $sh.CreateShortcut($lnk)
+  $s.TargetPath = (Join-Path $PSHOME 'powershell.exe')
+  $s.Arguments = $Args1
+  $s.WindowStyle = 7
+  $s.Description = 'DawaCore : messages urgents'
+  $s.Save()
+  Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $Args1 -WindowStyle Hidden
+  [System.Windows.Forms.MessageBox]::Show(('Le récepteur « ' + $Nom + ' » est installé sur ce PC.' + [Environment]::NewLine + [Environment]::NewLine + 'Il démarre tout seul avec Windows et affichera les messages urgents envoyés depuis DawaCore.'), 'DawaCore', 'OK', 'Information') | Out-Null
+  exit
+}
+
+# une seule copie a la fois sur ce PC
+$cree = $false
+$mutex = [System.Threading.Mutex]::new($true, 'DawaCorePopupRecepteur', [ref]$cree)
+if (-not $cree) { exit }
+
+function Appel([string]$fn, $corps) {
+  $wc = New-Object System.Net.WebClient
+  $wc.Encoding = [System.Text.Encoding]::UTF8
+  $wc.Headers.Add('apikey', $Key)
+  $wc.Headers.Add('Authorization', 'Bearer ' + $Key)
+  $wc.Headers.Add('Content-Type', 'application/json')
+  $json = $corps | ConvertTo-Json -Compress
+  $rep = $wc.UploadString($Url + '/rest/v1/rpc/' + $fn, 'POST', $json)
+  $wc.Dispose()
+  return ($rep | ConvertFrom-Json)
+}
+
+$ouverts = @{}
+$aConfirmer = New-Object System.Collections.ArrayList
+$script:arret = $false
+
+function Confirmer-Lus {
+  foreach ($id in @($aConfirmer)) {
+    try { Appel 'popup_lu' @{ p_cle = $Cle; p_id = [long]$id } | Out-Null; [void]$aConfirmer.Remove($id) } catch {}
+  }
+}
+
+function Afficher($m) {
+  $id = [string]$m.id
+  $f = New-Object System.Windows.Forms.Form
+  $f.Text = 'Message urgent - DawaCore'
+  $f.TopMost = $true
+  $f.ControlBox = $false
+  $f.ShowInTaskbar = $true
+  $f.FormBorderStyle = 'FixedDialog'
+  $f.StartPosition = 'Manual'
+  $f.Size = New-Object System.Drawing.Size(560, 330)
+  $ecran = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+  $dec = 30 * $ouverts.Count
+  $f.Location = New-Object System.Drawing.Point(([int](($ecran.Width - 560) / 2) + $dec), ([int](($ecran.Height - 330) / 2) + $dec))
+  $f.BackColor = [System.Drawing.Color]::FromArgb(255, 248, 225)
+
+  $haut = New-Object System.Windows.Forms.Label
+  $heure = ''
+  try { $heure = ([datetime]::Parse([string]$m.created_at)).ToString('HH:mm') } catch {}
+  $auteur = [string]$m.auteur; if (-not $auteur) { $auteur = 'Administrateur' }
+  $haut.Text = 'De : ' + $auteur + '   ' + $heure
+  $haut.Font = New-Object System.Drawing.Font('Segoe UI', 11)
+  $haut.Dock = 'Top'
+  $haut.Height = 34
+  $haut.Padding = New-Object System.Windows.Forms.Padding(12, 8, 12, 0)
+
+  $txt = New-Object System.Windows.Forms.TextBox
+  $txt.Multiline = $true
+  $txt.ReadOnly = $true
+  $txt.ScrollBars = 'Vertical'
+  $txt.BorderStyle = 'None'
+  $txt.BackColor = $f.BackColor
+  $txt.Font = New-Object System.Drawing.Font('Segoe UI', 17, [System.Drawing.FontStyle]::Bold)
+  $txt.Text = ([string]$m.texte) -replace "`r?`n", [Environment]::NewLine
+  $txt.Dock = 'Fill'
+  $txt.TabStop = $false
+
+  $marge = New-Object System.Windows.Forms.Panel
+  $marge.Dock = 'Fill'
+  $marge.Padding = New-Object System.Windows.Forms.Padding(14, 6, 14, 6)
+  $marge.Controls.Add($txt)
+
+  $btn = New-Object System.Windows.Forms.Button
+  $btn.Text = "J'ai lu"
+  $btn.Font = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
+  $btn.Dock = 'Bottom'
+  $btn.Height = 52
+  $btn.Tag = $id
+  $btn.Add_Click({
+    param($s, $e)
+    try {
+    $mid = [string]$s.Tag
+    [void]$aConfirmer.Add($mid)
+    Confirmer-Lus
+    $fm = $ouverts[$mid]
+    $ouverts.Remove($mid)
+    if ($fm) { $fm.Tag = 'fin'; $fm.Close() }
+    } catch {}
+  })
+
+  $f.Controls.Add($marge)
+  $f.Controls.Add($haut)
+  $f.Controls.Add($btn)
+  $f.AcceptButton = $btn
+  # on ne ferme la fenetre qu'avec "J'ai lu" (ou quand le message est retire)
+  $f.Add_FormClosing({ param($s, $e) if ($e.CloseReason -eq [System.Windows.Forms.CloseReason]::UserClosing -and $s.Tag -ne 'fin') { $e.Cancel = $true } })
+  $ouverts[$id] = $f
+  $f.Show()
+  $f.Activate()
+  $btn.Focus() | Out-Null
+  [System.Media.SystemSounds]::Exclamation.Play()
+}
+
+function Demander {
+  if ($script:arret) { return }
+  Confirmer-Lus
+  try {
+    $r = Appel 'popup_recevoir' @{ p_cle = $Cle; p_version = $Version }
+  } catch { return }
+  if (-not $r.ok) {
+    if ($r.error -eq 'cle_invalide') {
+      $script:arret = $true
+      [System.Windows.Forms.MessageBox]::Show('Ce PC n''est plus enregistré dans DawaCore (récepteur supprimé ou nouvelle clé). Les messages urgents ne s''afficheront plus ici. Pour le réinstaller, téléchargez un nouveau fichier depuis DawaCore.', 'DawaCore', 'OK', 'Warning') | Out-Null
+      [System.Windows.Forms.Application]::Exit()
+    }
+    return
+  }
+  foreach ($rid in @($r.retires)) {
+    $k = [string]$rid
+    if ($ouverts.ContainsKey($k)) { $fm = $ouverts[$k]; $ouverts.Remove($k); $fm.Tag = 'fin'; $fm.Close() }
+  }
+  foreach ($m in @($r.messages)) {
+    if ($m -and -not $ouverts.ContainsKey([string]$m.id) -and -not $aConfirmer.Contains([string]$m.id)) { Afficher $m }
+  }
+}
+
+$minuteur = New-Object System.Windows.Forms.Timer
+$minuteur.Interval = 5000
+$minuteur.Add_Tick({ try { Demander } catch {} })
+$rappel = New-Object System.Windows.Forms.Timer
+$rappel.Interval = 60000
+$rappel.Add_Tick({
+  try {
+    if ($ouverts.Count -gt 0) {
+      [System.Media.SystemSounds]::Exclamation.Play()
+      foreach ($fm in @($ouverts.Values)) { $fm.TopMost = $true; $fm.Activate() }
+    }
+  } catch {}
+})
+$minuteur.Start()
+$rappel.Start()
+try { Demander } catch {}
+[System.Windows.Forms.Application]::Run()
+</script>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -705,7 +899,7 @@ const cleanName=s=>s.trim().replace(/\s+/g,' ');
 /* ---- Navigation ---- */
 function render(){
   const v=can('commandes','voir');
-  const tabs=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['param','Paramètres',can('parametres','voir')]].filter(t=>t[2]);
+  const tabs=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['param','Paramètres',can('parametres','voir')]].filter(t=>t[2]);
   if(tab!=='profil' && !tabs.some(t=>t[0]===tab)) tab=tabs[0]?.[0];
   $('#nav').innerHTML=tabs.map(t=>`<button data-t="${t[0]}" class="${t[0]===tab?'on':''}">${t[1]}</button>`).join('');
   $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab=b.dataset.t;render()});
@@ -729,6 +923,7 @@ function render(){
   else if(tab==='droits') viewDroits();
   else if(tab==='cheques') viewCheques();
   else if(tab==='param') viewParam();
+  else if(tab==='popup') viewPopup();
   else $('#view').innerHTML='<div class="card">Aucun volet n’est encore accessible avec votre compte. Demandez au propriétaire de vous accorder des droits.</div>';
 }
 
@@ -842,7 +1037,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 21 (surstock v3)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 22 (message urgent)</b></div>
   </div>
   <form id="nmf" class="card"><h2>Mon nom</h2>
     ${adminNom?'':'<div id="nmst"></div>'}
@@ -915,6 +1110,183 @@ function viewProfil(){
     const {error}=await db.auth.updateUser({password:p1});
     if(error) return toast('Changement impossible : '+error.message);
     e.target.reset(); toast('Mot de passe modifié.')};
+}
+
+/* ---- Message urgent : pop-up sur les PC de la pharmacie (étape 22, administrateur seulement) ---- */
+let PU = {d:null, sel:new Set(), tous:true, min:30, timer:null, tok:0, busy:false};
+const PUERR = {
+  pas_de_droit:'Seul l’administrateur peut faire cette action.', texte_invalide:'Écrivez un message (500 caractères au plus).',
+  duree_invalide:'Durée invalide.', aucun_recepteur:'Aucun PC n’est encore équipé : ajoutez d’abord un PC plus bas.',
+  recepteurs_invalides:'Choisissez au moins un PC.', trop_de_messages:'Trop de messages envoyés dans l’heure (60 au plus).',
+  nom_invalide:'Donnez un nom au PC (40 caractères au plus).', nom_existe:'Un PC porte déjà ce nom.',
+  trop_nombreux:'30 PC au plus.', introuvable:'Cet élément n’existe plus.'};
+const puErr = c => PUERR[c] || 'Action impossible (' + (c || 'erreur') + ').';
+const puOn = () => !!me && me.role === 'owner' && !isPoste();
+const PU_DUREES = [[5, '5 minutes'], [15, '15 minutes'], [30, '30 minutes'], [60, '1 heure'], [120, '2 heures'], [240, '4 heures'], [480, '8 heures']];
+const PU_RAPIDES = ['Client au comptoir, venez SVP.', 'Appel téléphonique pour vous.', 'Venez au bureau SVP.', 'Livraison arrivée.'];
+const puHeure = d => new Date(d).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
+function puDepuis(d){
+  if(!d) return 'jamais connecté';
+  const s = Math.max(0, Math.round((Date.now() - new Date(d).getTime()) / 1000));
+  if(s < 90) return 'à l’instant';
+  if(s < 3600) return `il y a ${fnum(Math.round(s / 60))} min`;
+  if(s < 86400) return `il y a ${fnum(Math.round(s / 3600))} h`;
+  return 'le ' + fdate(d);
+}
+
+async function viewPopup(){
+  if(!puOn()){$('#view').innerHTML = '<h2>Message urgent</h2><div class="card mut">Réservé à l’administrateur.</div>'; return}
+  $('#view').innerHTML = `<h2>Message urgent</h2>
+    <div class="card" id="puSend"><b>Envoyer un message en pop-up</b>
+      <small class="mut" style="display:block">Il s’affiche aussitôt au premier plan, avec un son, sur les PC choisis — même si vous l’envoyez depuis votre téléphone hors de la pharmacie.</small>
+      <div class="pu-rap" id="puRap">${PU_RAPIDES.map((t, i) => `<button type="button" data-pu="rap" data-i="${i}">${esc(t)}</button>`).join('')}</div>
+      <label>Message<textarea id="puTxt" maxlength="500" rows="3" placeholder="Votre message…"></textarea></label>
+      <small class="mut" id="puCnt">0 / 500</small>
+      <div class="row" style="margin-top:.4rem"><label style="flex:1 1 10rem">Affiché pendant<select id="puMin">${PU_DUREES.map(([m, l]) => `<option value="${m}"${m === PU.min ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+      <div id="puDest"></div>
+      <div class="acts" style="margin-top:.5rem"><button class="pri" data-pu="send" id="puGo">Envoyer</button></div>
+      <small class="mut">Le message reste affiché jusqu’à ce que quelqu’un appuie sur « J’ai lu » sur ce PC, ou jusqu’à la fin de la durée choisie.</small></div>
+    <div class="card" id="puHist"><b>Messages envoyés</b><div id="puList"><small class="mut">Chargement…</small></div></div>
+    <div class="card" id="puPcs"><b>PC de la pharmacie</b><div id="puPcList"></div>
+      <div class="row" style="margin-top:.5rem"><label style="flex:2 1 12rem">Ajouter un PC<input id="puNom" maxlength="40" placeholder="Ex. : PC caisse"></label><button data-pu="add" id="puAdd" style="align-self:flex-end">Ajouter et télécharger son fichier</button></div>
+      <details class="sur-aide"><summary class="mut">Comment installer le récepteur sur un PC ?</summary><small class="mut">
+        1. Ajoutez le PC ici : un fichier <b>installer-popup-….bat</b> est téléchargé (le plus simple : faites-le depuis ce PC, connecté à DawaCore).<br>
+        2. Sur ce PC (Windows), double-cliquez sur le fichier. Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur « Informations complémentaires » puis « Exécuter quand même ».<br>
+        3. Un message confirme l’installation. Le récepteur démarre ensuite tout seul avec Windows et le PC apparaît « en ligne » ici.<br>
+        Ce fichier contient la clé secrète du PC : ne le partagez pas. En cas de doute, « Nouveau fichier » rend l’ancien inutilisable.<br>
+        Pour retirer le récepteur d’un PC : <a href="#" data-pu="uninst" id="puUninst">télécharger le fichier de désinstallation</a>, puis double-cliquez dessus sur ce PC.</small></details></div>`;
+  const v = $('#view');
+  v.onclick = ev => {const b = ev.target.closest('[data-pu]'); if(b){ev.preventDefault(); puAction(b.dataset.pu, b.dataset)}};
+  v.oninput = ev => {
+    const t = ev.target;
+    if(t.id === 'puTxt') $('#puCnt').textContent = `${fnum(t.value.length)} / 500`;
+  };
+  v.onchange = ev => {
+    const t = ev.target;
+    if(t.id === 'puMin') PU.min = Number(t.value) || 30;
+    else if(t.id === 'puTous'){PU.tous = t.checked; puPaintDest()}
+    else if(t.classList.contains('pu-ck')){const id = Number(t.dataset.id); t.checked ? PU.sel.add(id) : PU.sel.delete(id)}
+  };
+  await puFetch();
+  clearInterval(PU.timer);
+  PU.timer = setInterval(() => {if(tab !== 'popup' || !$('#puList')){clearInterval(PU.timer); return} if(!document.hidden) puFetch()}, 10000);
+}
+async function puFetch(){
+  const tok = ++PU.tok;
+  const {data, error} = await db.rpc('popup_etat');
+  if(tok !== PU.tok || !$('#puList')) return;
+  if(error){$('#puList').innerHTML = `<div class="t-bad">Lecture impossible : ${esc(error.message)}<br><small>Avez-vous bien lancé l’étape 22 dans Supabase ?</small></div>`; return}
+  if(!data || !data.ok){$('#puList').innerHTML = `<div class="t-bad">${esc(puErr(data && data.error))}</div>`; return}
+  PU.d = data;
+  const ids = new Set((data.recepteurs || []).map(r => r.id));
+  PU.sel = new Set([...PU.sel].filter(id => ids.has(id)));
+  puPaintDest(); puPaintList(); puPaintPcs();
+}
+const puDot = r => `<span class="pu-dot ${r.en_ligne ? 'on' : ''}" title="${r.en_ligne ? 'en ligne' : 'hors ligne'}"></span>`;
+function puPaintDest(){
+  const el = $('#puDest'); if(!el || !PU.d) return;
+  const rs = PU.d.recepteurs || [];
+  if(!rs.length){el.innerHTML = '<small class="t-warn" style="display:block;margin-top:.4rem">Aucun PC équipé pour le moment : ajoutez un PC dans « PC de la pharmacie » ci-dessous.</small>'; return}
+  const on = rs.filter(r => r.en_ligne).length;
+  el.innerHTML = `<div class="fgrp">Destinataires</div>
+    <label class="fopt"><input type="checkbox" id="puTous"${PU.tous ? ' checked' : ''}><span><b>Tous les PC</b> <small class="mut">(${fnum(on)} sur ${fnum(rs.length)} en ligne)</small></span></label>
+    ${PU.tous ? '' : `<div class="pu-pcs">${rs.map(r => `<label class="fopt"><input type="checkbox" class="pu-ck" data-id="${r.id}"${PU.sel.has(r.id) ? ' checked' : ''}><span>${puDot(r)} ${esc(r.nom)}${r.en_ligne ? '' : ` <small class="mut">(hors ligne)</small>`}</span></label>`).join('')}</div>`}`;
+}
+function puEtat(c, actif){
+  if(c.lu_at) return `<span class="t-ok">✓ lu à ${puHeure(c.lu_at)}</span>`;
+  if(c.affiche_at) return actif ? `<span class="t-warn">affiché à ${puHeure(c.affiche_at)}, pas encore lu</span>` : '<span class="mut">affiché, pas lu</span>';
+  return actif ? '<span class="mut">pas encore reçu</span>' : '<span class="mut">non reçu</span>';
+}
+function puPaintList(){
+  const el = $('#puList'); if(!el || !PU.d) return;
+  const ms = PU.d.messages || [];
+  if(!ms.length){el.innerHTML = '<small class="mut">Aucun message envoyé ces 30 derniers jours.</small>'; return}
+  el.innerHTML = ms.map(m => {
+    const cs = m.cibles || [], lus = cs.filter(c => c.lu_at).length;
+    return `<div class="pu-m${m.actif ? ' actif' : ''}"><div class="pu-mh"><b>${esc(m.texte)}</b>${m.actif ? '<span class="tag t-warn">affiché</span>' : ''}</div>
+      <small class="mut">${esc(fdate(m.created_at))} · ${cs.length ? `${m.tous ? 'tous les PC' : plural(cs.length, '1 PC', fnum(cs.length) + ' PC')} · lu sur ${fnum(lus)}/${fnum(cs.length)}` : 'PC destinataire supprimé depuis'}${m.actif ? ` · jusqu’à ${puHeure(m.expire_at)}` : ''}</small>
+      <ul class="pu-c">${cs.map(c => `<li>${esc(c.nom)} : ${puEtat(c, m.actif)}</li>`).join('')}</ul>
+      ${m.actif ? `<button data-pu="ret" data-id="${m.id}">Retirer des écrans</button>` : ''}</div>`;
+  }).join('');
+}
+function puPaintPcs(){
+  const el = $('#puPcList'); if(!el || !PU.d) return;
+  const rs = PU.d.recepteurs || [];
+  el.innerHTML = rs.length ? rs.map(r => `<div class="pu-pc"><div>${puDot(r)} <b>${esc(r.nom)}</b><br><small class="mut">${r.en_ligne ? 'En ligne' : r.dernier_contact ? 'Hors ligne · dernier contact ' + esc(puDepuis(r.dernier_contact)) : 'Pas encore installé (aucun contact)'}</small></div>
+      <div class="acts"><button data-pu="key" data-id="${r.id}" data-n="${esc(r.nom)}">Nouveau fichier</button><button class="danger" data-pu="del" data-id="${r.id}" data-n="${esc(r.nom)}">Supprimer</button></div></div>`).join('')
+    : '<small class="mut" style="display:block;margin:.3rem 0">Aucun PC pour le moment.</small>';
+}
+async function puAction(a, ds){
+  if(a === 'rap'){const t = $('#puTxt'); t.value = PU_RAPIDES[Number(ds.i)] || ''; $('#puCnt').textContent = `${fnum(t.value.length)} / 500`; t.focus(); return}
+  if(a === 'uninst') return puDownload('desinstaller-popup-dawacore.bat', puBatUninstall());
+  if(PU.busy) return;
+  PU.busy = true;
+  try{
+    if(a === 'send'){
+      const txt = $('#puTxt').value.trim();
+      if(!txt) return toast('Écrivez un message.');
+      const ids = PU.tous ? null : [...PU.sel];
+      if(ids && !ids.length) return toast('Choisissez au moins un PC (ou cochez « Tous les PC »).');
+      const {data, error} = await db.rpc('popup_envoyer', {p_texte:txt, p_minutes:PU.min, p_recepteurs:ids});
+      if(error) return toast('Envoi impossible : ' + error.message);
+      if(!data || !data.ok) return toast(puErr(data && data.error));
+      $('#puTxt').value = ''; $('#puCnt').textContent = '0 / 500';
+      toast(`Message envoyé à ${plural(data.recepteurs, '1 PC', fnum(data.recepteurs) + ' PC')}.`);
+      await puFetch();
+    }else if(a === 'ret'){
+      const {data, error} = await db.rpc('popup_retirer', {p_id:Number(ds.id)});
+      if(error || !data || !data.ok) return toast(error ? error.message : puErr(data && data.error));
+      toast('Message retiré : il disparaît des écrans dans quelques secondes.'); await puFetch();
+    }else if(a === 'add'){
+      const nom = $('#puNom').value.replace(/\s+/g, ' ').trim();
+      if(!nom) return toast('Donnez un nom au PC (par exemple « PC caisse »).');
+      const {data, error} = await db.rpc('popup_recepteur_creer', {p_nom:nom});
+      if(error) return toast('Ajout impossible : ' + error.message);
+      if(!data || !data.ok) return toast(puErr(data && data.error));
+      $('#puNom').value = '';
+      puDownload(puFileName(data.nom), puBatInstall(data.nom, data.cle));
+      toast(`PC « ${data.nom} » ajouté : ouvrez le fichier téléchargé sur ce PC pour installer le récepteur.`);
+      await puFetch();
+    }else if(a === 'key'){
+      if(!confirm(`Créer un nouveau fichier d’installation pour « ${ds.n} » ?\n\nL’ancien fichier et le récepteur déjà installé sur ce PC ne fonctionneront plus : il faudra réinstaller avec le nouveau fichier.`)) return;
+      const {data, error} = await db.rpc('popup_recepteur_cle', {p_id:Number(ds.id)});
+      if(error || !data || !data.ok) return toast(error ? error.message : puErr(data && data.error));
+      puDownload(puFileName(data.nom), puBatInstall(data.nom, data.cle));
+      toast('Nouveau fichier téléchargé : installez-le sur ce PC.'); await puFetch();
+    }else if(a === 'del'){
+      if(!confirm(`Supprimer le PC « ${ds.n} » ?\n\nIl ne recevra plus les messages urgents (son récepteur s’arrêtera de lui-même).`)) return;
+      const {data, error} = await db.rpc('popup_recepteur_supprimer', {p_id:Number(ds.id)});
+      if(error || !data || !data.ok) return toast(error ? error.message : puErr(data && data.error));
+      PU.sel.delete(Number(ds.id)); toast('PC supprimé.'); await puFetch();
+    }
+  }finally{PU.busy = false}
+}
+const puFileName = nom => 'installer-popup-' + (nom.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'pc') + '.bat';
+function puDownload(name, text){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type:'application/octet-stream'})); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const puPs = s => String(s).replace(/'/g, "''");
+// le fichier .bat : il extrait le récepteur PowerShell écrit après la marque, l'enregistre puis l'installe
+function puBatInstall(nom, cle){
+  const ps = ($('#popupPs1') ? $('#popupPs1').textContent : '').replace(/^\s+/, '')
+    .replace('__URL__', () => puPs(SUPABASE_URL)).replace('__KEY__', () => puPs(SUPABASE_KEY)).replace('__CLE__', () => puPs(cle)).replace('__NOM__', () => puPs(nom));
+  const head = ['@echo off', 'rem DawaCore : installation du recepteur des messages urgents', 'set "DCBAT=%~f0"',
+    'powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=Join-Path $env:LOCALAPPDATA \'DawaCorePopup\'; New-Item -ItemType Directory -Force -Path $d | Out-Null; $t=[IO.File]::ReadAllText($env:DCBAT,[Text.Encoding]::UTF8); $m=\'#\'+\'__DAWACORE_PS1__\'; $i=$t.LastIndexOf($m); $p=Join-Path $d \'recepteur.ps1\'; [IO.File]::WriteAllText($p,$t.Substring($i+$m.Length).TrimStart(),(New-Object Text.UTF8Encoding $true)); & (Join-Path $PSHOME \'powershell.exe\') -NoProfile -ExecutionPolicy Bypass -File $p -Installer"',
+    'exit /b', '#__DAWACORE_PS1__'];
+  return (head.join('\n') + '\n' + ps).replace(/\r?\n/g, '\r\n');
+}
+function puBatUninstall(){
+  const ps = ["Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'powershell.exe' -and $_.ProcessId -ne $PID -and $_.CommandLine -like '*DawaCorePopup*recepteur.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }",
+    "Remove-Item (Join-Path ([Environment]::GetFolderPath('Startup')) 'DawaCore pop-up.lnk') -Force -ErrorAction SilentlyContinue",
+    "Start-Sleep -Seconds 1",
+    "Remove-Item (Join-Path $env:LOCALAPPDATA 'DawaCorePopup') -Recurse -Force -ErrorAction SilentlyContinue",
+    "Add-Type -AssemblyName System.Windows.Forms",
+    "[System.Windows.Forms.MessageBox]::Show('Le récepteur des messages urgents DawaCore est désinstallé de ce PC.', 'DawaCore') | Out-Null"].join('\n');
+  const head = ['@echo off', 'rem DawaCore : desinstallation du recepteur des messages urgents', 'set "DCBAT=%~f0"',
+    'powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:DCBAT,[Text.Encoding]::UTF8); $m=\'#\'+\'__DAWACORE_PS1__\'; $i=$t.LastIndexOf($m); Invoke-Expression $t.Substring($i+$m.Length)"',
+    'exit /b', '#__DAWACORE_PS1__'];
+  return (head.join('\n') + '\n' + ps + '\n').replace(/\r?\n/g, '\r\n');
 }
 
 /* ---- Paramètres de l'administrateur ---- */
