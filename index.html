@@ -28,6 +28,14 @@ input,select,textarea{width:100%;padding:.6rem .7rem;border:1px solid var(--line
 textarea{resize:vertical;min-height:4.5rem}
 /* afficher / masquer le mot de passe (étape 28) */
 .pwbox{position:relative;display:block}
+/* volet Employés (étape 28) */
+.link{background:none;border:0;padding:0;min-height:0;color:inherit;text-align:left;cursor:pointer;font:inherit}
+.link:hover b,.link:focus-visible b{text-decoration:underline}
+.emphead,.emprow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.7fr) 8.5rem;gap:.4rem .8rem;align-items:center;padding:.55rem 0;border-top:1px solid var(--line)}
+.emphead.p,.emprow.p{grid-template-columns:minmax(0,1.3fr) minmax(0,1.7fr) 8.5rem 8rem}
+.emphead{font-size:.8rem;color:var(--mut);border-top:0;padding-bottom:.2rem}
+.emprow>div{min-width:0;overflow-wrap:anywhere}.emprow select{width:100%}
+@media (max-width:760px){.emphead{display:none}.emprow,.emprow.p{grid-template-columns:1fr}}
 .prmh{margin:1.1rem 0 .4rem;font-size:1.05rem;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
 .pwbox>input{padding-right:2.9rem}
 .pweye{position:absolute;right:.2rem;top:0;bottom:0;margin:auto 0;height:2.2rem;min-height:0;padding:0 .55rem;border:0;background:none;color:var(--mut);font-size:1.05rem;line-height:1;display:flex;align-items:center}
@@ -435,7 +443,7 @@ $Url = '__URL__'
 $Key = '__KEY__'
 $Cle = '__CLE__'
 $Nom = '__NOM__'
-$Version = '1.2'
+$Version = '1.3'
 $ErrorActionPreference = 'Continue'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
 Add-Type -AssemblyName System.Windows.Forms
@@ -842,12 +850,14 @@ $rappel.Add_Tick({
     }
   } catch {}
 })
-# chaque minute : si ce PC est le relais de la pointeuse, on lance la lecture dans un processus a part (la fenetre des messages reste libre)
+# toutes les 10 secondes : DawaCore dit si ce PC (relais de la pointeuse) doit la lire maintenant
+# (une fois par minute, ou tout de suite quand quelqu'un appuie sur "Actualiser la pointeuse").
+# La lecture se fait dans un processus a part : la fenetre des messages reste libre.
 $pointeuse = New-Object System.Windows.Forms.Timer
-$pointeuse.Interval = 60000
+$pointeuse.Interval = 10000
 $pointeuse.Add_Tick({
   try {
-    $c = Appel 'pointeuse_config_lire' @{ p_cle = $Cle }
+    $c = Appel 'pointeuse_config_lire' @{ p_cle = $Cle; p_verif = $true }
     if ($c -and $c.relais) { Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList ($Args1 + ' -Relais') -WindowStyle Hidden }
   } catch {}
 })
@@ -1297,8 +1307,8 @@ const UI_LY = [['1', 'Pastilles', 'Tous les onglets en haut (l’ancienne dispos
   ['11', 'Mélange 3 + 5 + 8', 'Menu foncé, tuiles, colonne de droite'], ['12', 'Claire + comptoir', 'Barre claire ; gros boutons sur le poste comptoir']];
 const UI_PINS = [['auto', 'Automatique'], ['none', 'Aucun'], ['med', 'Cahier Médicaments'], ['para', 'Cahier Parapharmacie'], ['msg', 'Messagerie'], ['pres', 'Présents aujourd’hui'], ['notif', 'Notifications'], ['todo', 'À faire aujourd’hui']];
 const UI_PINT = {med:['💊', 'Médicaments', 'med'], para:['🧴', 'Parapharmacie', 'para'], msg:['💬', 'Messagerie', 'msg'], pres:['🟢', 'Présents aujourd’hui', 'pointage'], notif:['🔔', 'Notifications', null], todo:['✅', 'À faire aujourd’hui', 'accueil']};
-const NAVG = {med:'c', para:'c', achats:'c', psy:'c', surstock:'c', remises:'c', echanges:'c', msg:'e', pointage:'e', horaires:'e', hs:'e', demandes:'e', paie:'e', mapaie:'e', cheques:'g', comptes:'g', droits:'g', popup:'g', param:'g'};
-const NAVI = {accueil:'🏠', med:'💊', para:'🧴', achats:'📋', psy:'🔒', surstock:'📦', remises:'🏷', echanges:'🔄', msg:'💬', pointage:'⏱', horaires:'🗓', hs:'➕', demandes:'📝', paie:'💶', mapaie:'💶', cheques:'🧾', comptes:'👥', droits:'🔑', popup:'📢', param:'⚙'};
+const NAVG = {med:'c', para:'c', achats:'c', psy:'c', surstock:'c', remises:'c', echanges:'c', msg:'e', pointage:'e', horaires:'e', hs:'e', demandes:'e', employes:'e', paie:'e', mapaie:'e', cheques:'g', comptes:'g', droits:'g', popup:'g', param:'g'};
+const NAVI = {accueil:'🏠', med:'💊', para:'🧴', achats:'📋', psy:'🔒', surstock:'📦', remises:'🏷', echanges:'🔄', msg:'💬', pointage:'⏱', horaires:'🗓', hs:'➕', demandes:'📝', employes:'👤', paie:'💶', mapaie:'💶', cheques:'🧾', comptes:'👥', droits:'🔑', popup:'📢', param:'⚙'};
 let UIP = null, UIT = {timer:null, tabs:[]};
 function uiLoad(){
   let p = null; try{p = JSON.parse(localStorage.getItem('ph_ui_' + me.id) || 'null')}catch(_){}
@@ -1471,10 +1481,10 @@ function uiSettingsDraw(){
 /* ---- Navigation ---- */
 function render(){
   const v=can('commandes','voir');
-  const tabs=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['param','Paramètres',true]].filter(t=>t[2]);
+  const tabs=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['param','Paramètres',true]].filter(t=>t[2]);
   if(tab!=='profil' && !tabs.some(t=>t[0]===tab)) tab=tabs[0]?.[0];
   uiApply(tabs);
-  $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab=b.dataset.t;render()});
+  $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab=b.dataset.t;if(tab==='employes'){EMP.id=null;EMP.dos=null}render()});
   if(tab==='profil'||tab==='param') setTimeout(uiSettingsDraw);
   refreshPending();
   if(can('echanges','voir')&&echOn()&&!isPoste()) echWatch();
@@ -1486,6 +1496,7 @@ function render(){
   else if(tab==='horaires') viewHoraires();
   else if(tab==='hs') viewHS();
   else if(tab==='demandes') viewDemandes();
+  else if(tab==='employes') viewEmployes();
   else if(tab==='paie') viewPaie();
   else if(tab==='mapaie') viewMyPay();
   else if(tab==='remises') viewRemises();
@@ -1666,7 +1677,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 29 (appli Android)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 30 (employés)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   <form id="nmf" class="card"><h2>Mon nom</h2>
@@ -2504,8 +2515,8 @@ function zkDraw(){
     <label style="flex:1 1 6rem">Port<input id="zkPort" type="number" min="1" max="65535" value="${esc(c.port || 4370)}"></label>
     <label style="flex:1 1 8rem">Clé de communication<input id="zkCle" type="number" min="0" max="999999" value="${esc(c.cle_comm || 0)}"></label></div>
     <small class="mut">L’IP se lit sur la pointeuse : Menu › Comm. › Ethernet. La clé de communication est 0 sauf si elle a été changée (Menu › Comm. › Connexion PC).</small>
-    <label>PC relais (allumé pendant les heures d’ouverture)<select id="zkRec">${opt('', recs.length ? '— Choisir un PC —' : 'Aucun PC : installez d’abord le récepteur (Message urgent)', !c.recepteur_id)}${recs.map(r => opt(r.id, r.nom + (r.en_ligne ? ' (allumé)' : ' (éteint)') + (r.version && r.version < '1.2' ? ' : récepteur à mettre à jour' : ''), r.id === c.recepteur_id)).join('')}</select></label>
-    ${rec && rec.version && rec.version < '1.2' ? '<small class="t-warn">Ce PC a un ancien récepteur : dans « Message urgent », téléchargez de nouveau son fichier et lancez-le sur ce PC.</small>' : ''}
+    <label>PC relais (allumé pendant les heures d’ouverture)<select id="zkRec">${opt('', recs.length ? '— Choisir un PC —' : 'Aucun PC : installez d’abord le récepteur (Message urgent)', !c.recepteur_id)}${recs.map(r => opt(r.id, r.nom + (r.en_ligne ? ' (allumé)' : ' (éteint)') + (r.version && r.version < '1.3' ? ' : récepteur à mettre à jour' : ''), r.id === c.recepteur_id)).join('')}</select></label>
+    ${rec && rec.version && rec.version < '1.3' ? '<small class="t-warn">Ce PC a un ancien récepteur : dans « Message urgent », téléchargez de nouveau son fichier et lancez-le sur ce PC.</small>' : ''}
     <label class="fopt"><input type="checkbox" id="zkPin"${ZK.pin_actif !== false ? ' checked' : ''}><span>Garder aussi le <b>pointage au poste par code PIN</b></span></label>
     <small class="mut">Décoché, le bouton « Pointer » disparaît du Poste pharmacie : on pointe uniquement à la pointeuse.</small>
     <div class="row"><button class="pri" id="zkSave">Enregistrer</button><button id="zkRefresh">Actualiser</button></div>
@@ -3316,7 +3327,7 @@ async function loadPointage(){
     poste ? none : db.from('pointages').select('*').gte('arrivee', new Date(Date.now() - 40 * 3600e3).toISOString()).order('arrivee').limit(1000),
     poste ? none : db.from('pointages').select('*').gte('jour', from).lt('jour', to).order('arrivee').limit(5000),
     mgr && !poste ? db.rpc('pointage_members') : none,
-    poste ? db.rpc('presents_today') : none,
+    poste || !mgr ? db.rpc('presents_today') : none,
     showEc && !poste && from <= today ? db.rpc('pointage_ecarts', {p_from:from, p_to:lastDay, p_user:null}) : none,
     showEc && !poste ? db.rpc('pointage_ecarts', {p_from:today, p_to:today, p_user:null}) : none,
     showEc && !poste && dmOn() ? db.rpc('demandes_calendrier', {p_from:from, p_to:to}) : none]);
@@ -3325,6 +3336,7 @@ async function loadPointage(){
     hsptMe() ? db.from('heures_supp').select('id,jour,minutes,heure_debut,heure_fin,statut,note').eq('user_id', me.id).not('heure_debut', 'is', null).order('jour', {ascending:false}).order('id', {ascending:false}).limit(6) : none,
     !poste && hsptOn() && can('heures_supp', 'valider') ? db.from('heures_supp').select('id').eq('statut', 'en_attente').not('heure_debut', 'is', null).limit(200) : none]);
   PT.hs = hm.error ? [] : (hm.data || []); PT.hsp = hp.error ? [] : (hp.data || []);
+  if(!poste){const zs = await db.rpc('pointeuse_suivi'); PT.zk = zs.error || !zs.data || !zs.data.ok ? null : zs.data}
   if(tab !== 'pointage') return;
   const bad = r.error || m.error || mem.error;
   if(bad) return $('#view').innerHTML = `<h2>Pointage</h2><div class="card t-bad">Lecture impossible : ${esc(bad.message)}<br><small>Avez-vous bien lancé l’étape 9 dans Supabase ?</small></div>`;
@@ -3399,6 +3411,51 @@ function presGroup(rows){
 const presChips = g => g.length ? `<div class="pchips">${g.map(p => p.present
   ? `<span class="pchip in"><i class="dot"></i><b>${esc(p.name)}</b> <small>depuis ${ftime(p.since)}</small></span>`
   : `<span class="pchip out"><b>${esc(p.name)}</b> <small>parti à ${ftime(p.last)}</small></span>`).join('')}</div>` : '<span class="mut">Personne n’est pointé pour l’instant.</span>';
+/* ---- Pointage : « Aujourd'hui » (qui a pointé) et bouton « Actualiser la pointeuse » (étape 28) ---- */
+function ptTopCard(today, nm, mgr){
+  let list;
+  if(mgr){
+    const by = new Map();
+    PT.recent.filter(r => r.jour === today || (ptOpen(r) && !ptStale(r))).forEach(r => {const a = by.get(r.user_id) || []; a.push(r); by.set(r.user_id, a)});
+    const rows = [...by.entries()].map(([id, rs]) => {
+      rs.sort((a, b) => a.arrivee < b.arrivee ? -1 : 1);
+      const op = rs.find(r => ptOpen(r) && !ptStale(r)), tot = rs.reduce((t, r) => t + ptMin(r), 0);
+      return {id, name:nm[id] || 'Ancien membre', op, rs, tot};
+    }).sort((a, b) => (!!b.op - !!a.op) || a.name.localeCompare(b.name, 'fr', {sensitivity:'base'}));
+    list = rows.length ? rows.map(x => `<div class="rrow"><div class="rl">${x.op ? '<i class="dot" style="display:inline-block;width:.55rem;height:.55rem;border-radius:50%;background:var(--ok,#3c8a4a)"></i> ' : ''}<b>${esc(x.name)}</b><br><small class="num">${x.rs.map(r => ftime(r.arrivee) + ' → ' + (r.depart ? ftime(r.depart) : ptOpen(r) && !ptStale(r) ? 'en cours' : '?')).join(' · ')}</small>${x.rs.some(r => r.source === 'pointeuse') ? ' <span class="tag t-gray">Pointeuse</span>' : ''}</div>
+      <div class="rr">${x.op ? `<span class="tag t-ok">Présent depuis ${ftime(x.op.arrivee)}</span>` : `<span class="tag t-gray">Parti à ${ftime(x.rs.filter(r => r.depart).map(r => r.depart).sort().pop() || x.rs[0].arrivee)}</span>`} <span class="num mut">${fdur(x.tot)}</span></div></div>`).join('')
+      : '<span class="mut">Personne n’a encore pointé aujourd’hui.</span>';
+  } else {
+    const pr = PT.pres;
+    list = pr && pr.enabled ? presChips(presGroup(pr.rows)) : '';
+  }
+  const z = PT.zk, busy = PT.zkBusy;
+  const zk = z && z.actif ? `<div class="row" style="align-items:center;margin-top:.6rem"><button id="ptZk"${busy ? ' disabled' : ''}>${busy ? 'Lecture de la pointeuse…' : '⟳ Actualiser la pointeuse'}</button>
+      <small class="mut" id="ptZkInfo">${z.dernier_contact ? 'Pointeuse lue à ' + ftime(z.dernier_contact) + (dayOf(z.dernier_contact) !== today ? ' (' + fday(dayOf(z.dernier_contact)) + ')' : '') : 'Pointeuse pas encore lue'}${z.en_ligne ? '' : ' · <span class="t-warn">le PC relais ne répond pas</span>'}</small></div>` : '';
+  if(!list && !zk) return '';
+  return `<div class="card" id="ptTop"><h3 style="margin-top:0">Aujourd’hui · ${esc(ptDayLabel(today))}</h3>${list}${zk}</div>`;
+}
+async function ptZkRefresh(){
+  if(PT.zkBusy) return;
+  const {data, error} = await db.rpc('pointeuse_actualiser');
+  if(error) return toast('Actualisation impossible : ' + error.message);
+  if(!data || !data.ok) return toast(data && data.error === 'pointeuse_inactive' ? 'La pointeuse n’est pas activée dans Paramètres.' : 'Actualisation refusée.');
+  const since = data.demande || data.maintenant, t0 = Date.now();
+  PT.zkBusy = true; drawPointage();
+  try{
+    while(Date.now() - t0 < 75000){
+      await new Promise(r => setTimeout(r, 3000));
+      if(tab !== 'pointage') return;
+      const r = await db.rpc('pointeuse_suivi'); const z = r.data;
+      if(z && z.ok && z.dernier_contact && z.dernier_contact > since){
+        PT.zkBusy = false; toast(z.erreur ? 'La pointeuse n’a pas pu être lue : voir Paramètres › Pointeuse.' : 'Pointeuse lue : les pointages sont à jour.');
+        return loadPointage();
+      }
+    }
+    PT.zkBusy = false; toast('Le PC relais n’a pas répondu : vérifiez qu’il est allumé et que son récepteur est à jour (version 1.3).');
+    drawPointage();
+  }finally{PT.zkBusy = false}
+}
 function drawPointage(){
   const box = $('#ptbox'); if(!box) return;
   const today = todayDZ();
@@ -3417,32 +3474,32 @@ function drawPointage(){
   PT.members.filter(x => x.id !== me.id).forEach(x => opts.push([x.id, x.full_name || '(sans nom)']));
   let who = PT.who; if(!who || !opts.some(o => o[0] === who)) who = opts[0] ? opts[0][0] : me.id;
   PT.whoNow = who;
-  let html = '';
-  // ----- Aujourd'hui (moi), en lecture : on pointe uniquement au poste -----
+  let html = ptTopCard(today, nm, mgr);
+  // ----- Moi aujourd'hui, en lecture : on pointe uniquement au poste ou à la pointeuse -----
   if(punch){
     const mine = ptTodayRows(me.id, today), op = mine.find(r => ptOpen(r) && !ptStale(r)), stale = PT.recent.find(r => r.user_id === me.id && ptStale(r));
     const tot = mine.reduce((t, r) => t + ptMin(r), 0);
-    html += `<div class="card"><h3 style="margin-top:0">Aujourd’hui</h3>
+    html += `<div class="card"><h3 style="margin-top:0">Moi aujourd’hui</h3>
       <p style="margin:.2rem 0 .4rem">${op ? `<b class="t-ok">● Présent depuis ${ftime(op.arrivee)}</b> <span class="mut">(${fdur(ptMin(op))})</span>` : mine.some(r => r.depart) ? `<b>Parti à ${ftime(mine.filter(r => r.depart).pop().depart)}</b>` : mine.length ? '<b class="t-warn">Départ non pointé</b>' : '<span class="mut">Vous n’avez pas encore pointé aujourd’hui.</span>'}</p>
       ${stale && !op ? `<p class="t-warn"><small>Votre dernière arrivée (${fday(stale.jour)} à ${ftime(stale.arrivee)}) n’a pas de départ : le propriétaire pourra corriger l’oubli.</small></p>` : ''}
       ${mine.length ? `<div>${mine.map(r => ptSession(r, false, false, nm, false)).join('')}<div class="rrow"><span class="rl"><b>Total aujourd’hui</b></span><span class="rr num"><b>${fdur(tot)}</b></span></div></div>` : ''}
-      <p class="mut" style="margin:.6rem 0 0"><small>Le pointage se fait au poste de la pharmacie, avec votre code PIN.</small></p></div>`;
+      <p class="mut" style="margin:.6rem 0 0"><small>${CFG.pin === false ? 'Le pointage se fait à la pointeuse.' : PT.zk && PT.zk.actif ? 'Le pointage se fait à la pointeuse ou au poste de la pharmacie (code PIN).' : 'Le pointage se fait au poste de la pharmacie, avec votre code PIN.'}</small></p></div>`;
   }
   // ----- Pointer mes heures supplémentaires (étape 16) -----
   if(hsptMe()) html += ptHsCard(today);
   if(hsptOn() && can('heures_supp', 'valider') && PT.hsp.length) html += `<div class="card"><h3 style="margin-top:0">Heures supplémentaires pointées</h3>
     <p style="margin:.2rem 0 .5rem"><b>${PT.hsp.length}</b> ${plural(PT.hsp.length, 'pointage d’heures supplémentaires attend', 'pointages d’heures supplémentaires attendent')} votre validation.</p>
     <div class="row"><button class="pri" data-pt="hsgo">Voir et valider</button></div></div>`;
-  // ----- Équipe aujourd'hui -----
+  // ----- Équipe aujourd'hui : le programme de la semaine pour aujourd'hui (les pointages sont dans « Aujourd'hui ») -----
   if(mgr){
     const rowsT = PT.members.map(x => {
-      const rs = ptTodayRows(x.id, today), op = rs.find(r => ptOpen(r) && !ptStale(r)), st = PT.recent.find(r => r.user_id === x.id && ptStale(r)), last = rs.filter(r => r.depart).pop();
-      const state = op ? `<span class="tag t-ok">Présent depuis ${ftime(op.arrivee)}</span>` : last ? `<span class="tag t-gray">Parti à ${ftime(last.depart)}</span>` : st ? `<span class="tag t-warn">Départ non pointé (${fday(st.jour)})</span>` : '<span class="mut">Pas pointé</span>';
-      const tot = rs.reduce((t, r) => t + ptMin(r), 0);
-      const e = PT.ecT.find(z => z.user_id === x.id), inf = ecInfo(e);
-      return `<div class="rrow"><div class="rl"><b>${inf ? ecDot(inf.lvl) + ' ' : ''}${esc(x.full_name || '(sans nom)')}</b>${inf ? '<br>' + ecChips(inf) : ''}</div><div class="rr">${state}${rs.length ? ` <span class="num mut">${fdur(tot)}</span>` : ''} <button data-pt="who" data-id="${x.id}">Détail</button></div></div>`;
+      const e = PT.ecT.find(z => z.user_id === x.id), dj = djOf(x.id, today);
+      const prog = dj ? `<span class="tag t-gray">${esc(djLabel(dj))}</span>`
+        : e && e.prevu_debut ? `<span class="num">${ftime(e.prevu_debut)} → ${ftime(e.prevu_fin)}</span>${e.prevu_min ? ` <span class="mut">(${fdur(e.prevu_min)})</span>` : ''}`
+        : showEc ? '<span class="mut">Pas de programme aujourd’hui</span>' : '<span class="mut">Voir Horaires</span>';
+      return `<div class="rrow"><div class="rl"><b>${esc(x.full_name || '(sans nom)')}</b></div><div class="rr">${prog} <button data-pt="who" data-id="${x.id}">Détail</button></div></div>`;
     });
-    html += `<div class="card"><h3 style="margin-top:0">Équipe aujourd’hui</h3>${rowsT.length ? rowsT.join('') : '<span class="mut">Aucune personne à suivre pour l’instant.</span>'}</div>`;
+    html += `<div class="card"><h3 style="margin-top:0">Équipe aujourd’hui · programme</h3>${rowsT.length ? rowsT.join('') : '<span class="mut">Aucune personne à suivre pour l’instant.</span>'}</div>`;
   }
   // ----- Historique -----
   const cur = todayDZ().slice(0, 7), isCur = PT.ym >= cur;
@@ -3475,6 +3532,7 @@ function drawPointage(){
   box.innerHTML = html;
   const sw = $('#ptWho'); if(sw) sw.onchange = () => {PT.who = sw.value; drawPointage()};
   box.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => ptAction(b.dataset.pt, b.dataset.id));
+  if($('#ptZk')) $('#ptZk').onclick = ptZkRefresh;
   if($('#ptHs')){['#phJ', '#phD', '#phF', '#phN'].forEach(i => $(i).oninput = ptHsSum); $('#phGo').onclick = ptHsSend; ptHsSum()}
 }
 async function ptStation(){
@@ -5902,6 +5960,7 @@ async function loadPA(){
   if(PA.view === 'detail' && PA.detail) PA.detail = PA.fiches.find(f => f.id === PA.detail.id) || null;
   if(PA.view === 'detail' && !PA.detail) PA.view = 'list';
   PA.loaded = true;
+  if(PA.jump){const j = PA.jump; PA.jump = null; drawPA(); return paAction(j.a, j.id)}   // venu du dossier d'un employé
   drawPA();
 }
 function drawPA(){
@@ -6621,13 +6680,226 @@ async function mdpReset(id, nom, role){
   await askForm({title:'Mot de passe réinitialisé', ok:'C’est noté', fields:[{k:'i', type:'html', html:`<p>Donnez ce mot de passe à <b>${esc(nom)}</b> :</p>
     <p class="num" style="font-size:1.5rem;text-align:center;margin:.6rem 0"><b>${esc(pw)}</b></p>
     <p class="mut"><small>${v.o ? 'À sa prochaine connexion, DawaCore lui demandera de choisir son propre mot de passe.' : 'Ce mot de passe reste valable : notez-le pour ce poste.'}</small></p>`}]});
-  viewComptes();
+  if(tab === 'employes') loadEmpDossier(); else viewComptes();
+}
+/* ---- Employés (étape 28) : chaque employé relie son dossier, son compte DawaCore et son numéro de pointeuse ---- */
+const EMP = {id:null, list:null, dos:null, ym:null};
+const empOn = () => !!me && !isPoste() && (me.role === 'owner' || can('paie', 'voir') || can('utilisateurs', 'voir'));
+const EMPERR = {pas_de_droit:'Action réservée à l’administrateur.', nom_invalide:'Indiquez un nom (80 caractères au plus).',
+  salarie_introuvable:'Cette fiche salarié n’existe plus.', salarie_deja_lie:'Cette fiche salarié a déjà un dossier.',
+  auth_refuse:'Supabase a refusé l’opération. Envoyez-moi le message affiché dans la console.', deja_acces:'Cet employé a déjà un accès DawaCore.',
+  email_invalide:'Adresse e-mail invalide.', mdp_invalide:'Le mot de passe doit faire de 8 à 72 caractères, sans espace au début ni à la fin.',
+  email_utilise:'Cette adresse e-mail est déjà utilisée par un autre compte.', personne_invalide:'Cet employé ne peut pas être modifié ici.',
+  rib_invalide:'Le RIB doit comporter 20 chiffres (les espaces sont acceptés).',
+  a_des_donnees:'Impossible de le retirer : il a déjà des pointages, des fiches de paie, des heures supplémentaires ou des demandes.'};
+const EMPDM = {conge:'Congé', absence:'Absence', document:'Document'};
+const EMPDS = {en_attente:['En attente', 't-warn'], acceptee:['Acceptée', 't-ok'], refusee:['Refusée', 't-bad'], annulee:['Annulée', 't-gray']};
+async function empRpc(fn, args, ok){
+  const {data, error} = await db.rpc(fn, args);
+  if(error){toast(/function|schema cache|does not exist/i.test(error.message) ? 'Lancez d’abord l’étape 30 dans Supabase.' : 'Action impossible : ' + error.message); return null}
+  if(!data || !data.ok){if(data && data.detail) console.warn(fn, data.detail); toast(EMPERR[data && data.error] || 'Action refusée.'); return null}
+  if(ok) toast(ok);
+  return data;
+}
+function viewEmployes(){
+  $('#view').innerHTML = '<h2>Employés</h2><div id="empBox"><div class="card mut">Chargement…</div></div>';
+  if(EMP.id) loadEmpDossier(); else loadEmployes();
+}
+async function loadEmployes(){
+  const {data, error} = await db.rpc('employes_liste');
+  if(tab !== 'employes' || EMP.id) return;
+  const box = $('#empBox'); if(!box) return;
+  if(error || !data) return box.innerHTML = '<div class="card t-bad">Lecture impossible.<br><small>Avez-vous bien lancé l’étape 30 dans Supabase ?</small></div>';
+  if(!data.ok) return box.innerHTML = '<div class="card mut">Ce volet est réservé à l’administrateur.</div>';
+  EMP.list = data; drawEmployes();
+}
+const empAccesTag = e => e.sans_acces ? '<span class="tag t-gray">Sans accès DawaCore</span>'
+  : !e.approved ? '<span class="tag t-warn">Compte non validé</span>'
+  : `<span class="tag t-ok">Accès DawaCore</span>${e.email ? ` <small class="mut">${esc(e.email)}</small>` : ''}${e.mdp_provisoire ? ' <span class="tag t-warn">Mot de passe provisoire</span>' : ''}`;
+function empZkSelect(uid, cur, nom){
+  const libres = EMP.list ? EMP.list.numeros_libres || [] : [];
+  const o = [cur, ...libres].filter(Boolean);
+  return `<select data-empzk="${uid}" data-cur="${esc(cur || '')}" data-nom="${esc(nom || '')}" aria-label="Numéro de pointeuse de ${esc(nom || '')}"><option value="">— Aucun —</option>${o.map(u => `<option value="${esc(u)}"${u === cur ? ' selected' : ''}>N° ${esc(u)}</option>`).join('')}</select>`;
+}
+function empZkBind(box){
+  box.querySelectorAll('select[data-empzk]').forEach(sl => sl.onchange = async () => {
+    const uid = sl.dataset.empzk, old = sl.dataset.cur, nom = sl.dataset.nom, v = sl.value;
+    sl.disabled = true;
+    if(old && old !== v){const r = await db.rpc('pointeuse_lier', {p_device_uid:old, p_user:null}); if(r.error){toast(r.error.message); return EMP.id ? loadEmpDossier() : loadEmployes()}}
+    if(v){
+      const {data, error} = await db.rpc('pointeuse_lier', {p_device_uid:v, p_user:uid});
+      if(error || !data || !data.ok) toast(error ? error.message : (ZKERR[data && data.error] || 'Liaison refusée.'));
+      else toast(`N° ${v} lié à ${nom}` + (data.appliques ? ` : ${data.appliques} ${plural(data.appliques, 'pointage repris', 'pointages repris')}` : '') + '.');
+    } else if(old) toast(`N° ${old} délié de ${nom}.`);
+    const r = await db.rpc('employes_liste'); if(r.data && r.data.ok) EMP.list = r.data;
+    if(EMP.id) loadEmpDossier(); else drawEmployes();
+  });
+}
+function drawEmployes(){
+  const box = $('#empBox'), L = EMP.list; if(!box || !L) return;
+  const P = L.peut || {}, emps = L.employes || [];
+  let h = `<div class="card"><p class="mut" style="margin:0 0 .6rem"><small>Chaque employé relie trois choses : son <b>dossier</b> (identité, paie, pointage, demandes), son <b>compte DawaCore</b> pour se connecter (facultatif) et son <b>numéro sur la pointeuse</b>. Cliquez sur un nom pour ouvrir son dossier.</small></p>
+    ${P.creer ? '<div class="row"><button class="pri" data-emp="new">+ Nouvel employé sans compte DawaCore</button></div>' : ''}</div>`;
+  h += `<div class="card"><h3 style="margin-top:0">Employés (${emps.length})</h3>
+    <div class="emphead${P.paie ? ' p' : ''}" aria-hidden="true"><span>Employé</span><span>Compte DawaCore</span><span>Pointeuse</span>${P.paie ? '<span>Salaire de base</span>' : ''}</div>`;
+  h += emps.length ? emps.map(e => `<div class="emprow${P.paie ? ' p' : ''}">
+      <div><button class="link" data-emp="open" data-id="${e.id}"><b>${esc(e.nom || '(sans nom)')}</b></button><br><small class="mut">${e.salarie ? esc(e.salarie.poste || 'Poste non renseigné') : 'Pas de fiche salarié'} · ${e.role === 'adjoint' ? 'Adjoint' : 'Employé'}</small></div>
+      <div>${empAccesTag(e)}</div>
+      <div>${P.pointeuse ? empZkSelect(e.id, e.numero, e.nom) : e.numero ? 'N° ' + esc(e.numero) : '<span class="mut">—</span>'}</div>
+      ${P.paie ? `<div class="num">${e.salaire != null ? fmoney(e.salaire) : '<span class="mut">—</span>'}</div>` : ''}</div>`).join('')
+    : '<span class="mut">Aucun employé pour l’instant.</span>';
+  h += '</div>';
+  const seuls = L.salaries_seuls || [];
+  if(seuls.length) h += `<div class="card"><h3 style="margin-top:0">Salariés sans dossier (${seuls.length})</h3>
+    <p class="mut" style="margin:.1rem 0 .4rem"><small>Fiches salarié créées sans compte : créez leur dossier pour leur faire la paie et les relier à la pointeuse.</small></p>
+    ${seuls.map(x => `<div class="rrow"><div class="rl"><b>${esc([x.prenom, x.nom].filter(Boolean).join(' '))}</b>${x.poste ? ` <small class="mut">· ${esc(x.poste)}</small>` : ''}</div>${P.creer ? `<div class="acts"><button data-emp="mk" data-id="${x.id}">Créer son dossier</button></div>` : ''}</div>`).join('')}</div>`;
+  box.innerHTML = h;
+  box.onclick = ev => {const b = ev.target.closest('[data-emp]'); if(b) empAction(b.dataset.emp, b.dataset.id, b.dataset)};
+  empZkBind(box);
+}
+async function loadEmpDossier(){
+  const id = EMP.id;
+  const [d, l] = await Promise.all([db.rpc('employe_dossier', {p_user:id, p_mois:EMP.ym ? EMP.ym + '-01' : null}), EMP.list ? Promise.resolve(null) : db.rpc('employes_liste')]);
+  if(tab !== 'employes' || EMP.id !== id) return;
+  const box = $('#empBox'); if(!box) return;
+  if(l && l.data && l.data.ok) EMP.list = l.data;
+  if(d.error || !d.data) return box.innerHTML = '<div class="card t-bad">Lecture impossible.<br><small>Avez-vous bien lancé l’étape 30 dans Supabase ?</small></div>';
+  if(!d.data.ok){EMP.id = null; return loadEmployes()}
+  EMP.dos = d.data; EMP.ym = String(d.data.mois).slice(0, 7);
+  drawEmpDossier();
+}
+function drawEmpDossier(){
+  const box = $('#empBox'), D = EMP.dos; if(!box || !D) return;
+  const p = D.profil, x = D.salarie, P = D.peut || {}, pa = D.paie, pt = D.pointage, hs = D.heures_supp, dm = D.demandes;
+  const it = (l, v) => `<div class="item"><span class="mut">${l}</span><b>${v}</b></div>`, no = '<span class="mut">—</span>';
+  const go = t => $('#nav button[data-t="' + t + '"]') ? `<button data-emp="go" data-t="${t}"` : null;
+  let h = `<div class="card"><div class="acts"><button data-emp="back">‹ Tous les employés</button></div>
+    <h2 style="margin:.6rem 0 .2rem">${esc(p.nom || '(sans nom)')}</h2>
+    <p style="margin:0">${x && x.poste ? esc(x.poste) + ' · ' : ''}${p.role === 'adjoint' ? 'Adjoint' : 'Employé'} &nbsp;${empAccesTag(p)}</p></div>`;
+  // Identité
+  h += `<div class="card"><h3 style="margin-top:0">Identité</h3>
+    ${it('Nom', x ? esc(x.nom) : no)}${it('Prénom', x && x.prenom ? esc(x.prenom) : no)}${it('Poste', x && x.poste ? esc(x.poste) : no)}
+    ${P.paie ? it('N° de sécurité sociale', x && x.n_secu ? esc(x.n_secu) : no) + it('RIB', x && x.rib ? esc(x.rib) : no)
+      + it('Date d’embauche', pa && pa.profil && pa.profil.date_embauche ? esc(fday(pa.profil.date_embauche)) : no) : ''}
+    ${P.paie_mod ? '<div class="row"><button data-emp="ident">Modifier l’identité</button></div>' : ''}</div>`;
+  // Compte DawaCore
+  h += '<div class="card"><h3 style="margin-top:0">Compte DawaCore</h3>' + (p.sans_acces
+    ? `<p style="margin:.2rem 0 .5rem">Pas d’accès : cet employé ne se connecte pas à DawaCore (il pointe à la pointeuse). Son dossier fonctionne normalement : pointage, paie, heures supplémentaires.</p>
+       ${P.admin ? '<div class="row"><button class="pri" data-emp="acces">Créer son accès DawaCore</button><button class="danger" data-emp="retirer">Retirer (créé par erreur)</button></div>' : ''}`
+    : `${P.admin ? it('E-mail de connexion', p.email ? esc(p.email) : no) + it('Dernière connexion', p.derniere_connexion ? esc(fdate(p.derniere_connexion)) : 'jamais') : ''}
+       ${p.mdp_provisoire ? '<p class="t-warn" style="margin:.4rem 0"><small>Mot de passe provisoire : il choisira le sien à sa prochaine connexion.</small></p>' : ''}
+       ${P.admin ? `<div class="row"><button data-emp="mdp">Réinitialiser le mot de passe</button>${go('droits') ? go('droits') + '>Droits d’accès</button>' : ''}</div>` : ''}`) + '</div>';
+  // Pointeuse
+  h += `<div class="card"><h3 style="margin-top:0">Pointeuse</h3>${P.admin
+    ? `<label>Numéro de l’employé dans la pointeuse${empZkSelect(p.id, D.numero, p.nom)}</label><small class="mut">Les numéros proposés sont ceux déjà lus sur la pointeuse et pas encore liés (Menu › Utilisateurs de la pointeuse).</small>`
+    : it('Numéro', D.numero ? 'N° ' + esc(D.numero) : no)}</div>`;
+  // Salaire + fiches de paie
+  if(pa){
+    const pr = pa.profil, rm = pa.remuneration;
+    h += `<div class="card"><h3 style="margin-top:0">Salaire</h3>${it('Salaire de base', pr ? fmoney(pr.salaire_base) : no)}
+      ${pr && (pr.primes || []).length ? pr.primes.map(g => it(esc(g.label || 'Prime'), fmoney(g.montant))).join('') : ''}
+      ${it('Heures supplémentaires payées', rm ? (rm.mode === 'forfait' ? 'au forfait : ' + fmoney(rm.taux_forfait) + ' / heure' : 'selon le salaire (' + fnum(rm.heures_mensuelles) + ' h / mois)') : no)}
+      ${P.paie_mod && go('paie') ? `<div class="row">${go('paie')} data-a="profil">${pr ? 'Modifier le salaire et les primes' : 'Renseigner son salaire'}</button></div>` : ''}</div>`;
+    h += `<div class="card"><h3 style="margin-top:0">Fiches de paie</h3>${pa.fiches.length ? pa.fiches.map(f => `<div class="rrow"><div class="rl"><b>${esc(ptYmLabel(String(f.mois).slice(0, 7)))}</b> <span class="tag ${f.statut === 'publiee' ? 't-ok' : 't-warn'}">${f.statut === 'publiee' ? 'Publiée' + (f.vue_le ? ' · lue' : '') : 'Brouillon'}</span></div>
+        <div class="rr"><span class="num">${fmoney(f.net)}</span>${go('paie') ? ` ${go('paie')} data-a="view" data-id="${f.id}" data-m="${String(f.mois).slice(0, 7)}">Ouvrir</button>` : ''}</div></div>`).join('') : '<span class="mut">Aucune fiche de paie.</span>'}
+      ${P.paie_mod && pa.profil && go('paie') && !pa.fiches.some(f => String(f.mois).slice(0, 7) === EMP.ym) ? `<div class="row">${go('paie')} data-a="new" data-m="${EMP.ym}">Faire la fiche de ${esc(ptYmLabel(EMP.ym))}</button></div>` : ''}</div>`;
+  }
+  // Pointage + heures supplémentaires du mois
+  if(pt || hs){
+    h += `<div class="card"><div class="ptnav"><button data-emp="mois" data-id="-1" aria-label="Mois précédent">‹</button><span class="grow">${esc(ptYmLabel(EMP.ym))}</span><button data-emp="mois" data-id="1" aria-label="Mois suivant"${EMP.ym >= todayDZ().slice(0, 7) ? ' disabled' : ''}>›</button></div>`;
+    if(pt) h += `<h3>Pointage</h3>${it('Jours pointés', pt.jours)}${it('Heures de présence', fdur(pt.minutes))}${pt.oublis ? it('Départs non pointés', pt.oublis) : ''}
+      <h4 style="margin:.6rem 0 .2rem">Derniers pointages</h4>${pt.derniers.length ? pt.derniers.map(r => `<div class="rrow"><div class="rl"><span class="num">${esc(fday(r.jour))} · ${ftime(r.arrivee)} → ${r.depart ? ftime(r.depart) : r.oublie ? '?' : 'en cours'}</span>${r.source === 'pointeuse' ? ' <span class="tag t-gray">Pointeuse</span>' : r.source === 'manuel' ? ' <span class="tag t-gray">Saisi à la main</span>' : ''}</div></div>`).join('') : '<span class="mut">Aucun pointage.</span>'}
+      ${go('pointage') ? `<div class="row">${go('pointage')}>Voir son pointage du mois</button></div>` : ''}`;
+    if(hs) h += `<h3>Heures supplémentaires</h3>${it('Validées ce mois', fdur(hs.validees) + (Number(hs.montant) ? ' · ' + fmoney(hs.montant) : ''))}${hs.en_attente ? it('En attente de validation', fdur(hs.en_attente)) : ''}
+      ${go('hs') ? `<div class="row">${go('hs')}>Ouvrir Heures supp.</button></div>` : ''}`;
+    h += '</div>';
+  }
+  // Demandes
+  if(dm) h += `<div class="card"><h3 style="margin-top:0">Demandes</h3>${dm.length ? dm.map(d => {const st = EMPDS[d.statut] || [d.statut, 't-gray'];
+      return `<div class="rrow"><div class="rl"><b>${EMPDM[d.type] || esc(d.type)}</b> ${d.type === 'document' ? '' : `<span class="num">${esc(fday(d.date_debut))} → ${esc(fday(d.date_fin))}</span> <span class="mut">(${d.jours} ${plural(d.jours, 'jour', 'jours')})</span>`}${d.motif ? `<br><small class="mut">${esc(d.motif)}</small>` : ''}</div><div class="rr"><span class="tag ${st[1]}">${st[0]}</span></div></div>`}).join('') : '<span class="mut">Aucune demande.</span>'}
+    ${go('demandes') ? `<div class="row">${go('demandes')}>Ouvrir Demandes</button></div>` : ''}</div>`;
+  box.innerHTML = h;
+  box.onclick = ev => {const b = ev.target.closest('[data-emp]'); if(b) empAction(b.dataset.emp, b.dataset.id, b.dataset)};
+  empZkBind(box);
+}
+function empGo(t){sel.clear(); editId = null; renId = null; fRen = null; tab = t; window.scrollTo(0, 0); render()}
+async function empAction(a, id, ds){
+  if(a === 'open'){EMP.id = id; EMP.ym = null; EMP.dos = null; window.scrollTo(0, 0); $('#empBox').innerHTML = '<div class="card mut">Chargement…</div>'; return loadEmpDossier()}
+  if(a === 'back'){EMP.id = null; EMP.dos = null; $('#empBox').innerHTML = '<div class="card mut">Chargement…</div>'; return loadEmployes()}
+  if(a === 'new') return empNew();
+  if(a === 'mk'){
+    const x = ((EMP.list || {}).salaries_seuls || []).find(z => String(z.id) === String(id)); if(!x) return loadEmployes();
+    if(!confirm(`Créer le dossier de ${[x.prenom, x.nom].filter(Boolean).join(' ')} (sans accès DawaCore) ?`)) return;
+    const d = await empRpc('employe_creer', {p_nom:null, p_prenom:null, p_poste:null, p_salarie:x.id}, 'Dossier créé.');
+    if(d){EMP.list = null; EMP.id = d.id; EMP.ym = null; loadEmpDossier()}
+    return;
+  }
+  const D = EMP.dos; if(!D) return;
+  const p = D.profil;
+  if(a === 'mois'){EMP.ym = ptShift(EMP.ym, Number(id)); return loadEmpDossier()}
+  if(a === 'ident') return empIdentite();
+  if(a === 'acces') return empAccesCreer();
+  if(a === 'mdp') return mdpReset(p.id, p.nom, p.role);
+  if(a === 'retirer'){
+    if(!confirm(`Retirer ${p.nom} ? Possible seulement s’il n’a encore aucun pointage, aucune fiche de paie et aucune demande.`)) return;
+    const d = await empRpc('employe_retirer', {p_user:p.id}, `${p.nom} a été retiré.`);
+    if(d){EMP.id = null; EMP.dos = null; EMP.list = null; loadEmployes()}
+    return;
+  }
+  if(a === 'go'){
+    const t = ds.t;
+    if(t === 'paie'){if(ds.m) PA.ym = ds.m; PA.jump = {a:ds.a, id:ds.a === 'view' ? Number(ds.id) : p.id}}
+    if(t === 'pointage'){PT.who = p.id; PT.ym = EMP.ym}
+    if(t === 'hs' && typeof HS === 'object') HS.who = p.id;
+    return empGo(t);
+  }
+}
+async function empNew(){
+  const v = await askForm({title:'Nouvel employé sans compte DawaCore', ok:'Créer', fields:[
+    {k:'i', type:'html', html:'<p class="mut" style="margin-top:0"><small>Pour un employé qui ne se connecte pas à DawaCore : il pointe à la pointeuse et vous gérez sa paie. Vous pourrez lui créer un accès plus tard. S’il a déjà un compte DawaCore, ne le créez pas ici : il apparaît dans la liste dès que son compte est validé.</small></p>'},
+    {k:'prenom', label:'Prénom', max:80}, {k:'nom', label:'Nom', max:80, req:true},
+    {k:'poste', label:'Poste (facultatif)', max:80, hint:'Ex. Préparateur, Caissier, Agent d’entretien.'}]});
+  if(!v) return;
+  const d = await empRpc('employe_creer', {p_nom:v.nom, p_prenom:v.prenom || '', p_poste:v.poste || null, p_salarie:null}, 'Employé créé.');
+  if(d){EMP.list = null; EMP.id = d.id; EMP.ym = null; loadEmpDossier()}
+}
+async function empIdentite(){
+  const D = EMP.dos, x = D.salarie || {}, pr = D.paie && D.paie.profil;
+  const v = await askForm({title:'Identité de ' + D.profil.nom, fields:[
+    {k:'prenom', label:'Prénom', max:80, value:x.prenom || ''},
+    {k:'nom', label:'Nom', max:80, req:true, value:x.nom || D.profil.nom || ''},
+    {k:'poste', label:'Poste', max:80, value:x.poste || ''},
+    {k:'ns', label:'N° de sécurité sociale', max:30, value:x.n_secu || ''},
+    {k:'rib', label:'RIB (20 chiffres)', max:40, value:x.rib || '', hint:'Les espaces sont acceptés.'},
+    ...(pr ? [{k:'emb', label:'Date d’embauche', type:'date', value:pr.date_embauche || ''}] : [])],
+    check:w => w.rib && !/^\d{20}$/.test(String(w.rib).replace(/[\s.-]/g, '')) ? EMPERR.rib_invalide : ''});
+  if(!v) return;
+  const d = await empRpc('employe_identite_save', {p_user:D.profil.id, p_nom:v.nom, p_prenom:v.prenom || '', p_poste:v.poste || null,
+    p_nsecu:v.ns || null, p_rib:v.rib || null, p_embauche:v.emb || null}, 'Identité enregistrée.');
+  if(d){EMP.list = null; loadEmpDossier()}
+}
+async function empAccesCreer(){
+  const p = EMP.dos.profil;
+  const v = await askForm({title:'Créer son accès DawaCore', ok:'Créer l’accès', fields:[
+    {k:'i', type:'html', html:`<p style="margin-top:0">${esc(p.nom)} pourra se connecter avec cette adresse e-mail et ce mot de passe provisoire. À sa première connexion, DawaCore lui demandera de choisir son propre mot de passe. Son dossier (pointages, paie) reste le même.</p>`},
+    {k:'e', label:'Adresse e-mail', req:true, max:200},
+    {k:'m', label:'Mot de passe provisoire (8 caractères minimum)', value:mdpGen(), req:true, max:72}],
+    check:w => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(w.e || '').trim()) ? EMPERR.email_invalide : String(w.m || '').length < 8 ? EMPERR.mdp_invalide : ''});
+  if(!v) return;
+  const pw = String(v.m);
+  const d = await empRpc('employe_acces_creer', {p_user:p.id, p_email:String(v.e).trim(), p_mdp:pw}, null);
+  if(!d) return;
+  await askForm({title:'Accès créé', ok:'C’est noté', fields:[{k:'i', type:'html', html:`<p style="margin-top:0">Donnez à <b>${esc(p.nom)}</b> :</p>
+    <p>E-mail : <b>${esc(d.email)}</b><br>Mot de passe provisoire : <b class="num" style="font-size:1.2rem">${esc(pw)}</b></p>
+    <p class="mut"><small>Il se connecte à DawaCore, puis choisit son propre mot de passe. Pensez à vérifier ses droits d’accès.</small></p>`}]});
+  EMP.list = null; loadEmpDossier();
 }
 /* ---- Comptes ---- */
 async function viewComptes(){
   $('#view').innerHTML='<div id="acc"></div>';
   const {data,error}=await db.from('profiles').select('*').order('created_at',{ascending:false});
   if(error) return $('#acc').innerHTML=`<div class="card t-bad">${esc(error.message)}</div>`;
+  data.splice(0, data.length, ...data.filter(p => !p.sans_acces));   // employés sans accès : volet Employés
   const edit=can('utilisateurs','modifier'), owner=me.role==='owner';
   // demandes de changement de nom en attente (visibles par l'administrateur)
   let reqs=[];
