@@ -1795,7 +1795,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 31 (liste des médicaments)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 32 (paie : choix des employés)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   <form id="nmf" class="card"><h2>Mon nom</h2>
@@ -6250,12 +6250,27 @@ async function paPublish(ids, msg){
 async function paGen(){
   const missing = PA.members.filter(m => !PA.fiches.some(f => f.user_id === m.id) && m.has_profil), sans = PA.members.filter(m => !m.has_profil);
   const v = await askForm({title:'Générer les brouillons de ' + ptYmLabel(PA.ym), ok:'Générer', fields:[
-    {k:'_i', type:'sep', label:`${missing.length} ${plural(missing.length, 'fiche sera créée', 'fiches seront créées')} : ${missing.map(m => m.full_name).join(', ')}.`, hint:'Chaque brouillon reprend le profil de paie (salaire de base et primes). Rien n’est visible par les employés avant la publication.'},
+    {k:'_i', type:'sep', label:'Employés pour qui créer un brouillon', hint:'Décochez ceux pour qui vous ne voulez pas de fiche ce mois-ci. Chaque brouillon reprend le profil de paie (salaire de base et primes). Rien n’est visible par les employés avant la publication.'},
+    {k:'_all', type:'html', html:'<div class="row" style="margin:.2rem 0"><button type="button" id="pgAll">Tout cocher</button><button type="button" id="pgNone">Tout décocher</button><small class="mut" id="pgN" aria-live="polite"></small></div>'},
+    ...missing.map((m, i) => ({k:'u' + i, type:'check', label:m.full_name || '(sans nom)', value:true})),
+    {k:'_h', type:'sep', label:'Heures supplémentaires'},
     {k:'hs', label:'Intégrer toutes les heures supplémentaires validées', type:'check', value:true},
-    ...(sans.length ? [{k:'_s', type:'sep', label:`Sans profil de paie (ignorés) : ${sans.map(m => m.full_name).join(', ')}.`}] : [])]});
+    ...(sans.length ? [{k:'_s', type:'sep', label:`Sans profil de paie (ignorés) : ${sans.map(m => m.full_name).join(', ')}.`}] : [])],
+    init:box => {
+      const cs = () => missing.map((m, i) => box.querySelector('#hf_u' + i)).filter(Boolean);
+      const cnt = () => {const n = cs().filter(c => c.checked).length; box.querySelector('#pgN').textContent = `${n} ${plural(n, 'fiche sera créée', 'fiches seront créées')}`; $('#hovOk').textContent = n ? `Générer (${n})` : 'Générer'};
+      box.querySelector('#pgAll').onclick = () => {cs().forEach(c => c.checked = true); cnt()};
+      box.querySelector('#pgNone').onclick = () => {cs().forEach(c => c.checked = false); cnt()};
+      cs().forEach(c => c.addEventListener('change', cnt)); cnt();
+    },
+    check:w => missing.some((m, i) => w['u' + i]) ? '' : 'Cochez au moins un employé.'});
   if(!v) return;
-  const d = await paRpc('paie_generer', {p_mois:pYm(PA.ym), p_avec_hs:!!v.hs});
-  if(d && d.ok) toast(`${d.crees} ${plural(d.crees, 'brouillon créé', 'brouillons créés')}.` + ((d.sans_profil || []).length ? ' Sans profil : ' + d.sans_profil.join(', ') + '.' : ''));
+  const ids = missing.filter((m, i) => v['u' + i]).map(m => m.id);
+  const all = ids.length === missing.length;
+  const {data:d, error} = await db.rpc('paie_generer', all ? {p_mois:pYm(PA.ym), p_avec_hs:!!v.hs} : {p_mois:pYm(PA.ym), p_avec_hs:!!v.hs, p_users:ids});
+  if(error) toast(/p_users|function|schema cache/i.test(error.message) ? 'Pour choisir les employés, lancez d’abord l’étape 32 dans Supabase.' : 'Action impossible : ' + error.message);
+  else if(!d || !d.ok) toast(PAERR[d && d.error] || (d && d.error === 'aucun_employe' ? 'Cochez au moins un employé.' : 'Action refusée.'));
+  else toast(`${d.crees} ${plural(d.crees, 'brouillon créé', 'brouillons créés')}.` + ((d.sans_profil || []).length ? ' Sans profil : ' + d.sans_profil.join(', ') + '.' : ''));
   loadPA();
 }
 
