@@ -187,7 +187,7 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 
 /* étape 11 : paie */
 .pl{display:grid;grid-template-columns:1fr 8.5rem auto auto auto;gap:.4rem;align-items:center;margin:.3rem 0}
-.pl input{min-width:0}.pl-c{display:flex!important;gap:.3rem;align-items:center;font-size:.9rem;white-space:nowrap}
+.pl input{min-width:0}.pl-b{display:flex;gap:.25rem;justify-content:flex-end}.pl-b button{padding:.3rem .55rem;min-width:2.2rem}.pl-b button:disabled{opacity:.35}.pl-c{display:flex!important;gap:.3rem;align-items:center;font-size:.9rem;white-space:nowrap}
 .pl[data-k="r"]{grid-template-columns:1fr 8.5rem auto}
 @media(max-width:560px){.pl{grid-template-columns:1fr 1fr}.pl .pl-l{grid-column:1/-1}.pl-c{grid-column:auto}.pl[data-k="r"]{grid-template-columns:1fr 1fr}}
 .pcr{display:flex;justify-content:space-between;gap:.8rem;padding:.3rem 0;border-top:1px solid var(--line);align-items:baseline}
@@ -6090,6 +6090,13 @@ async function paAction(a, id){
   if(a === 'addr'){PA.edit.retenues.push({label:'', montant:''}); return drawPAEdit()}
   if(a === 'delg'){PA.edit.gains.splice(Number(id), 1); drawPAEdit(); return paPreview()}
   if(a === 'delr'){PA.edit.retenues.splice(Number(id), 1); drawPAEdit(); return paPreview()}
+  if(a === 'mvg' || a === 'mvr'){   // monter / descendre une ligne : l'ordre est celui de la fiche de paie
+    const L = a === 'mvg' ? PA.edit.gains : PA.edit.retenues, [i, d] = String(id).split(':').map(Number), j = i + d;
+    if(j < 0 || j >= L.length) return;
+    [L[i], L[j]] = [L[j], L[i]]; drawPAEdit(); paPreview();
+    const b = $(`#paBox [data-pa="${a}"][data-id="${j}:${d}"]`); if(b && !b.disabled) b.focus(); else {const o = $(`#paBox [data-pa="${a}"][data-id="${j}:${-d}"]`); if(o) o.focus()}
+    return;
+  }
   if(a === 'save') return paSave();
   if(a === 'saveprofil') return paSaveProfil();
   if(a === 'print') return paPrint();
@@ -6154,12 +6161,12 @@ function paOpenProfil(uid){
     gains:pCopy(m.primes), retenues:[], ident:m, emb:m.date_embauche || '', hsList:[], hs:new Set()};
   PA.view = 'edit'; drawPA(); window.scrollTo(0, 0);
 }
-function pLine(kind, i, x){
+function pLine(kind, i, x, n){
   const g = kind === 'g';
   return `<div class="pl" data-k="${kind}" data-i="${i}"><input class="pl-l" aria-label="Libellé" maxlength="60" placeholder="${g ? 'Libellé (ex. Prime de rendement)' : 'Libellé (ex. Avance sur salaire)'}" value="${esc(x.label || '')}">
     <input class="pl-m" aria-label="Montant en DA" type="number" min="0" step="any" inputmode="decimal" placeholder="Montant (DA)" value="${x.montant === '' || x.montant == null ? '' : esc(x.montant)}">
     ${g ? `<label class="pl-c"><input type="checkbox" class="pl-c1"${x.cotisable !== false ? ' checked' : ''}> Cotisable</label><label class="pl-c"><input type="checkbox" class="pl-c2"${x.imposable !== false ? ' checked' : ''}> Imposable</label>` : ''}
-    <button class="danger" data-pa="${g ? 'delg' : 'delr'}" data-id="${i}" aria-label="Supprimer cette ligne">✕</button></div>`;
+    <span class="pl-b"><button data-pa="mv${kind}" data-id="${i}:-1" aria-label="Monter cette ligne" title="Monter"${i === 0 ? ' disabled' : ''}>▲</button><button data-pa="mv${kind}" data-id="${i}:1" aria-label="Descendre cette ligne" title="Descendre"${i >= n - 1 ? ' disabled' : ''}>▼</button><button class="danger" data-pa="${g ? 'delg' : 'delr'}" data-id="${i}" aria-label="Supprimer cette ligne">✕</button></span></div>`;
 }
 function drawPAEdit(){
   const E = PA.edit, box = $('#paBox'); if(!box || !E) return;
@@ -6176,7 +6183,7 @@ function drawPAEdit(){
       <br><small class="mut">Ces informations se modifient dans Paramètres › Salariés.</small></div>
     <label>Date d’embauche<input id="peEmb" type="date" value="${esc(E.emb)}"></label>`;
   }
-  h += `<div class="fgrp">${prof ? 'Primes et indemnités habituelles' : 'Primes et indemnités du mois'}</div><div id="peG">${E.gains.map((x, i) => pLine('g', i, x)).join('')}</div>
+  h += `<div class="fgrp">${prof ? 'Primes et indemnités habituelles' : 'Primes et indemnités du mois'}</div><div id="peG">${E.gains.map((x, i) => pLine('g', i, x, E.gains.length)).join('')}</div>
     <button data-pa="addg" id="peAddG">+ Ajouter une prime ou une indemnité</button>
     <small class="mut" style="display:block;margin:.3rem 0">Cotisable : la CNAS est retenue dessus. Imposable : elle entre dans le calcul de l’IRG. En cas de doute sur une indemnité, demandez à votre comptable.</small>`;
   if(!prof){
@@ -6186,7 +6193,7 @@ function drawPAEdit(){
       h += `<label class="fopt"><input type="checkbox" id="peHsAll"${all ? ' checked' : ''}><span>Intégrer toutes les heures supplémentaires validées (${E.hsList.length})</span></label>`
         + E.hsList.map(x => `<label class="fopt"><input type="checkbox" class="pe-hs" data-id="${x.id}"${E.hs.has(x.id) ? ' checked' : ''}><span>${esc(hsDay(x.jour))} · ${fdur(x.minutes)} · ${x.mode === 'forfait' ? 'forfait' : fcoef(x.coefficient)} · <b>${fmoney(x.montant)}</b>${x.note ? `<br><small class="mut">${esc(x.note)}</small>` : ''}</span></label>`).join('');
     }else h += '<span class="mut">Aucune heure supplémentaire validée à intégrer.</span>';
-    h += `<div class="fgrp">Autres retenues</div><div id="peR">${E.retenues.map((x, i) => pLine('r', i, x)).join('')}</div><button data-pa="addr" id="peAddR">+ Ajouter une retenue (avance, absence…)</button>`;
+    h += `<div class="fgrp">Autres retenues</div><div id="peR">${E.retenues.map((x, i) => pLine('r', i, x, E.retenues.length)).join('')}</div><button data-pa="addr" id="peAddR">+ Ajouter une retenue (avance, absence…)</button>`;
   }
   h += `<h3>Aperçu du calcul</h3><div class="card pcalc" id="peOut"><span class="mut">Calcul…</span></div>
     <p id="peErr" class="t-bad" role="alert"></p>
@@ -6409,8 +6416,15 @@ function paPrint(){
   const s = $('#slip'); if(!s) return;
   const old = document.getElementById('printSlip'); if(old) old.remove();
   const w = document.createElement('div'); w.id = 'printSlip'; w.innerHTML = s.outerHTML.replace(' id="slip"', '');
+  // fiche seule : marges de page à zéro (le navigateur n'imprime alors ni l'adresse du site ni le titre « DawaCore »),
+  // la marge est mise à l'intérieur de la fiche ; titre du document = nom de la fiche (nom du PDF enregistré)
+  const st = document.createElement('style'); st.id = 'prPage';
+  st.textContent = '@page{size:A4;margin:0}@media print{body.pr #printSlip{padding:14mm 15mm!important}}';
+  document.head.appendChild(st);
+  const f0 = PA.detail, t0 = document.title;
+  document.title = ('Fiche de paie ' + [f0 && f0.nom, f0 && f0.prenom].filter(Boolean).join(' ') + (f0 ? ' ' + ptYmLabel(String(f0.mois).slice(0, 7)) : '')).replace(/\s+/g, ' ').trim();
   document.body.appendChild(w); document.body.classList.add('pr');
-  const done = () => {document.body.classList.remove('pr'); w.remove(); window.removeEventListener('afterprint', done)};
+  const done = () => {document.body.classList.remove('pr'); w.remove(); st.remove(); document.title = t0; window.removeEventListener('afterprint', done)};
   window.addEventListener('afterprint', done);
   window.print();
 }
