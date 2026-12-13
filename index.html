@@ -1018,21 +1018,23 @@ function cmdEnterNav(p, q, n){
   if(q && n) q.addEventListener('keydown', e => {if(e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); n.focus()});
 }
 const URGERR = {quantite_invalide:'Quantité invalide.', deja_commande:'Ce produit est déjà commandé.', introuvable:'Cette ligne n’existe plus.',
-  pas_urgent:'Ce produit n’est plus épinglé urgent.', fournisseur_inconnu:'Fournisseur inconnu.', donnees_invalides:'Données invalides.'};
+  pas_urgent:'Ce produit n’est plus épinglé urgent.', note_obligatoire:'Ajoutez une note : nom du patient, ordonnance ou téléphone.', fournisseur_inconnu:'Fournisseur inconnu.', donnees_invalides:'Données invalides.'};
 async function urgRpc(fn, args, label){
   if(isPoste()) return station(fn, args, label, URGERR);
   const {data, error} = await db.rpc(fn, {...args, p_pin:null});
-  if(error){toast(/function|schema cache|does not exist/i.test(error.message) ? 'Lancez d’abord l’étape 33 dans Supabase.' : 'Action impossible : ' + error.message); return null}
+  if(error){toast(/function|schema cache|does not exist/i.test(error.message) ? 'Lancez d’abord l’étape 34 dans Supabase.' : 'Action impossible : ' + error.message); return null}
   if(!data || !data.ok){toast(URGERR[data && data.error] || STERR[data && data.error] || 'Action refusée.'); return null}
   return data;
 }
 async function cmdEpingler(line){
   const v = await askForm({title:'📌 Produit urgent', ok:'Épingler URGENT', fields:[
     {k:'i', type:'html', html:`<p style="margin-top:0"><b>${esc(line.produit)}</b> passera en tête du cahier, en rouge, et ceux qui passent les commandes seront prévenus.</p>`},
-    {k:'q', label:'Quantité urgente (obligatoire)', type:'number', value:line.urgent_qte || line.quantite || ''}],
-    check:w => Number.isInteger(w.q) && w.q >= 1 && w.q <= 100000 ? '' : 'Indiquez la quantité urgente (un nombre entier).'});
+    {k:'q', label:'Quantité urgente (obligatoire)', type:'number', value:line.urgent_qte || line.quantite || ''},
+    {k:'n', label:'Note (obligatoire) : nom du patient, ordonnance, téléphone…', type:'textarea', max:300, value:line.urgent_note || ''}],
+    check:w => !(Number.isInteger(w.q) && w.q >= 1 && w.q <= 100000) ? 'Indiquez la quantité urgente (un nombre entier).'
+      : !w.n || w.n.replace(/\s+/g, ' ').trim().length < 3 ? 'Ajoutez une note : nom du patient, ordonnance ou téléphone.' : ''});
   if(!v) return null;
-  const r = await urgRpc('commande_epingler', {p_id:Number(line.id), p_qte:v.q}, `Épingler « ${line.produit} » en URGENT`);
+  const r = await urgRpc('commande_epingler', {p_id:Number(line.id), p_qte:v.q, p_note:v.n}, `Épingler « ${line.produit} » en URGENT`);
   if(r) toast(`📌 ${line.produit} : URGENT (${v.q})${by({who:r.user_name})}.`);
   return r;
 }
@@ -1045,7 +1047,7 @@ async function cmdDesepingler(line){
 async function commanderLigne(line, label){
   if(line && line.urgent && line.statut === 'a_commander'){
     const v = await askForm({title:'Produit urgent', ok:'Continuer', fields:[
-      {k:'i', type:'html', html:`<p style="margin-top:0"><b>${esc(line.produit)}</b> est épinglé URGENT : <b>${line.urgent_qte}</b> à commander tout de suite${line.quantite ? ` (sur ${line.quantite} au total)` : ''}.</p>`},
+      {k:'i', type:'html', html:`<p style="margin-top:0"><b>${esc(line.produit)}</b> est épinglé URGENT : <b>${line.urgent_qte}</b> à commander tout de suite${line.quantite ? ` (sur ${line.quantite} au total)` : ''}.</p>${line.urgent_note ? `<p class="t-bad" style="margin:.2rem 0 .6rem">📝 ${esc(line.urgent_note)}</p>` : ''}`},
       {k:'m', label:'Qu’avez-vous commandé ?', type:'select', value:'urgent', opts:[
         ['urgent', `Seulement la quantité urgente (${line.urgent_qte}) : désépingler et laisser le produit dans la liste pour une 2e commande`],
         ['tout', 'Tout : le produit passe en « Commandé »']]}]});
@@ -1477,7 +1479,7 @@ async function uiPinLoad(k){
       (data || []).sort((a, b) => !!b.urgent - !!a.urgent); UIPC[k] = data || [];
       const add = can('commandes', 'ajouter'), val = can('commandes', 'valider');
       el.innerHTML = (add ? `<form class="pinf" data-k="${k}"><input placeholder="${k === 'med' ? 'Nom du produit…' : 'Produit de parapharmacie…'}" aria-label="Produit à ajouter (${esc(c.court)})" required><input type="number" min="1" placeholder="Qté" aria-label="Quantité (facultatif)" class="pinq"><button class="pri">Ajouter</button></form>` : '')
-        + ((data || []).length ? data.map(r => `<div class="pinl${r.urgent ? ' urg' : ''}"><span>${r.urgent ? `<span class="tag urgt">📌 ${r.urgent_qte}</span> ` : ''}<b>${esc(r.produit)}</b>${r.quantite ? ' × ' + r.quantite : ''}<br><small class="mut">${esc((r.auteur_nom || '').split(' ')[0])} · ${esc(msgWhen(r.created_at))}</small></span>${val ? `<button class="pri" data-pin="ord" data-k="${k}" data-id="${r.id}" data-n="${esc(r.produit)}">Commandé</button>` : ''}</div>`).join('') : `<small class="mut">Rien à commander (${esc(c.court)}).</small>`);
+        + ((data || []).length ? data.map(r => `<div class="pinl${r.urgent ? ' urg' : ''}"><span>${r.urgent ? `<span class="tag urgt">📌 ${r.urgent_qte}</span> ` : ''}<b>${esc(r.produit)}</b>${r.quantite ? ' × ' + r.quantite : ''}${r.urgent && r.urgent_note ? `<br><small class="t-bad">📝 ${esc(r.urgent_note)}</small>` : ''}<br><small class="mut">${esc((r.auteur_nom || '').split(' ')[0])} · ${esc(msgWhen(r.created_at))}</small></span>${val ? `<button class="pri" data-pin="ord" data-k="${k}" data-id="${r.id}" data-n="${esc(r.produit)}">Commandé</button>` : ''}</div>`).join('') : `<small class="mut">Rien à commander (${esc(c.court)}).</small>`);
     }else if(k === 'msg'){
       await refreshUnread();
       const cs = (MS.convs || []).slice(0, 8);
@@ -1636,7 +1638,7 @@ async function loadList(){
       +(val?(done?`<button data-a="sup" data-id="${r.id}">Fournisseur</button><button data-a="undo" data-id="${r.id}">Annuler</button>`:`<button class="pri" data-a="ord" data-id="${r.id}">Commandé</button>`):'');
     return `<${tag} class="card line${sel.has(r.id)?' sel':''}${done?' done':''}${ug?' urg':''}" style="border-left:6px solid ${c.col}">
     ${pick?`<input type="checkbox" class="pick" data-id="${r.id}"${sel.has(r.id)?' checked':''} aria-label="Sélectionner ${esc(r.produit)}">`:''}
-    <div class="grow">${ug?`<span class="tag urgt">📌 URGENT · ${r.urgent_qte}</span> `:''}<b>${esc(r.produit)}</b>${r.quantite?` × ${r.quantite}`:''}${ug&&r.urgent_par?`<br><small class="t-bad">Épinglé par ${esc(r.urgent_par)} ${r.urgent_le?fdate(r.urgent_le):''}</small>`:''}<br>
+    <div class="grow">${ug?`<span class="tag urgt">📌 URGENT · ${r.urgent_qte}</span> `:''}<b>${esc(r.produit)}</b>${r.quantite?` × ${r.quantite}`:''}${ug&&r.urgent_par?`<br><small class="t-bad">Épinglé par ${esc(r.urgent_par)} ${r.urgent_le?fdate(r.urgent_le):''}</small>`:''}${ug&&r.urgent_note?`<br><small class="t-bad"><b>📝 ${esc(r.urgent_note)}</b></small>`:''}<br>
     <small class="mut">Écrit par ${esc(r.auteur_nom||'inconnu')} le ${fdate(r.created_at)}</small>${done&&r.fournisseur_id&&nomF(r.fournisseur_id)?`<br><small>Fournisseur : <b>${esc(nomF(r.fournisseur_id))}</b></small>`:''}${r.modifie_par&&!done?`<br><small class="mut">Modifié par ${esc(r.modifie_par)} le ${fdate(r.updated_at)}</small>`:''}${r.note?`<br><small>${esc(r.note)}</small>`:''}</div>
     ${badge||btns?`<div class="side">${badge}${btns?`<span class="btns">${btns}</span>`:''}</div>`:''}
   </${tag}>`}).join('');
@@ -1868,7 +1870,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 33 (urgents et mentions)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 34 (note urgente)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   <form id="nmf" class="card"><h2>Mon nom</h2>
