@@ -171,6 +171,10 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 .pchip.in{border-color:var(--ok)}.pchip.out{opacity:.7}
 .pchip .dot{width:.6rem;height:.6rem;border-radius:50%;background:var(--ok);display:inline-block}
 .ptbig{font-size:1.2rem;padding:.9rem 1.4rem}
+.subnav{display:flex;gap:.4rem;flex-wrap:wrap;margin:0 0 .9rem;padding-bottom:.55rem;border-bottom:1px solid var(--line,rgba(128,128,128,.3))}
+.subnav button{border-radius:999px;padding:.42rem .95rem;font-size:.95rem}
+.subnav button.on{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
+.card.ptal{border-left:6px solid #c77700}.card.ptal .rrow{align-items:center}
 .ptnav{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin:.2rem 0 .5rem}.ptnav .grow{flex:1;text-align:center;font-weight:600}
 .pday{font-weight:600;margin:.8rem 0 .1rem}
 :root{--info:#1f6fb2}@media(prefers-color-scheme:dark){:root{--info:#6cb4f0}}
@@ -268,6 +272,8 @@ body.ui-nonav #nav{display:none}
 .pinh b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pinx{display:flex;align-items:center;gap:.3rem}.pinx button{padding:.15rem .5rem;font-size:.78rem}
 .pinb{padding:.5rem .7rem;overflow:auto;flex:1;min-height:0}
+.pinf .acw{flex:1;min-width:0}.pinf .acw input{width:100%;box-sizing:border-box}.pinf .achint{display:block;line-height:1.2}
+.pinb{display:flex;flex-direction:column;gap:.25rem;align-items:stretch;flex:0 0 auto}.pinb button{padding:.25rem .5rem;font-size:.85rem}
 .pinf{display:flex;gap:.3rem;margin-bottom:.4rem}.pinf input{margin:0;min-width:0;flex:1}.pinf .pinq{flex:0 0 3.6rem}.pinf button{padding:.3rem .6rem}
 .pinl{display:flex;justify-content:space-between;align-items:center;gap:.4rem;padding:.4rem 0;border-top:1px solid var(--line);font-size:.88rem;overflow-wrap:anywhere}
 .pinl button{padding:.2rem .5rem;font-size:.78rem;flex:none}.pinl.done{opacity:.7}
@@ -1233,7 +1239,7 @@ async function ntGo(id){
   const t = it.tab;
   if(!t) return;
   if(t === 'msg' && it.ref_id) MS.openId = Number(it.ref_id);   // mention : ouvrir la bonne conversation
-  if(t === 'profil' || $('#nav button[data-t="' + t + '"]')){sel.clear(); editId = null; renId = null; fRen = null; tab = t; window.scrollTo(0, 0); render()}
+  if(t === 'profil' || tabOk(t)){sel.clear(); editId = null; renId = null; fRen = null; tab = t; window.scrollTo(0, 0); render()}
   else toast('Ce volet n’est pas disponible avec votre compte.');
 }
 document.addEventListener('visibilitychange', () => {if(!document.hidden && ntOn() && NT.uid) ntLoad()});   // retour sur l'application : mise à jour tout de suite
@@ -1415,7 +1421,7 @@ function uiApply(tabs){
   for(const c of [...B]) if(c.startsWith('ui-')) B.remove(c);
   B.add('ui-ly' + l); if(side) B.add('ui-side'); if(uiDark(l)) B.add('ui-dark'); if(uiNoNav(l)) B.add('ui-nonav'); if(l === '10') B.add('ui-big');
   if(pins.length) B.add('ui-pins', 'ui-pins' + pins.length);
-  const nav = $('#nav'), cur = t => t[0] === tab ? 'on' : '';
+  const nav = $('#nav'), cur = t => t[0] === tab || (t[3] && t[3].includes(tab)) ? 'on' : '';
   const GO = {c:1, e:2, g:3}, ord = [...tabs].map((t, i) => [t, i]).sort((x, y) => ((GO[navG(x[0][0])] || 0) - (GO[navG(y[0][0])] || 0)) || (x[1] - y[1])).map(x => x[0]);
   UIT.tabs = ord;
   if(side){
@@ -1429,7 +1435,7 @@ function uiApply(tabs){
     }
     nav.innerHTML = html;
   }else nav.innerHTML = tabs.map(t => `<button data-t="${t[0]}" class="${cur(t)}">${t[1]}</button>`).join('');
-  const cr = $('#uiCrumb'); if(cr){const t = tabs.find(x => x[0] === tab); cr.textContent = uiNoNav(l) && tab !== 'accueil' ? '› ' + (t ? t[1] : tab === 'profil' ? 'Mon profil' : '') : ''}
+  const cr = $('#uiCrumb'); if(cr){const t = tabs.find(x => x[0] === tab || (x[3] && x[3].includes(tab))); cr.textContent = uiNoNav(l) && tab !== 'accueil' ? '› ' + (t ? t[1] : tab === 'profil' ? 'Mon profil' : '') : ''}
   document.body.classList.remove('ui-navopen');
   uiTilesDraw(); uiPinsDraw();
 }
@@ -1466,7 +1472,7 @@ const uiPinBusy = k => {const b = $('#pin_' + k); return !!(b && b.contains(docu
 function uiPinsRefresh(...ks){if(!UIP || !$('#pins') || $('#pins').hidden) return; const on = uiPins(); ks.filter(k => on.includes(k)).forEach(k => uiPinLoad(k))}
 const UIPC = {};
 document.addEventListener('keydown', e => {   // volet épinglé : Entrée sur le nom -> quantité, puis Entrée ajoute
-  const t = e.target; if(e.key !== 'Enter' || e.isComposing || !t.matches || !t.matches('.pinf input:not(.pinq)') || !t.value.trim()) return;
+  const t = e.target; if(e.key !== 'Enter' || e.isComposing || !t.matches || !t.matches('.pinf input:not(.pinq)') || !t.value.trim() || e.defaultPrevented) return;
   const q = t.form && t.form.querySelector('.pinq'); if(q){e.preventDefault(); q.focus()}
 });
 async function uiPinLoad(k){
@@ -1478,8 +1484,9 @@ async function uiPinLoad(k){
       if(error) throw error;
       (data || []).sort((a, b) => !!b.urgent - !!a.urgent); UIPC[k] = data || [];
       const add = can('commandes', 'ajouter'), val = can('commandes', 'valider');
-      el.innerHTML = (add ? `<form class="pinf" data-k="${k}"><input placeholder="${k === 'med' ? 'Nom du produit…' : 'Produit de parapharmacie…'}" aria-label="Produit à ajouter (${esc(c.court)})" required><input type="number" min="1" placeholder="Qté" aria-label="Quantité (facultatif)" class="pinq"><button class="pri">Ajouter</button></form>` : '')
-        + ((data || []).length ? data.map(r => `<div class="pinl${r.urgent ? ' urg' : ''}"><span>${r.urgent ? `<span class="tag urgt">📌 ${r.urgent_qte}</span> ` : ''}<b>${esc(r.produit)}</b>${r.quantite ? ' × ' + r.quantite : ''}${r.urgent && r.urgent_note ? `<br><small class="t-bad">📝 ${esc(r.urgent_note)}</small>` : ''}<br><small class="mut">${esc((r.auteur_nom || '').split(' ')[0])} · ${esc(msgWhen(r.created_at))}</small></span>${val ? `<button class="pri" data-pin="ord" data-k="${k}" data-id="${r.id}" data-n="${esc(r.produit)}">Commandé</button>` : ''}</div>`).join('') : `<small class="mut">Rien à commander (${esc(c.court)}).</small>`);
+      el.innerHTML = (add ? `<form class="pinf" data-k="${k}" autocomplete="off"><input placeholder="${k === 'med' ? 'Nom du produit…' : 'Produit de parapharmacie…'}" aria-label="Produit à ajouter (${esc(c.court)})" required><input type="number" min="1" placeholder="Qté" aria-label="Quantité (facultatif)" class="pinq"><button class="pri">Ajouter</button></form>` : '')
+        + ((data || []).length ? data.map(r => `<div class="pinl${r.urgent ? ' urg' : ''}"><span>${r.urgent ? `<span class="tag urgt">📌 ${r.urgent_qte}</span> ` : ''}<b>${esc(r.produit)}</b>${r.quantite ? ' × ' + r.quantite : ''}${r.urgent && r.urgent_note ? `<br><small class="t-bad">📝 ${esc(r.urgent_note)}</small>` : ''}<br><small class="mut">${esc((r.auteur_nom || '').split(' ')[0])} · ${esc(msgWhen(r.created_at))}</small></span>${(add || can('commandes', 'modifier')) || val ? `<span class="pinb">${add || can('commandes', 'modifier') ? (r.urgent ? `<button data-pin="unurg" data-k="${k}" data-id="${r.id}">Désépingler</button>` : `<button data-pin="urg" data-k="${k}" data-id="${r.id}" title="Épingler ce produit comme urgent">📌 Urgent</button>`) : ''}${val ? `<button class="pri" data-pin="ord" data-k="${k}" data-id="${r.id}" data-n="${esc(r.produit)}">Commandé</button>` : ''}</span>` : ''}</div>`).join('') : `<small class="mut">Rien à commander (${esc(c.court)}).</small>`);
+      if(k === 'med'){const pi = el.querySelector('.pinf input:not(.pinq)'); if(pi) medAttach(pi, el.querySelector('.pinq'))}   // liste déroulante des médicaments
     }else if(k === 'msg'){
       await refreshUnread();
       const cs = (MS.convs || []).slice(0, 8);
@@ -1513,6 +1520,12 @@ async function uiPinsClick(ev){
     const id = Number(b.dataset.id); uiGo('msg');
     for(let i = 0; i < 40 && !(tab === 'msg' && $('#mlist') && MS.convs.length && $('#mlist [data-c]')); i++) await new Promise(r => setTimeout(r, 100));
     if(tab === 'msg') openConv(id); return;
+  }
+  if(a === 'urg' || a === 'unurg'){
+    const line = (UIPC[b.dataset.k] || []).find(x => String(x.id) === b.dataset.id); if(!line) return uiPinLoad(b.dataset.k);
+    const r = a === 'urg' ? await cmdEpingler(line) : await cmdDesepingler(line);
+    if(r){uiPinLoad(b.dataset.k); if(tab === b.dataset.k) loadList()}
+    return;
   }
   if(a === 'ord'){
     const line = (UIPC[b.dataset.k] || []).find(x => String(x.id) === b.dataset.id);
@@ -1553,13 +1566,65 @@ function uiSettingsDraw(){
   el.onchange = ev => {if(ev.target.id === 'uiTop' || ev.target.id === 'uiBot'){UIP[ev.target.id === 'uiTop' ? 'top' : 'bot'] = ev.target.value; uiSave(); render(); toast('Volets enregistrés.')}};
 }
 
-/* ---- Navigation ---- */
+/* ---- Navigation : deux entrées « Pointage » et « Employés », chacune avec ses sous-onglets (étape 35) ---- */
+const SUBG = [
+  {id:'p', kids:['pointage', 'horaires', 'hs'], label:() => 'Pointage'},
+  {id:'e', kids:['employes', 'paie', 'mapaie', 'demandes'], label:() => empOn() ? 'Employés' : 'Mon espace'}];
+const tabOk = k => !!(UIT.all && UIT.all.some(t => t[0] === k));
+function navGroup(all){
+  const out = [], done = new Set();
+  all.forEach(t => {
+    const g = SUBG.find(x => x.kids.includes(t[0]));
+    if(!g) return out.push(t);
+    if(done.has(g.id)) return; done.add(g.id);
+    const kids = g.kids.filter(tabOk);
+    out.push([kids[0], g.label(), true, kids]);
+  });
+  return out;
+}
+function subItems(){
+  if(!me || isPoste()) return [];
+  const L = [];
+  if(['pointage', 'horaires', 'hs'].includes(tab)){
+    if(tabOk('pointage')) L.push({id:'pt:today', label:'Aujourd’hui', tab:'pointage', sub:'today'}, {id:'pt:hist', label:'Historique', tab:'pointage', sub:'hist'});
+    if(tabOk('horaires')) L.push({id:'horaires', label:'Horaires', tab:'horaires'});
+    if(tabOk('hs')) L.push({id:'hs', label:'Heures supp.', tab:'hs'});
+  }else if(['employes', 'paie', 'mapaie', 'demandes'].includes(tab)){
+    if(tabOk('employes')) L.push({id:'employes', label:'Équipe', tab:'employes'});
+    if(tabOk('paie')) L.push({id:'paie', label:'Paie', tab:'paie'});
+    if(tabOk('mapaie')) L.push({id:'mapaie', label:'Ma paie', tab:'mapaie'});
+    if(tabOk('demandes')) L.push({id:'demandes', label:empOn() ? 'Demandes' : 'Mes demandes', tab:'demandes'});
+  }
+  return L.length > 1 ? L : [];
+}
+function subnavEnsure(){
+  const v = $('#view'); if(!v) return;
+  const L = subItems(), cur = v.firstElementChild && v.firstElementChild.classList.contains('subnav') ? v.firstElementChild : null;
+  if(!L.length){if(cur) cur.remove(); return}
+  const act = tab === 'pointage' ? 'pt:' + (PT.sub === 'hist' ? 'hist' : 'today') : tab;
+  const html = L.map(x => `<button data-st="${x.id}" class="${x.id === act ? 'on' : ''}"${x.id === act ? ' aria-current="page"' : ''}>${esc(x.label)}</button>`).join('');
+  if(cur){if(cur.innerHTML !== html) cur.innerHTML = html; return}
+  const d = document.createElement('div'); d.className = 'subnav'; d.setAttribute('role', 'navigation'); d.setAttribute('aria-label', 'Sous-volets'); d.innerHTML = html;
+  v.insertBefore(d, v.firstChild);
+}
+function subGo(id){
+  const it = subItems().find(x => x.id === id); if(!it) return;
+  if(it.id === 'pt:today' || it.id === 'pt:hist'){if(tab === 'pointage' && PT.loaded){PT.sub = it.sub; drawPointage(); subnavEnsure(); window.scrollTo(0, 0); return}}
+  sel.clear(); editId = null; renId = null; fRen = null;
+  if(it.sub) PT.sub = it.sub;
+  if(it.tab === 'employes'){EMP.id = null; EMP.dos = null}
+  tab = it.tab; window.scrollTo(0, 0); render();
+}
+document.addEventListener('click', ev => {const b = ev.target.closest && ev.target.closest('#view > .subnav [data-st]'); if(b) subGo(b.dataset.st)});
+new MutationObserver(() => {if(me && $('#view') && tab) subnavEnsure()}).observe(document.getElementById('view'), {childList:true});
 function render(){
   const v=can('commandes','voir');
-  const tabs=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['param','Paramètres',true]].filter(t=>t[2]);
-  if(tab!=='profil' && !tabs.some(t=>t[0]===tab)) tab=tabs[0]?.[0];
+  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['param','Paramètres',true]].filter(t=>t[2]);
+  UIT.all=all;
+  if(tab!=='profil' && !all.some(t=>t[0]===tab)) tab=all[0]?.[0];
+  const tabs=navGroup(all);
   uiApply(tabs);
-  $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab=b.dataset.t;if(tab==='employes'){EMP.id=null;EMP.dos=null}render()});
+  $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel.clear();editId=null;renId=null;fRen=null;tab=b.dataset.t;if(tab==='employes'){EMP.id=null;EMP.dos=null}if(tab==='pointage')PT.sub='today';render()});
   if(tab==='profil'||tab==='param') setTimeout(uiSettingsDraw);
   refreshPending();
   if(can('echanges','voir')&&echOn()&&!isPoste()) echWatch();
@@ -1585,6 +1650,7 @@ function render(){
   else if(tab==='param') viewParam();
   else if(tab==='popup') viewPopup();
   else $('#view').innerHTML='<div class="card">Aucun volet n’est encore accessible avec votre compte. Demandez au propriétaire de vous accorder des droits.</div>';
+  subnavEnsure();
 }
 
 /* ---- Cahiers de commandes (médicaments / parapharmacie) ---- */
@@ -1649,8 +1715,8 @@ async function loadList(){
     if(a==='edit'){editId=Number(b.dataset.id);return loadList()}
     if(a==='cancel'){editId=null;return loadList()}
     const line=byId.get(Number(b.dataset.id)), lab='Produit : '+(line?line.produit:'');
-    if(a==='pin'){if(line&&await cmdEpingler(line)) loadList(); return}
-    if(a==='unpin'){if(line&&await cmdDesepingler(line)) loadList(); return}
+    if(a==='pin'){if(line&&await cmdEpingler(line)){loadList(); uiPinsRefresh(tab)} return}
+    if(a==='unpin'){if(line&&await cmdDesepingler(line)){loadList(); uiPinsRefresh(tab)} return}
     let r;
     if(a==='ord'){r=await commanderLigne(line,lab); if(r&&r.partiel){toast(urgToast(line,r)); return loadList()}}
     else if(a==='sup') r=await marquerCommande([b.dataset.id],lab,line&&line.fournisseur_id);
@@ -1806,6 +1872,8 @@ function medAttach(inp, next){
     ul.innerHTML = res.map((n, i) => `<li role="option" id="${id}-${i}" aria-selected="false" data-i="${i}">${medMark(n, q)}</li>`).join('')
       + '<li class="acn" aria-hidden="true">Pas dans la liste ? Continuez à taper : le nom sera gardé tel quel.</li>';
     ul.hidden = false; inp.setAttribute('aria-expanded', 'true'); cur = -1;
+    if(inp.closest('.pinf')){const r = inp.getBoundingClientRect();   // volet épinglé : la liste ne doit pas être coupée par le volet
+      Object.assign(ul.style, {position:'fixed', left:r.left + 'px', right:'auto', top:(r.bottom + 2) + 'px', width:Math.max(r.width, 230) + 'px', zIndex:300, maxHeight:Math.max(120, Math.min(window.innerHeight - r.bottom - 12, 320)) + 'px'})}
   };
   inp.addEventListener('input', () => {clearTimeout(inp._acT); inp._acT = setTimeout(upd, 90)});
   inp.addEventListener('keydown', e => {
@@ -1870,7 +1938,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 34 (note urgente)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 35 (menu Pointage et Employés)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   <form id="nmf" class="card"><h2>Mon nom</h2>
@@ -3587,6 +3655,8 @@ async function loadPointage(){
     showEc && !poste ? db.rpc('pointage_ecarts', {p_from:today, p_to:today, p_user:null}) : none,
     showEc && !poste && dmOn() ? db.rpc('demandes_calendrier', {p_from:from, p_to:to}) : none]);
   // étape 16 : mes dernières heures supplémentaires pointées + (pour qui valide) celles qui attendent
+  const dpq = !poste && dmOn() && can('demandes', 'valider') ? await db.from('demandes').select('id,user_id').eq('statut', 'en_attente').limit(200) : {data:[]};
+  PT.dp = dpq.error ? [] : (dpq.data || []).filter(x => x.user_id !== me.id);
   const [hm, hp] = await Promise.all([
     hsptMe() ? db.from('heures_supp').select('id,jour,minutes,heure_debut,heure_fin,statut,note').eq('user_id', me.id).not('heure_debut', 'is', null).order('jour', {ascending:false}).order('id', {ascending:false}).limit(6) : none,
     !poste && hsptOn() && can('heures_supp', 'valider') ? db.from('heures_supp').select('id').eq('statut', 'en_attente').not('heure_debut', 'is', null).limit(200) : none]);
@@ -3612,8 +3682,16 @@ function ptHsCard(today){
     <p id="phSum" class="mut" style="margin:.1rem 0 .3rem"></p>
     <label>Motif (facultatif)<input id="phN" maxlength="200" value="${esc(ph.n)}"></label>
     <div class="row"><button class="pri" id="phGo">Envoyer avec mon code PIN</button></div>
-    <h4 style="margin:.8rem 0 .3rem">Mes dernières saisies</h4>${list}
-    <div class="row"><button data-pt="hsgo">Voir toutes mes heures supplémentaires</button></div></div>`;
+    <h4 style="margin:.8rem 0 .3rem">Mes dernières saisies</h4>${list}</div>`;
+}
+function ptAlerts(){
+  if(!ptMgr() && !can('heures_supp', 'valider') && !can('demandes', 'valider')) return '';
+  const a = [], nh = PT.hsp.length, nd = (PT.dp || []).length, od = ptMgr() ? PT.recent.filter(r => !r.depart && (r.oublie || ptStale(r))).length : 0;
+  if(nh) a.push(['hsgo', `<b>${nh}</b> ${plural(nh, 'pointage d’heures supplémentaires attend', 'pointages d’heures supplémentaires attendent')} votre validation`, 'Voir et valider']);
+  if(od) a.push(['histgo', `<b>${od}</b> ${plural(od, 'départ non pointé', 'départs non pointés')}`, 'Corriger']);
+  if(nd) a.push(['dmgo', `<b>${nd}</b> ${plural(nd, 'demande attend', 'demandes attendent')} votre réponse`, 'Voir les demandes']);
+  if(!a.length) return '';
+  return `<div class="card ptal" id="ptAl"><h3 style="margin-top:0">À traiter</h3>${a.map(x => `<div class="rrow"><div class="rl">${x[1]}</div><div class="rr"><button class="pri" data-pt="${x[0]}">${x[2]}</button></div></div>`).join('')}</div>`;
 }
 function ptHsSum(){
   const d = $('#phD'), f = $('#phF'), el = $('#phSum'); if(!d || !f || !el) return;
@@ -3636,7 +3714,7 @@ async function ptHsSend(){
       if(data && data.ok){
         PT.ph = {j:'', d:'', f:'', n:''};
         toast(`Heures supplémentaires envoyées (${fdur(data.minutes || m)}) : en attente de validation par l’administrateur.`);
-        return loadPointage();
+        return tab === 'hs' ? loadHS() : loadPointage();
       }
       const code = data && data.error;
       if(code === 'pin_invalide'){err = 'Code PIN incorrect.'; continue}
@@ -3729,7 +3807,8 @@ function drawPointage(){
   PT.members.filter(x => x.id !== me.id).forEach(x => opts.push([x.id, x.full_name || '(sans nom)']));
   let who = PT.who; if(!who || !opts.some(o => o[0] === who)) who = opts[0] ? opts[0][0] : me.id;
   PT.whoNow = who;
-  let html = ptTopCard(today, nm, mgr);
+  const sub = PT.sub === 'hist' ? 'hist' : 'today';
+  let html = ptAlerts() + ptTopCard(today, nm, mgr);
   // ----- Moi aujourd'hui, en lecture : on pointe uniquement au poste ou à la pointeuse -----
   if(punch){
     const mine = ptTodayRows(me.id, today), op = mine.find(r => ptOpen(r) && !ptStale(r)), stale = PT.recent.find(r => r.user_id === me.id && ptStale(r));
@@ -3740,11 +3819,6 @@ function drawPointage(){
       ${mine.length ? `<div>${mine.map(r => ptSession(r, false, false, nm, false)).join('')}<div class="rrow"><span class="rl"><b>Total aujourd’hui</b></span><span class="rr num"><b>${fdur(tot)}</b></span></div></div>` : ''}
       <p class="mut" style="margin:.6rem 0 0"><small>${CFG.pin === false ? 'Le pointage se fait à la pointeuse.' : PT.zk && PT.zk.actif ? 'Le pointage se fait à la pointeuse ou au poste de la pharmacie (code PIN).' : 'Le pointage se fait au poste de la pharmacie, avec votre code PIN.'}</small></p></div>`;
   }
-  // ----- Pointer mes heures supplémentaires (étape 16) -----
-  if(hsptMe()) html += ptHsCard(today);
-  if(hsptOn() && can('heures_supp', 'valider') && PT.hsp.length) html += `<div class="card"><h3 style="margin-top:0">Heures supplémentaires pointées</h3>
-    <p style="margin:.2rem 0 .5rem"><b>${PT.hsp.length}</b> ${plural(PT.hsp.length, 'pointage d’heures supplémentaires attend', 'pointages d’heures supplémentaires attendent')} votre validation.</p>
-    <div class="row"><button class="pri" data-pt="hsgo">Voir et valider</button></div></div>`;
   // ----- Équipe aujourd'hui : le programme de la semaine pour aujourd'hui (les pointages sont dans « Aujourd'hui ») -----
   if(mgr){
     const rowsT = PT.members.map(x => {
@@ -3756,7 +3830,8 @@ function drawPointage(){
     });
     html += `<div class="card"><h3 style="margin-top:0">Équipe aujourd’hui · programme</h3>${rowsT.length ? rowsT.join('') : '<span class="mut">Aucune personne à suivre pour l’instant.</span>'}</div>`;
   }
-  // ----- Historique -----
+  // ----- Historique (sous-onglet) -----
+  const todayHtml = html; html = '';
   const cur = todayDZ().slice(0, 7), isCur = PT.ym >= cur;
   html += `<h3>Historique</h3><div class="card">
     <div class="ptnav"><button data-pt="prev" aria-label="Mois précédent">‹</button><span class="grow">${esc(ptYmLabel(PT.ym))}</span><button data-pt="next" aria-label="Mois suivant"${isCur ? ' disabled' : ''}>›</button></div>
@@ -3784,11 +3859,11 @@ function drawPointage(){
     }).join('') : '<span class="mut">Aucun pointage ce mois-ci.</span>';
   }
   html += '</div>';
-  box.innerHTML = html;
+  box.innerHTML = sub === 'hist' ? html : todayHtml;
   const sw = $('#ptWho'); if(sw) sw.onchange = () => {PT.who = sw.value; drawPointage()};
   box.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => ptAction(b.dataset.pt, b.dataset.id));
   if($('#ptZk')) $('#ptZk').onclick = ptZkRefresh;
-  if($('#ptHs')){['#phJ', '#phD', '#phF', '#phN'].forEach(i => $(i).oninput = ptHsSum); $('#phGo').onclick = ptHsSend; ptHsSum()}
+  subnavEnsure();
 }
 async function ptStation(){
   const r = await station('station_pointer', {}, 'Pointer mon arrivée ou mon départ', PERR);
@@ -3801,6 +3876,8 @@ async function ptAction(a, id){
   if(a === 'prev' || a === 'next'){PT.ym = ptShift(PT.ym, a === 'next' ? 1 : -1); return loadPointage()}
   if(a === 'who'){PT.who = id; drawPointage(); return window.scrollTo(0, document.body.scrollHeight)}
   if(a === 'hsgo'){sel.clear(); editId = null; tab = 'hs'; window.scrollTo(0, 0); return render()}
+  if(a === 'dmgo'){sel.clear(); editId = null; tab = 'demandes'; window.scrollTo(0, 0); return render()}
+  if(a === 'histgo'){PT.sub = 'hist'; drawPointage(); return window.scrollTo(0, 0)}
   if(a === 'del'){
     const x = PT.month.find(r => String(r.id) === String(id)); if(!x) return loadPointage();
     if(await deleteRow('pointages', Number(id), `Supprimer cette présence (${ftime(x.arrivee)}) ?`, 'Présence supprimée.')) loadPointage();
@@ -4037,6 +4114,11 @@ async function loadHS(){
     if(!e.error) (e.data || []).forEach(x => HS.ec.set(x.user_id + '|' + x.jour, x));
     if(tab !== 'hs') return;
   }
+  if(hsptMe()){
+    const q = await db.from('heures_supp').select('id,jour,minutes,heure_debut,heure_fin,statut,note').eq('user_id', me.id).not('heure_debut', 'is', null).order('jour', {ascending:false}).order('id', {ascending:false}).limit(6);
+    PT.hs = q.error ? [] : (q.data || []);
+  }else PT.hs = [];
+  if(tab !== 'hs') return;
   HS.loaded = true;
   drawHS();
 }
@@ -4077,7 +4159,7 @@ function drawHS(){
     HS.gest = null;   // la demande a changé ou disparu : retour à la liste
   }
   const nm = hsNames(), mgr = hsMgr(), add = can('heures_supp', 'ajouter'), modAll = can('heures_supp', 'modifier'), decide = can('heures_supp', 'valider');
-  let html = '';
+  let html = hsptMe() ? ptHsCard(todayDZ()) : '';
   // ----- À valider -----
   if(decide){
     html += `<div class="card" id="hsPend"><h3 style="margin-top:0">À valider <span class="mut" style="font-family:system-ui">(${HS.pending.length})</span></h3>
@@ -4110,6 +4192,7 @@ function drawHS(){
   }
   html += '</div>';
   box.innerHTML = html;
+  if($('#ptHs')){['#phJ', '#phD', '#phF', '#phN'].forEach(i => $(i).oninput = ptHsSum); $('#phGo').onclick = ptHsSend; ptHsSum()}
   const sw = $('#hsWho'); if(sw) sw.onchange = () => {HS.who = sw.value; drawHS()};
   box.querySelectorAll('[data-hs]').forEach(b => b.onclick = () => hsAction(b.dataset.hs, b.dataset.id));
 }
@@ -7055,7 +7138,7 @@ function drawEmpDossier(){
   const box = $('#empBox'), D = EMP.dos; if(!box || !D) return;
   const p = D.profil, x = D.salarie, P = D.peut || {}, pa = D.paie, pt = D.pointage, hs = D.heures_supp, dm = D.demandes;
   const it = (l, v) => `<div class="item"><span class="mut">${l}</span><b>${v}</b></div>`, no = '<span class="mut">—</span>';
-  const go = t => $('#nav button[data-t="' + t + '"]') ? `<button data-emp="go" data-t="${t}"` : null;
+  const go = t => tabOk(t) ? `<button data-emp="go" data-t="${t}"` : null;
   let h = `<div class="card"><div class="acts"><button data-emp="back">‹ Tous les employés</button></div>
     <h2 style="margin:.6rem 0 .2rem">${esc(p.nom || '(sans nom)')}</h2>
     <p style="margin:0">${x && x.poste ? esc(x.poste) + ' · ' : ''}${p.role === 'adjoint' ? 'Adjoint' : 'Employé'} &nbsp;${empAccesTag(p)}</p></div>`;
@@ -7132,7 +7215,7 @@ async function empAction(a, id, ds){
   if(a === 'go'){
     const t = ds.t;
     if(t === 'paie'){if(ds.m) PA.ym = ds.m; PA.jump = {a:ds.a, id:ds.a === 'view' ? Number(ds.id) : p.id}}
-    if(t === 'pointage'){PT.who = p.id; PT.ym = EMP.ym}
+    if(t === 'pointage'){PT.who = p.id; PT.ym = EMP.ym; PT.sub = 'hist'}
     if(t === 'hs' && typeof HS === 'object') HS.who = p.id;
     return empGo(t);
   }
