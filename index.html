@@ -371,6 +371,10 @@ details.sur-set>summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:.1rem .7r
 @media print{body.pr>*:not(#printSlip){display:none!important}body.pr #printSlip{display:block!important;padding:0}body.pr .slip{border:0;max-width:none;margin:0}.slipe{display:none!important}}
 
 .cqr{border-left:5px solid var(--line)}.cq-remis{border-left-color:var(--warn)}.cq-enc{border-left-color:var(--ok)}
+.bd-c{display:block;width:100%;text-align:left;margin:.45rem 0;padding:.65rem .8rem;border-radius:10px}
+.bd-l{display:flex;flex-wrap:wrap;gap:.25rem .9rem;align-items:center}.bd-l .tag{margin-left:auto}
+.bd-d{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.15rem 1.5rem;margin-top:.5rem;border-top:1px solid var(--line);padding-top:.5rem}
+.bd-d>span,.bd-n{display:flex;justify-content:space-between;gap:.8rem}.bd-d b,.bd-n b{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -894,6 +898,165 @@ try { Demander } catch {}
 [System.Windows.Forms.Application]::Run()
 </script>
 
+<script type="text/plain" id="bordPs1">
+param([switch]$Installer)
+# DawaCore - envoi des bordereaux Chifa. Lit une copie de sauvegarde : ne se connecte pas a la base de Chifa
+# et ne modifie rien dans son dossier. Seuls des totaux par bordereau sont envoyes (aucun nom ni numero d'assure).
+$Url = '__URL__'
+$Key = '__KEY__'
+$Cle = '__CLE__'
+$ErrorActionPreference = 'Stop'
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
+$Moi = $MyInvocation.MyCommand.Path
+$Ici = Split-Path -Parent $Moi
+$FichierDossier = Join-Path $Ici 'dossier.txt'
+$FichierDernier = Join-Path $Ici 'dernier.txt'
+$Journal = Join-Path $Ici 'journal.txt'
+
+function Noter([string]$t) {
+  try {
+    $l = @(); if (Test-Path $Journal) { $l = @(Get-Content $Journal -Tail 200) }
+    ($l + ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '  ' + $t)) | Set-Content -Encoding UTF8 $Journal
+  } catch {}
+}
+
+function Get-Sauvegardes([string]$dossier) {
+  $d = Join-Path $dossier 'updates\backups\cloud'
+  if (-not (Test-Path $d)) { return @() }
+  return @(Get-ChildItem -Path $d -Filter 'PG_*.sql.gz' | Sort-Object LastWriteTime -Descending)
+}
+
+# Lit les tables "bordereau" et "facture" d'une sauvegarde. Renvoie $null si le fichier est incomplet.
+function Read-Sauvegarde([string]$chemin) {
+  $flux = [IO.File]::Open($chemin, 'Open', 'Read', 'ReadWrite')
+  $r = $null
+  try {
+    $r = New-Object IO.StreamReader((New-Object IO.Compression.GZipStream($flux, [IO.Compression.CompressionMode]::Decompress)))
+    $table = ''; $col = @{}; $finies = @{}
+    $bord = New-Object Collections.ArrayList
+    $tot = @{}
+    while (($l = $r.ReadLine()) -ne $null) {
+      if ($table -eq '') {
+        if ($l -match '^COPY (?:public\.)?(bordereau|facture) \((.+)\) FROM stdin;') {
+          $table = $matches[1]; $col = @{}; $i = 0
+          foreach ($c in ($matches[2] -split ', ')) { $col[$c] = $i; $i++ }
+        }
+        continue
+      }
+      if ($l -eq '\.') { $finies[$table] = $true; $table = ''; continue }
+      $v = $l.Split([char]9)
+      if ($table -eq 'bordereau') {
+        $depot = $null
+        $d = $v[$col['date_depot_ftp']]
+        if ($d -ne '\N' -and -not $d.StartsWith('1900')) { $depot = $d.Substring(0, 10) }
+        $vir = [decimal]0
+        if ($v[$col['mont_vir']] -ne '\N') { $vir = [decimal]$v[$col['mont_vir']] }
+        [void]$bord.Add(@{ num = $v[$col['num_bord']]; centre = $v[$col['code_centre']]; ouvert = ($v[$col['etat']] -eq 'O'); mont_vir = $vir; date_depot = $depot })
+      } else {
+        $k = $v[$col['num_bord']] + '|' + $v[$col['code_centre']]
+        if (-not $tot.ContainsKey($k)) { $tot[$k] = @(0, [decimal]0, [decimal]0, [decimal]0, [decimal]0, [decimal]0) }
+        $t = $tot[$k]; $t[0]++; $j = 1
+        foreach ($n in 'mont_fact', 'mont_as', 'mont_off', 'mont_maj_fae', 'mont_maj') {
+          $x = $v[$col[$n]]
+          if ($x -ne '\N') { $t[$j] += [decimal]$x }
+          $j++
+        }
+      }
+    }
+    if (-not ($finies['bordereau'] -and $finies['facture'])) { return $null }
+    foreach ($b in $bord) {
+      $t = $tot[$b.num + '|' + $b.centre]
+      if (-not $t) { $t = @(0, [decimal]0, [decimal]0, [decimal]0, [decimal]0, [decimal]0) }
+      $b.factures = $t[0]; $b.mont_bord = $t[1]; $b.mont_ass = $t[2]; $b.mont_off = $t[3]; $b.fae = $t[4]; $b.majoration = $t[5]
+      $b.total_off = $t[3] + $t[4] + $t[5]
+    }
+    return ,($bord.ToArray())
+  } finally {
+    if ($r) { $r.Close() } else { $flux.Close() }
+  }
+}
+
+# Envoie la sauvegarde la plus recente si elle n'a pas deja ete envoyee. Renvoie une phrase de resultat.
+function Send-Bordereaux {
+  $dossier = (Get-Content $FichierDossier -Encoding UTF8 | Select-Object -First 1).Trim()
+  $liste = Get-Sauvegardes $dossier
+  if ($liste.Count -eq 0) { throw ('Aucune sauvegarde PG_ trouvee dans ' + $dossier) }
+  $dernier = ''
+  if (Test-Path $FichierDernier) { $dernier = [string](Get-Content $FichierDernier | Select-Object -First 1) }
+  foreach ($f in ($liste | Select-Object -First 3)) {
+    $marque = $f.Name + '|' + $f.LastWriteTime.Ticks
+    if ($marque -eq $dernier) { return '' }
+    try { $rows = Read-Sauvegarde $f.FullName } catch { Noter ('Lecture impossible : ' + $f.Name + ' : ' + $_.Exception.Message); continue }
+    if (-not $rows -or $rows.Count -eq 0) { continue }
+    $corps = @{ p_cle = $Cle; p_rows = $rows; p_date_sauvegarde = $f.LastWriteTime.ToString('yyyy-MM-ddTHH:mm:ss', [Globalization.CultureInfo]::InvariantCulture) } | ConvertTo-Json -Depth 4 -Compress
+    $rep = Invoke-RestMethod -Method Post -Uri ($Url + '/rest/v1/rpc/bordereaux_envoyer') -TimeoutSec 90 `
+      -Headers @{ apikey = $Key; Authorization = ('Bearer ' + $Key) } -ContentType 'application/json; charset=utf-8' `
+      -Body ([Text.Encoding]::UTF8.GetBytes($corps))
+    if (-not $rep.ok) { throw ('Refuse par DawaCore : ' + $rep.error) }
+    $marque | Set-Content $FichierDernier
+    return ([string]$rows.Count + ' bordereaux envoyes a DawaCore.')
+  }
+  throw 'Aucune sauvegarde complete n''a pu etre lue.'
+}
+
+function Find-Chifa {
+  $p = Get-Process CHIFA_OFFICINE -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($p -and $p.Path) { $d = Split-Path -Parent $p.Path; if ((Get-Sauvegardes $d).Count) { return $d } }
+  foreach ($lecteur in Get-PSDrive -PSProvider FileSystem) {
+    $exes = Get-ChildItem -Path $lecteur.Root -Filter 'CHIFA_OFFICINE.exe' -Recurse -Depth 3 -ErrorAction SilentlyContinue
+    foreach ($e in $exes) { if ((Get-Sauvegardes $e.DirectoryName).Count) { return $e.DirectoryName } }
+  }
+  return ''
+}
+
+function Stop-Autres {
+  try {
+    Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object {
+      $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine -like '*DawaCoreBordereaux*envoi.ps1*' -and $_.CommandLine -notlike '*-Installer*'
+    } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  } catch {}
+}
+
+if ($Installer) {
+  Add-Type -AssemblyName System.Windows.Forms
+  try {
+    Stop-Autres
+    $dossier = Find-Chifa
+    if (-not $dossier) {
+      $choix = New-Object Windows.Forms.FolderBrowserDialog
+      $choix.Description = 'Choisissez le dossier de CHIFA OFFICINE (celui qui contient CHIFA_OFFICINE.exe)'
+      if ($choix.ShowDialog() -ne 'OK') { return }
+      $dossier = $choix.SelectedPath
+    }
+    $dossier | Set-Content -Encoding UTF8 $FichierDossier
+    Remove-Item $FichierDernier -ErrorAction SilentlyContinue
+    $resultat = Send-Bordereaux
+    $lien = Join-Path ([Environment]::GetFolderPath('Startup')) 'DawaCore bordereaux.lnk'
+    $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lien)
+    $s.TargetPath = Join-Path $PSHOME 'powershell.exe'
+    $s.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $Moi + '"'
+    $s.WindowStyle = 7
+    $s.Save()
+    Start-Process -FilePath $s.TargetPath -ArgumentList $s.Arguments -WindowStyle Hidden
+    Noter ('Installation : ' + $resultat)
+    [void][Windows.Forms.MessageBox]::Show($resultat + "`n`nDossier Chifa : " + $dossier + "`nLes prochaines sauvegardes seront envoyees automatiquement.", 'DawaCore')
+  } catch {
+    Noter ('Erreur a l''installation : ' + $_.Exception.Message)
+    [void][Windows.Forms.MessageBox]::Show('Installation impossible : ' + $_.Exception.Message, 'DawaCore')
+  }
+  return
+}
+
+# Fonctionnement normal : une seule copie, verification toutes les 10 minutes
+$neuf = $false
+$verrou = New-Object Threading.Mutex($true, 'DawaCoreBordereaux', [ref]$neuf)
+if (-not $neuf) { return }
+while ($true) {
+  try { $r = Send-Bordereaux; if ($r) { Noter $r } } catch { Noter ('Erreur : ' + $_.Exception.Message) }
+  Start-Sleep -Seconds 600
+}
+</script>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 // === Réglages : adresse du projet Supabase et clé publique ===
@@ -1349,6 +1512,7 @@ async function start(manual){
   MS = {convs:[], members:[], active:null, msgs:[], more:false, gm:[], err:null}; msgUnread = 0; CQ = cqFresh(); DR = drFresh();
   if(can('messagerie','voir')){msgWatch(); refreshUnread()}
   ntStart();   // centre de notifications (étape 18)
+  bdWatch();   // nouveautés des bordereaux (étape 41)
   PT = {recent:[], month:[], members:[], ec:[], ecT:[], ecMap:new Map(), ym:null, who:null, whoNow:null, pres:null, last:null, hs:[], hsp:[], ph:{j:'', d:'', f:'', n:''}, loaded:false}; HR = {members:[], ver:[], cren:[]}; HS = {rows:[], pending:[], members:[], rates:[], gest:null, ec:new Map(), ym:null, who:'all', whoNow:'all', loaded:false}; PA = {ym:null, view:'list', members:[], fiches:[], hsAll:[], params:{}, bareme:[], entete:{}, edit:null, detail:null, mine:[], loaded:false, tok:0}; DM = {rows:[], names:{}, members:[], cal:[], f:{who:'all', type:'all', st:'all'}, loaded:false}; DJ = [];
   ECH = {rows:[], fl:{}, partners:[], pn:{}, f:{type:'all', st:'ouvert', who:'all', q:''}, open:new Set(), avant:null, first:true, loaded:false}; echNew = 0;
   if(p.role!=='partenaire'){ptWatch(); hsWatch(); dmWatch()}
@@ -1384,8 +1548,8 @@ const UI_LY = [['1', 'Pastilles', 'Tous les onglets en haut (l’ancienne dispos
   ['11', 'Mélange 3 + 5 + 8', 'Menu foncé, tuiles, colonne de droite'], ['12', 'Claire + comptoir', 'Barre claire ; gros boutons sur le poste comptoir']];
 const UI_PINS = [['auto', 'Automatique'], ['none', 'Aucun'], ['med', 'Cahier Médicaments'], ['para', 'Cahier Parapharmacie'], ['msg', 'Messagerie'], ['pres', 'Présents aujourd’hui'], ['notif', 'Notifications'], ['todo', 'À faire aujourd’hui']];
 const UI_PINT = {med:['💊', 'Médicaments', 'med'], para:['🧴', 'Parapharmacie', 'para'], msg:['💬', 'Messagerie', 'msg'], pres:['🟢', 'Présents aujourd’hui', 'pointage'], notif:['🔔', 'Notifications', null], todo:['✅', 'À faire aujourd’hui', 'accueil']};
-const NAVG = {med:'c', para:'c', histo:'c', achats:'c', psy:'c', surstock:'c', remises:'c', echanges:'c', msg:'e', pointage:'e', recap:'e', horaires:'e', hs:'e', demandes:'e', employes:'e', paie:'e', mapaie:'e', cheques:'g', comptes:'g', droits:'g', popup:'g', param:'g'};
-const NAVI = {accueil:'🏠', med:'💊', para:'🧴', histo:'🔎', achats:'📋', psy:'🔒', surstock:'📦', remises:'🏷', echanges:'🔄', msg:'💬', pointage:'⏱', recap:'📊', horaires:'🗓', hs:'➕', demandes:'📝', employes:'👤', paie:'💶', mapaie:'💶', cheques:'🧾', comptes:'👥', droits:'🔑', popup:'📢', param:'⚙'};
+const NAVG = {med:'c', para:'c', histo:'c', achats:'c', psy:'c', surstock:'c', remises:'c', echanges:'c', msg:'e', pointage:'e', recap:'e', horaires:'e', hs:'e', demandes:'e', employes:'e', paie:'e', mapaie:'e', bordereaux:'g', cheques:'g', comptes:'g', droits:'g', popup:'g', param:'g'};
+const NAVI = {accueil:'🏠', med:'💊', para:'🧴', histo:'🔎', achats:'📋', psy:'🔒', surstock:'📦', remises:'🏷', echanges:'🔄', msg:'💬', pointage:'⏱', recap:'📊', horaires:'🗓', hs:'➕', demandes:'📝', employes:'👤', paie:'💶', mapaie:'💶', cheques:'🧾', bordereaux:'🏦', comptes:'👥', droits:'🔑', popup:'📢', param:'⚙'};
 let UIP = null, UIT = {timer:null, tabs:[]};
 function uiLoad(){
   let p = null; try{p = JSON.parse(localStorage.getItem('ph_ui_' + me.id) || 'null')}catch(_){}
@@ -1451,6 +1615,7 @@ function uiTilesDraw(){
   const badge = k => {
     if(k === 'msg' && msgUnread) return `${msgUnread} non ${plural(msgUnread, 'lu', 'lus')}`;
     if(k === 'echanges' && echNew) return `${echNew} ${plural(echNew, 'nouveauté', 'nouveautés')}`;
+    if(k === 'bordereaux' && BD.n) return `${BD.n} ${plural(BD.n, 'nouveauté', 'nouveautés')}`;
     if(k === 'comptes' && pendingNames) return `${pendingNames} à valider`;
     if((k === 'med' || k === 'para') && cmd){const n = cmd.filter(r => r.categorie === CAHIERS[k].cat).length; return n ? `${n} à commander` : ''}
     return '';
@@ -1622,9 +1787,169 @@ function subGo(id){
 }
 document.addEventListener('click', ev => {const b = ev.target.closest && ev.target.closest('#view > .subnav [data-st]'); if(b) subGo(b.dataset.st)});
 new MutationObserver(() => {if(me && $('#view') && tab) subnavEnsure()}).observe(document.getElementById('view'), {childList:true});
+/* ---- Bordereaux CNAS (étape 41, propriétaire seulement) ---- */
+let BD = {rows:[], news:[], info:null, err:null, an:null, centre:'', statut:'', q:'', open:'', n:0, lim:100, tok:0, loaded:false, timer:null};
+const bdOn = () => !!me && me.role === 'owner' && !isPoste();
+const bdLabel = () => 'Bordereaux CNAS' + (BD.n ? ` (${BD.n})` : '');
+const BDST = {paye:['Payé', 't-ok'], attente:['Sans paiement enregistré', 't-warn'], ouvert:['Ouvert', 't-gray']};
+const BDNEWS = {nouveau:'Nouveau bordereau', clos:'Clôturé', depose:'Déposé', paiement:'Paiement reçu'};
+const bdSt = r => r.ouvert ? 'ouvert' : Number(r.mont_vir) > 0 ? 'paye' : 'attente';
+const bdAn = r => '20' + r.num.slice(-2);
+const bdSum = (l, k) => l.reduce((t, r) => t + Math.round(r[k] * 100), 0) / 100;
+const bdQuand = s => s ? fday(s.slice(0, 10)) + ' à ' + s.slice(11, 16) : '';
+const bdErr = e => /does not exist|schema cache|find the (table|function)/i.test(e.message || '') ? 'Lancez d’abord l’étape 41 dans Supabase (fichier etape41_bordereaux_cnas.txt).' : 'Lecture impossible : ' + e.message;
+
+async function bdRefreshNews(){
+  if(!bdOn()) return;
+  const {count, error} = await db.from('bordereaux_nouveautes').select('id', {count:'exact', head:true}).eq('vu', false);
+  if(error || (count || 0) === BD.n) return;
+  BD.n = count || 0; setNavText('bordereaux', bdLabel());
+  if(tab === 'bordereaux') bdLoad();
+}
+function bdWatch(){
+  clearInterval(BD.timer); BD.n = 0; BD.loaded = false;
+  if(!bdOn()) return;
+  bdRefreshNews(); BD.timer = setInterval(() => {if(!document.hidden) bdRefreshNews()}, 5 * 60000);
+}
+function viewBordereaux(){
+  $('#view').innerHTML = '<h2>Bordereaux CNAS</h2><div id="bdBox"><div class="card mut">Chargement…</div></div>';
+  if(BD.loaded) bdDraw();
+  bdLoad();
+}
+async function bdLoad(){
+  const tok = ++BD.tok;
+  const tout = async () => {   // Supabase renvoie 1000 lignes au plus par demande
+    let out = [];
+    for(let i = 0; ; i += 1000){
+      const {data, error} = await db.from('bordereaux').select('*').order('num').order('centre').range(i, i + 999);
+      if(error) throw error;
+      out = out.concat(data || []);
+      if(!data || data.length < 1000) return out;
+    }
+  };
+  try{
+    const [rows, news, info] = await Promise.all([tout(),
+      db.from('bordereaux_nouveautes').select('*', {count:'exact'}).eq('vu', false).order('id', {ascending:false}).limit(200),
+      db.rpc('bordereaux_infos')]);
+    if(news.error) throw news.error;
+    if(info.error) throw info.error;
+    if(tok !== BD.tok) return;
+    BD.rows = rows.sort((a, b) => (bdAn(b) + b.num + b.centre).localeCompare(bdAn(a) + a.num + a.centre));
+    BD.news = news.data || []; BD.n = news.count ?? BD.news.length; BD.info = info.data; BD.loaded = true; BD.err = null;
+    if(BD.an === null && BD.rows.length) BD.an = bdAn(BD.rows[0]);
+    setNavText('bordereaux', bdLabel());
+  }catch(e){if(tok !== BD.tok) return; BD.err = bdErr(e)}
+  if(tab === 'bordereaux') bdDraw();
+}
+const bdVue = () => BD.rows.filter(r => (!BD.an || bdAn(r) === BD.an) && (!BD.centre || r.centre === BD.centre) && (!BD.statut || bdSt(r) === BD.statut) && (!BD.q || r.num.includes(BD.q)));
+function bdDraw(){
+  const box = $('#bdBox'); if(!box) return;
+  if(BD.err){box.innerHTML = `<div class="card t-bad">${esc(BD.err)}</div>`; return}
+  if(box.contains(document.activeElement) && document.activeElement.id === 'bdQ') return bdList();
+  const i = BD.info || {}, vieux = i.dernier_envoi && Date.now() - Date.parse(i.dernier_envoi) > 24 * 3600e3;
+  const opt = (vals, cur, tous) => `<option value="">${tous}</option>` + vals.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('');
+  const ans = [...new Set(BD.rows.map(bdAn))].sort().reverse().map(v => [v, v]);
+  const centres = [...new Set(BD.rows.map(r => r.centre))].sort().map(v => [v, v]);
+  const prog = box.querySelector('details'), ouvert = prog ? prog.open : !i.dernier_envoi;
+  box.innerHTML = `<div class="card">
+      ${i.date_sauvegarde ? `<small class="${vieux ? 't-warn' : 'mut'}">Données de la sauvegarde du ${bdQuand(i.date_sauvegarde)}${vieux ? ' · le PC Chifa n’a rien envoyé depuis plus de 24 h' : ''}</small>`
+        : '<b>Aucune donnée reçue.</b> <small class="mut">Installez le programme sur le PC de Chifa.</small>'}
+      <div class="row"><button type="button" data-bd="maj">Actualiser</button><button type="button" data-bd="xls">Exporter vers Excel</button></div>
+      <details${ouvert ? ' open' : ''}><summary>Programme du PC Chifa</summary>
+        <small class="mut">Téléchargez-le, copiez-le sur le PC de Chifa et double-cliquez. Il lit les sauvegardes et envoie seulement les totaux par bordereau, sans nom de patient. Il ne se connecte pas à la base de Chifa.</small>
+        <div class="row"><button type="button" class="pri" data-bd="install">Télécharger le programme</button><button type="button" data-bd="uninstall">Désinstallation</button></div>
+      </details></div>
+    ${BD.n ? `<div class="card ptal"><b>${BD.n} ${plural(BD.n, 'nouveauté', 'nouveautés')}</b>
+      ${BD.news.slice(0, 30).map(n => `<div class="bd-n"><span>${BDNEWS[n.type] || esc(n.type)} · n° ${esc(n.num)} (${esc(n.centre)})</span><b>${n.montant != null ? fmoney(n.montant) : ''}</b></div>`).join('')}
+      ${BD.n > 30 ? `<small class="mut">et ${BD.n - 30} autres</small>` : ''}
+      <div class="row"><button type="button" data-bd="vu">Marquer comme vu</button></div></div>` : ''}
+    <div class="card"><div class="row">
+      <label>Année<select id="bdAn">${opt(ans, BD.an, 'Toutes')}</select></label>
+      <label>Centre<select id="bdCentre">${opt(centres, BD.centre, 'Tous')}</select></label>
+      <label>Statut<select id="bdStatut">${opt(Object.entries(BDST).map(([v, x]) => [v, x[0]]), BD.statut, 'Tous')}</select></label>
+      <label>N° bordereau<input id="bdQ" inputmode="numeric" autocomplete="off" value="${esc(BD.q)}" placeholder="Ex. 006626"></label>
+    </div></div>
+    <div id="bdList"></div>`;
+  bdList();
+}
+function bdList(){
+  const el = $('#bdList'); if(!el) return;
+  const V = bdVue();
+  const ligne = (l, v) => `<span><span class="mut">${l}</span><b>${v}</b></span>`;
+  el.innerHTML = `<div class="hsum">${rcTile('Bordereaux', V.length)}${rcTile('Total officine', fmoney(bdSum(V, 'total_off')))}${rcTile('Montant viré enregistré', fmoney(bdSum(V, 'mont_vir')))}${rcTile('Sans paiement enregistré', fmoney(bdSum(V.filter(r => bdSt(r) === 'attente'), 'total_off')))}</div>`
+    + (V.length ? V.slice(0, BD.lim).map(r => {
+      const id = r.num + '|' + r.centre, st = bdSt(r), o = BD.open === id;
+      return `<button type="button" class="bd-c" data-bd="open" data-id="${esc(id)}" aria-expanded="${o}">
+        <span class="bd-l"><b>n° ${esc(r.num)}</b><span class="mut">centre ${esc(r.centre)} · ${r.factures} ${plural(r.factures, 'facture', 'factures')}</span><span class="tag ${BDST[st][1]}">${BDST[st][0]}</span></span>
+        <span class="bd-l"><span>Total <b>${fmoney(r.total_off)}</b></span>${st === 'paye' ? `<span>Viré <b>${fmoney(r.mont_vir)}</b></span>` : ''}${r.date_depot ? `<span class="mut">Déposé le ${fday(r.date_depot)}</span>` : ''}</span>
+        ${o ? `<span class="bd-d">${ligne('Montant bordereau', fmoney(r.mont_bord))}${ligne('Part assuré', fmoney(r.mont_ass))}${ligne('Part officine', fmoney(r.mont_off))}${ligne('Majoration', fmoney(r.majoration))}${ligne('Majoration FAE', fmoney(r.fae))}${ligne('Total officine', fmoney(r.total_off))}${st === 'paye' ? ligne('Écart à vérifier', fmoney((Math.round(r.total_off * 100) - Math.round(r.mont_vir * 100)) / 100)) + '<small class="mut">L’écart peut venir de factures annulées ou rejetées, encore comptées dans le total.</small>' : ''}</span>` : ''}
+      </button>`}).join('') : '<div class="card mut">Aucun bordereau.</div>')
+    + (V.length > BD.lim ? `<div class="row"><button type="button" data-bd="plus">Afficher plus (${V.length - BD.lim} restants)</button></div>` : '')
+    + '<small class="mut">« Sans paiement enregistré » ne veut pas forcément dire impayé : l’état n’a peut-être pas été consulté dans Chifa.</small>';
+}
+async function bdExport(){
+  const tete = ['N° bordereau', 'Centre', 'Factures', 'Montant bordereau', 'Part assuré', 'Part officine', 'Majoration FAE', 'Majoration', 'Total officine', 'Montant viré', 'Déposé le', 'Statut'];
+  const rows = bdVue().map(r => [r.num, r.centre, r.factures, +r.mont_bord, +r.mont_ass, +r.mont_off, +r.fae, +r.majoration, +r.total_off, +r.mont_vir, fday(r.date_depot), BDST[bdSt(r)][0]]);
+  let X = null; try{X = await achXlsx()}catch(_){}
+  if(X){
+    const ws = X.utils.aoa_to_sheet([tete, ...rows]); ws['!cols'] = tete.map(() => ({wch:16}));
+    const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Bordereaux'); X.writeFile(wb, 'bordereaux_cnas.xlsx');
+    return toast('Bordereaux exportés en Excel.');
+  }
+  const csv = '﻿' + [tete, ...rows].map(r => r.map(c => typeof c === 'number' ? String(c).replace('.', ',') : c).join(';')).join('\r\n');
+  puDownload('bordereaux_cnas.csv', csv);
+  toast('Excel indisponible : export au format CSV.');
+}
+function bdBat(cle){
+  const ps = $('#bordPs1').textContent.replace(/^\s+/, '')
+    .replace('__URL__', () => puPs(SUPABASE_URL)).replace('__KEY__', () => puPs(SUPABASE_KEY)).replace('__CLE__', () => puPs(cle));
+  const head = ['@echo off', 'rem DawaCore : installation de l\'envoi des bordereaux', 'set "DCBAT=%~f0"',
+    'powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=Join-Path $env:LOCALAPPDATA \'DawaCoreBordereaux\'; New-Item -ItemType Directory -Force -Path $d | Out-Null; $t=[IO.File]::ReadAllText($env:DCBAT,[Text.Encoding]::UTF8); $m=\'#\'+\'__DAWACORE_PS1__\'; $i=$t.LastIndexOf($m); $p=Join-Path $d \'envoi.ps1\'; [IO.File]::WriteAllText($p,$t.Substring($i+$m.Length).TrimStart(),(New-Object Text.UTF8Encoding $true)); & (Join-Path $PSHOME \'powershell.exe\') -NoProfile -ExecutionPolicy Bypass -File $p -Installer"',
+    'exit /b', '#__DAWACORE_PS1__'];
+  return (head.join('\n') + '\n' + ps).replace(/\r?\n/g, '\r\n');
+}
+function bdBatUninstall(){
+  const ps = ["Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'powershell.exe' -and $_.ProcessId -ne $PID -and $_.CommandLine -like '*DawaCoreBordereaux*envoi.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }",
+    "Remove-Item (Join-Path ([Environment]::GetFolderPath('Startup')) 'DawaCore bordereaux.lnk') -Force -ErrorAction SilentlyContinue",
+    "Start-Sleep -Seconds 1",
+    "Remove-Item (Join-Path $env:LOCALAPPDATA 'DawaCoreBordereaux') -Recurse -Force -ErrorAction SilentlyContinue",
+    "Add-Type -AssemblyName System.Windows.Forms",
+    "[System.Windows.Forms.MessageBox]::Show('L''envoi des bordereaux est retire de ce PC.', 'DawaCore') | Out-Null"].join('\n');
+  const head = ['@echo off', 'rem DawaCore : desinstallation de l\'envoi des bordereaux', 'set "DCBAT=%~f0"',
+    'powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:DCBAT,[Text.Encoding]::UTF8); $m=\'#\'+\'__DAWACORE_PS1__\'; $i=$t.LastIndexOf($m); Invoke-Expression $t.Substring($i+$m.Length)"',
+    'exit /b', '#__DAWACORE_PS1__'];
+  return (head.join('\n') + '\n' + ps + '\n').replace(/\r?\n/g, '\r\n');
+}
+async function bdAction(a, el){
+  if(a === 'open'){const id = el.dataset.id; BD.open = BD.open === id ? '' : id; return bdList()}
+  if(a === 'plus'){BD.lim += 100; return bdList()}
+  if(a === 'maj') return bdLoad();
+  if(a === 'xls') return bdExport();
+  if(a === 'uninstall') return puDownload('desinstaller_bordereaux_dawacore.bat', bdBatUninstall());
+  if(a === 'vu'){
+    const {data, error} = await db.rpc('bordereaux_marquer_vu', {p_jusqua:BD.news[0].id});
+    if(error || !data || !data.ok) return toast(error ? bdErr(error) : 'Action impossible.');
+    return bdLoad();
+  }
+  if(a === 'install'){
+    if(BD.info && BD.info.installe && !confirm('Télécharger un nouveau programme ?\n\nCelui déjà installé cessera d’envoyer les données tant que vous n’aurez pas lancé le nouveau.')) return;
+    const {data, error} = await db.rpc('bordereaux_agent_creer');
+    if(error || !data || !data.ok) return toast(error ? bdErr(error) : 'Action impossible.');
+    puDownload('installer_bordereaux_dawacore.bat', bdBat(data.cle));
+    toast('Programme téléchargé. Lancez-le sur le PC de Chifa.');
+    return bdLoad();
+  }
+}
+document.addEventListener('click', e => {const b = e.target.closest && e.target.closest('[data-bd]'); if(b && tab === 'bordereaux') bdAction(b.dataset.bd, b)});
+document.addEventListener('input', e => {
+  const k = {bdAn:'an', bdCentre:'centre', bdStatut:'statut', bdQ:'q'}[e.target && e.target.id];
+  if(!k || tab !== 'bordereaux') return;
+  BD[k] = k === 'q' ? e.target.value.trim() : e.target.value; BD.lim = 100; bdList();
+});
+
 function render(){
   const v=can('commandes','voir');
-  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['param','Paramètres',true]].filter(t=>t[2]);
+  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['bordereaux',bdLabel(),bdOn()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['param','Paramètres',true]].filter(t=>t[2]);
   UIT.all=all;
   if(tab!=='profil' && !all.some(t=>t[0]===tab)) tab=all[0]?.[0];
   const tabs=navGroup(all);
@@ -1653,6 +1978,7 @@ function render(){
   else if(tab==='surstock') viewSurstock();
   else if(tab==='comptes') viewComptes();
   else if(tab==='droits') viewDroits();
+  else if(tab==='bordereaux') viewBordereaux();
   else if(tab==='cheques') viewCheques();
   else if(tab==='param') viewParam();
   else if(tab==='popup') viewPopup();
@@ -1975,7 +2301,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 40 (ignorer des départs non pointés)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 41 (bordereaux CNAS)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
