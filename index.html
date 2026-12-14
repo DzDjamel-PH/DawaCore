@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#1D201B" media="(prefers-color-scheme: dark)">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DawaCore</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 /* couleurs « Sage Mist » (vert sauge) et « Pearl White » (blanc nacré) */
 :root{--bg:#EEEDE8;--card:#F8F7F3;--pri:#66715A;--onpri:#fff;--txt:#2C3027;--mut:#666B5E;--line:#D5D4CB;--ok:#2e7d32;--warn:#a86400;--bad:#c62828;--gray:#7d7d7d;--med:#66715A;--para:#7A6E58}
@@ -385,6 +388,7 @@ details.sur-set>summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:.1rem .7r
     <label>Mot de passe (8 caractères minimum)<input id="pw" type="password" autocomplete="current-password"></label>
     <div class="row"><button id="go" class="pri">Se connecter</button></div>
   </div>
+  <div data-pwa-box="mini" id="pwaLogin"></div>
   </div></div>
 </section>
 
@@ -1768,6 +1772,36 @@ async function loadList(){
 
 /* ---- Application Android (étape 29) : fichiers, impression et bouton retour du téléphone ---- */
 const apkPlug = () => {const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins ? C.Plugins : null};
+/* ----- Installer DawaCore comme application (icône sur le bureau) — étape 38 ----- */
+const PWA = {ev:null};
+const pwaStandalone = () => !!(window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches || matchMedia('(display-mode: minimal-ui)').matches)) || navigator.standalone === true;
+const pwaOk = () => /^https?:$/.test(location.protocol) && !apkPlug();
+function pwaHelp(){
+  const ua = navigator.userAgent || '';
+  if(/iPhone|iPad|iPod/i.test(ua)) return 'Dans Safari : touchez le bouton Partager, puis « Sur l’écran d’accueil ».';
+  if(/Edg\//.test(ua)) return 'Dans Edge : ouvrez le menu « … » en haut à droite, puis « Applications » › « Installer ce site en tant qu’application ». Cochez « Créer un raccourci sur le Bureau » si on vous le propose.';
+  if(/Firefox\//i.test(ua)) return 'Firefox ne permet pas d’installer une application sur le PC : ouvrez DawaCore avec Chrome ou Edge.';
+  if(/Android/i.test(ua)) return 'Dans Chrome : ouvrez le menu « ⋮ », puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».';
+  return 'Dans Chrome : ouvrez le menu « ⋮ » en haut à droite, puis « Diffuser, enregistrer et partager » › « Installer DawaCore ». Cochez « Créer un raccourci sur le Bureau » si on vous le propose.';
+}
+function pwaBox(mini){
+  if(pwaStandalone()) return mini ? '' : '<span class="t-ok">✓ Vous utilisez DawaCore comme application installée.</span>';
+  if(PWA.ev) return `<div class="row"><button class="pri" data-pwa-install>⬇ Installer DawaCore sur cet appareil</button></div>${mini ? '' : '<small class="mut">Une icône DawaCore sera ajoutée (bureau et menu Démarrer sous Windows). L’application s’ouvre dans sa propre fenêtre, sans barre d’adresse.</small>'}`;
+  if(mini) return '';
+  return `<p class="mut" style="margin:.1rem 0 .4rem"><small>${pwaHelp()}</small></p>${PWA.done ? '<small class="t-ok">✓ DawaCore vient d’être installé : cherchez son icône sur le bureau ou dans le menu Démarrer.</small>' : ''}`;
+}
+function pwaRefresh(){document.querySelectorAll('[data-pwa-box]').forEach(b => b.innerHTML = pwaBox(b.dataset.pwaBox === 'mini'))}
+async function pwaInstall(){
+  const ev = PWA.ev; if(!ev) return;
+  PWA.ev = null;
+  try{ev.prompt(); await ev.userChoice}catch(e){}
+  pwaRefresh();
+}
+window.addEventListener('beforeinstallprompt', e => {e.preventDefault(); PWA.ev = e; pwaRefresh()});
+window.addEventListener('appinstalled', () => {PWA.ev = null; PWA.done = true; pwaRefresh(); try{toast('DawaCore est installé : cherchez son icône sur le bureau ou dans le menu Démarrer.')}catch(e){}});
+document.addEventListener('click', e => {if(e.target.closest && e.target.closest('[data-pwa-install]')) pwaInstall()});
+if('serviceWorker' in navigator && pwaOk()) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).catch(() => {}));
+
 const ANDROID = !!(apkPlug() && apkPlug().DawaFichiers);
 if(ANDROID){
   document.documentElement.classList.add('apk');
@@ -1941,9 +1975,10 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 37 (historique d’un produit)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 38 (installation sur le bureau)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
+  ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
   <form id="nmf" class="card"><h2>Mon nom</h2>
     ${adminNom?'':'<div id="nmst"></div>'}
     <label>${adminNom?'Nouveau nom':'Nom souhaité'}<input id="nmin" autocomplete="name" required></label>
