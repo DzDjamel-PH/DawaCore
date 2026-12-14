@@ -1380,8 +1380,8 @@ const UI_LY = [['1', 'Pastilles', 'Tous les onglets en haut (l’ancienne dispos
   ['11', 'Mélange 3 + 5 + 8', 'Menu foncé, tuiles, colonne de droite'], ['12', 'Claire + comptoir', 'Barre claire ; gros boutons sur le poste comptoir']];
 const UI_PINS = [['auto', 'Automatique'], ['none', 'Aucun'], ['med', 'Cahier Médicaments'], ['para', 'Cahier Parapharmacie'], ['msg', 'Messagerie'], ['pres', 'Présents aujourd’hui'], ['notif', 'Notifications'], ['todo', 'À faire aujourd’hui']];
 const UI_PINT = {med:['💊', 'Médicaments', 'med'], para:['🧴', 'Parapharmacie', 'para'], msg:['💬', 'Messagerie', 'msg'], pres:['🟢', 'Présents aujourd’hui', 'pointage'], notif:['🔔', 'Notifications', null], todo:['✅', 'À faire aujourd’hui', 'accueil']};
-const NAVG = {med:'c', para:'c', achats:'c', psy:'c', surstock:'c', remises:'c', echanges:'c', msg:'e', pointage:'e', horaires:'e', hs:'e', demandes:'e', employes:'e', paie:'e', mapaie:'e', cheques:'g', comptes:'g', droits:'g', popup:'g', param:'g'};
-const NAVI = {accueil:'🏠', med:'💊', para:'🧴', achats:'📋', psy:'🔒', surstock:'📦', remises:'🏷', echanges:'🔄', msg:'💬', pointage:'⏱', horaires:'🗓', hs:'➕', demandes:'📝', employes:'👤', paie:'💶', mapaie:'💶', cheques:'🧾', comptes:'👥', droits:'🔑', popup:'📢', param:'⚙'};
+const NAVG = {med:'c', para:'c', histo:'c', achats:'c', psy:'c', surstock:'c', remises:'c', echanges:'c', msg:'e', pointage:'e', recap:'e', horaires:'e', hs:'e', demandes:'e', employes:'e', paie:'e', mapaie:'e', cheques:'g', comptes:'g', droits:'g', popup:'g', param:'g'};
+const NAVI = {accueil:'🏠', med:'💊', para:'🧴', histo:'🔎', achats:'📋', psy:'🔒', surstock:'📦', remises:'🏷', echanges:'🔄', msg:'💬', pointage:'⏱', recap:'📊', horaires:'🗓', hs:'➕', demandes:'📝', employes:'👤', paie:'💶', mapaie:'💶', cheques:'🧾', comptes:'👥', droits:'🔑', popup:'📢', param:'⚙'};
 let UIP = null, UIT = {timer:null, tabs:[]};
 function uiLoad(){
   let p = null; try{p = JSON.parse(localStorage.getItem('ph_ui_' + me.id) || 'null')}catch(_){}
@@ -1568,7 +1568,7 @@ function uiSettingsDraw(){
 
 /* ---- Navigation : deux entrées « Pointage » et « Employés », chacune avec ses sous-onglets (étape 35) ---- */
 const SUBG = [
-  {id:'p', kids:['pointage', 'horaires', 'hs'], label:() => 'Pointage'},
+  {id:'p', kids:['pointage', 'recap', 'horaires', 'hs'], label:() => 'Pointage'},
   {id:'e', kids:['employes', 'paie', 'mapaie', 'demandes'], label:() => empOn() ? 'Employés' : 'Mon espace'}];
 const tabOk = k => !!(UIT.all && UIT.all.some(t => t[0] === k));
 function navGroup(all){
@@ -1585,8 +1585,9 @@ function navGroup(all){
 function subItems(){
   if(!me || isPoste()) return [];
   const L = [];
-  if(['pointage', 'horaires', 'hs'].includes(tab)){
+  if(['pointage', 'recap', 'horaires', 'hs'].includes(tab)){
     if(tabOk('pointage')) L.push({id:'pt:today', label:'Aujourd’hui', tab:'pointage', sub:'today'}, {id:'pt:hist', label:'Historique', tab:'pointage', sub:'hist'});
+    if(tabOk('recap')) L.push({id:'recap', label:'Récapitulatif', tab:'recap'});
     if(tabOk('horaires')) L.push({id:'horaires', label:'Horaires', tab:'horaires'});
     if(tabOk('hs')) L.push({id:'hs', label:'Heures supp.', tab:'hs'});
   }else if(['employes', 'paie', 'mapaie', 'demandes'].includes(tab)){
@@ -1619,7 +1620,7 @@ document.addEventListener('click', ev => {const b = ev.target.closest && ev.targ
 new MutationObserver(() => {if(me && $('#view') && tab) subnavEnsure()}).observe(document.getElementById('view'), {childList:true});
 function render(){
   const v=can('commandes','voir');
-  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['param','Paramètres',true]].filter(t=>t[2]);
+  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['param','Paramètres',true]].filter(t=>t[2]);
   UIT.all=all;
   if(tab!=='profil' && !all.some(t=>t[0]===tab)) tab=all[0]?.[0];
   const tabs=navGroup(all);
@@ -1634,6 +1635,8 @@ function render(){
   else if(tab==='msg') viewMessagerie();
   else if(tab==='pointage') viewPointage();
   else if(tab==='horaires') viewHoraires();
+  else if(tab==='histo') viewHisto();
+  else if(tab==='recap') viewRecap();
   else if(tab==='hs') viewHS();
   else if(tab==='demandes') viewDemandes();
   else if(tab==='employes') viewEmployes();
@@ -1938,7 +1941,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 35 (menu Pointage et Employés)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 37 (historique d’un produit)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   <form id="nmf" class="card"><h2>Mon nom</h2>
@@ -4046,6 +4049,178 @@ function weekCollect(f){
 
 
 /* ---- Heures supplémentaires (étape 10) ---- */
+/* ----- Récapitulatif mensuel par employé (étape 36) ----- */
+let RC = {ym:null, who:'all', data:null, err:null, tok:0};
+const RCERR = {pas_de_droit:'Vous n’avez pas accès à ce récapitulatif (il faut le droit « valider » sur Horaires pour voir celui des autres).', indisponible:'Le pointage est désactivé.', donnees_invalides:'Mois invalide ou lecture impossible.'};
+const RCST = {ok:['Présent', 't-ok'], retard:['Retard', 't-warn'], absent:['Absent', 't-bad'], justifie:['Absence justifiée', 't-gray'], oubli:['Départ non pointé', 't-warn'], hors_programme:['Hors programme', 't-gray']};
+const rcMgr = () => can('horaires', 'valider');
+function viewRecap(){
+  if(!RC.ym) RC.ym = todayDZ().slice(0, 7);
+  $('#view').innerHTML = '<h2>Récapitulatif mensuel</h2><div id="rcBox"><div class="card mut">Chargement…</div></div>';
+  loadRecap();
+}
+async function loadRecap(){
+  if(tab !== 'recap') return;
+  if(!RC.ym) RC.ym = todayDZ().slice(0, 7);
+  const tok = ++RC.tok;
+  const {data, error} = await db.rpc('pointage_recap', {p_mois:RC.ym + '-01'});
+  if(tab !== 'recap' || tok !== RC.tok) return;
+  RC.data = !error && data && data.ok ? data : null;
+  RC.err = error ? error.message + ' · Avez-vous bien lancé l’étape 36 dans Supabase ?' : data && !data.ok ? (RCERR[data.error] || 'Lecture impossible.') : null;
+  drawRecap();
+}
+const rcTile = (l, v, sub, cls) => `<div><small class="mut">${l}</small><b>${v}</b>${sub ? `<span class="${cls || 'mut'}">${sub}</span>` : ''}</div>`;
+function rcTiles(p){
+  return `<div class="hsum">${rcTile('Jours travaillés', p.jours)}${rcTile('Heures faites', fdur(p.fait_min), 'prévues : ' + fdur(p.prevu_min))}${rcTile('Écart', fsig(p.net_min), 'faites − prévues')}
+    ${rcTile('Retards', p.retards, p.retards ? fdur(p.retard_min) + ' au total' : '', p.retards ? 't-warn' : '')}${rcTile('Départs anticipés', p.anticipes)}
+    ${rcTile('Absences non justifiées', p.absences, p.justifiees ? '+ ' + p.justifiees + ' ' + plural(p.justifiees, 'justifiée', 'justifiées') + ' (congé, absence acceptée)' : '', 'mut')}
+    ${p.oublis ? rcTile('Départs non pointés', p.oublis, 'non comptés', 't-warn') : ''}
+    ${rcTile('Heures supp. validées', fdur(p.hs_valide_min), p.hs_montant != null && Number(p.hs_valide_min) ? fmoney(p.hs_montant) : (p.hs_attente_min ? fdur(p.hs_attente_min) + ' en attente' : ''), p.hs_montant != null && Number(p.hs_valide_min) ? 't-ok' : 't-warn')}</div>`;
+}
+function rcDayRow(d){
+  const st = RCST[d.statut] || ['', ''], tol = RC.data ? RC.data.tolerance : 5;
+  let tags = `<span class="tag ${st[1] === 't-ok' ? 't-ok' : st[1] === 't-bad' ? 't-bad' : st[1] === 't-warn' ? 't-warn' : 't-gray'}">${esc(d.statut === 'retard' ? 'Retard ' + d.arrivee_ecart + ' min' : st[0])}</span>`;
+  if(['ok', 'retard', 'hors_programme'].includes(d.statut) && Number(d.depart_ecart) < -tol) tags += ` <span class="tag t-warn">Parti ${-d.depart_ecart} min plus tôt</span>`;
+  const prev = d.prevu_debut ? `Prévu ${ftime(d.prevu_debut)} → ${ftime(d.prevu_fin)}` : 'Pas de programme ce jour';
+  const fait = d.arrivee ? `${ftime(d.arrivee)} → ${d.depart ? ftime(d.depart) : '?'}` : '—';
+  return `<div class="rrow"><div class="rl"><b>${esc(hsDay(d.jour))}</b><br><small class="mut">${prev}</small></div><div class="rr"><span class="num">${fait}</span> ${tags}</div></div>`;
+}
+function drawRecap(){
+  const box = $('#rcBox'); if(!box) return;
+  const cur = todayDZ().slice(0, 7), isCur = RC.ym >= cur, mgr = rcMgr();
+  let h = `<div class="card"><div class="ptnav"><button data-rc="prev" aria-label="Mois précédent">‹</button><span class="grow">${esc(ptYmLabel(RC.ym))}</span><button data-rc="next" aria-label="Mois suivant"${isCur ? ' disabled' : ''}>›</button></div>`;
+  if(RC.err){box.innerHTML = h + `<div class="t-bad" role="alert">${esc(RC.err)}</div></div>`; return rcWire(box)}
+  const L = RC.data ? RC.data.personnes : [];
+  let who = mgr ? RC.who : 'me';
+  if(mgr && who !== 'all' && !L.some(x => x.user_id === who)) who = RC.who = 'all';
+  if(mgr && L.length > 1) h += `<label>Afficher<select id="rcWho"><option value="all"${who === 'all' ? ' selected' : ''}>Toute l’équipe</option>${L.map(x => `<option value="${esc(x.user_id)}"${x.user_id === who ? ' selected' : ''}>${esc(x.nom)}</option>`).join('')}</select></label>`;
+  if(!L.length){box.innerHTML = h + '<span class="mut">Aucun pointage à afficher pour ce mois.</span></div>'; return rcWire(box)}
+  if(mgr && who === 'all' && L.length > 1){
+    const tot = L.reduce((a, x) => ({jours:a.jours + x.jours, fait_min:a.fait_min + x.fait_min, prevu_min:a.prevu_min + x.prevu_min, net_min:a.net_min + x.net_min, retards:a.retards + x.retards, retard_min:a.retard_min + x.retard_min, anticipes:a.anticipes + x.anticipes, absences:a.absences + x.absences, justifiees:a.justifiees + x.justifiees, oublis:a.oublis + x.oublis, hs_valide_min:a.hs_valide_min + x.hs_valide_min, hs_attente_min:a.hs_attente_min + x.hs_attente_min, hs_montant:null}), {jours:0, fait_min:0, prevu_min:0, net_min:0, retards:0, retard_min:0, anticipes:0, absences:0, justifiees:0, oublis:0, hs_valide_min:0, hs_attente_min:0});
+    h += `<div class="acts"><button id="rcPrintAll" data-rc="printall">Imprimer le récapitulatif de l’équipe</button></div><h3>Toute l’équipe</h3>${rcTiles(tot)}`
+      + L.map(x => `<div class="rrow" data-rcu="${esc(x.user_id)}"><div class="rl"><b>${esc(x.nom)}</b><br><small class="mut">${x.jours} ${plural(x.jours, 'jour', 'jours')} · ${fdur(x.fait_min)} faites sur ${fdur(x.prevu_min)} prévues${x.retards ? ` · <span class="t-warn">${x.retards} ${plural(x.retards, 'retard', 'retards')}</span>` : ''}${x.absences ? ` · <span class="t-bad">${x.absences} ${plural(x.absences, 'absence', 'absences')}</span>` : ''}${x.justifiees ? ` · ${x.justifiees} justifiée${x.justifiees > 1 ? 's' : ''}` : ''}${x.oublis ? ` · <span class="t-warn">${x.oublis} non pointé${x.oublis > 1 ? 's' : ''}</span>` : ''}</small></div>
+        <div class="rr"><b class="num">${fsig(x.net_min)}</b> <button data-rc="who" data-id="${esc(x.user_id)}">Détail</button></div></div>`).join('') + '</div>';
+  }else{
+    const p = who === 'all' || who === 'me' ? L[0] : L.find(x => x.user_id === who);
+    h += `<div class="acts"><button id="rcPrint" data-rc="print" data-id="${esc(p.user_id)}">Imprimer / PDF</button>${mgr && L.length > 1 ? '<button data-rc="team">‹ Toute l’équipe</button>' : ''}${mgr && can('paie', 'modifier') && tabOk('paie') ? `<button id="rcPay" data-rc="pay" data-id="${esc(p.user_id)}">Préparer sa fiche de paie</button>` : ''}</div>
+      <h3>${esc(p.nom)}</h3>${rcTiles(p)}`;
+    if(p.hs_attente_min && Number(p.hs_valide_min)) h += `<small class="mut">Il y a aussi ${fdur(p.hs_attente_min)} d’heures supplémentaires en attente de validation.</small>`;
+    if(p.hs_integrees) h += `<br><small class="mut">${p.hs_integrees} ${plural(p.hs_integrees, 'ligne d’heures supplémentaires est', 'lignes d’heures supplémentaires sont')} déjà intégrée${p.hs_integrees > 1 ? 's' : ''} à une fiche de paie.</small>`;
+    h += `<h3>Jour par jour</h3>${p.detail.length ? p.detail.map(rcDayRow).join('') : '<span class="mut">Aucun jour programmé ni pointé ce mois-ci.</span>'}</div>`;
+  }
+  box.innerHTML = h; rcWire(box);
+}
+function rcWire(box){
+  box.querySelectorAll('[data-rc]').forEach(b => b.onclick = () => rcAction(b.dataset.rc, b.dataset.id));
+  const sw = $('#rcWho'); if(sw) sw.onchange = () => {RC.who = sw.value; drawRecap(); window.scrollTo(0, 0)};
+}
+function rcAction(a, id){
+  if(a === 'prev' || a === 'next'){RC.ym = ptShift(RC.ym, a === 'next' ? 1 : -1); return loadRecap()}
+  if(a === 'who'){RC.who = id; drawRecap(); return window.scrollTo(0, 0)}
+  if(a === 'team'){RC.who = 'all'; drawRecap(); return window.scrollTo(0, 0)}
+  if(a === 'printall') return rcPrint(null);
+  if(a === 'print') return rcPrint(id);
+  if(a === 'pay'){PA.ym = RC.ym; PA.jump = {a:'new', id}; sel.clear(); editId = null; tab = 'paie'; window.scrollTo(0, 0); return render()}
+}
+function rcPrintDoc(html, title){
+  const old = document.getElementById('printSlip'); if(old) old.remove();
+  const w = document.createElement('div'); w.id = 'printSlip'; w.innerHTML = html;
+  const st = document.createElement('style'); st.id = 'prPage';
+  st.textContent = '@page{size:A4;margin:0}@media print{body.pr #printSlip{padding:14mm 15mm!important}}';
+  document.head.appendChild(st);
+  const t0 = document.title; document.title = title;
+  document.body.appendChild(w); document.body.classList.add('pr');
+  const done = () => {document.body.classList.remove('pr'); w.remove(); st.remove(); document.title = t0; window.removeEventListener('afterprint', done)};
+  window.addEventListener('afterprint', done);
+  window.print();
+}
+function rcPrint(uid){
+  if(!RC.data) return;
+  const L = RC.data.personnes, mois = ptYmLabel(RC.ym), tol = RC.data.tolerance;
+  const money = L.some(x => x.hs_montant != null);
+  if(!uid){
+    const head = ['Employé', 'Jours', 'Faites', 'Prévues', 'Écart', 'Retards', 'Absences', 'Justifiées', 'Non pointés', 'H. supp.'].concat(money ? ['Montant H. supp.'] : []);
+    const rows = L.map(x => [esc(x.nom), x.jours, fdur(x.fait_min), fdur(x.prevu_min), fsig(x.net_min), x.retards ? `${x.retards} (${fdur(x.retard_min)})` : '0', x.absences, x.justifiees, x.oublis, fdur(x.hs_valide_min)].concat(money ? [x.hs_montant != null ? fmoney(x.hs_montant) : ''] : []));
+    return rcPrintDoc(`<div class="slip"><div class="sliph"><b>Récapitulatif mensuel de pointage</b><br><small>${esc(mois)} · toute l’équipe</small></div>
+      <table class="slipt"><thead><tr>${head.map((x, i) => `<th${i ? ' class="r"' : ''}>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${i ? ' class="r num"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <p><small class="mut">Retard : arrivée après l’heure prévue de plus de ${tol} min. Les absences justifiées (congé ou absence acceptés) et les départs non pointés ne sont pas comptés dans les heures.</small></p></div>`, ('Recapitulatif pointage equipe ' + mois).replace(/\s+/g, ' '));
+  }
+  const p = L.find(x => x.user_id === uid); if(!p) return;
+  const sum = [['Jours travaillés', p.jours], ['Heures faites', fdur(p.fait_min)], ['Heures prévues', fdur(p.prevu_min)], ['Écart', fsig(p.net_min)], ['Retards', p.retards ? `${p.retards} (${fdur(p.retard_min)} au total)` : '0'], ['Départs anticipés', p.anticipes], ['Absences non justifiées', p.absences], ['Absences justifiées', p.justifiees], ['Départs non pointés', p.oublis], ['Heures supplémentaires validées', fdur(p.hs_valide_min) + (p.hs_montant != null && Number(p.hs_valide_min) ? ' · ' + fmoney(p.hs_montant) : '')]];
+  const lab = d => d.statut === 'retard' ? 'Retard ' + d.arrivee_ecart + ' min' : (RCST[d.statut] || [''])[0];
+  return rcPrintDoc(`<div class="slip"><div class="sliph"><b>Récapitulatif mensuel de pointage</b></div>
+    <h3>${esc(p.nom)} · ${esc(mois)}</h3>
+    <table class="slipt"><tbody>${sum.map(x => `<tr><td>${esc(x[0])}</td><td class="r num">${esc(String(x[1]))}</td></tr>`).join('')}</tbody></table>
+    <h3>Jour par jour</h3>
+    <table class="slipt"><thead><tr><th>Jour</th><th>Prévu</th><th>Pointé</th><th class="r">Situation</th></tr></thead><tbody>${p.detail.map(d => `<tr><td>${esc(hsDay(d.jour))}</td><td>${d.prevu_debut ? ftime(d.prevu_debut) + ' → ' + ftime(d.prevu_fin) : '—'}</td><td>${d.arrivee ? ftime(d.arrivee) + ' → ' + (d.depart ? ftime(d.depart) : '?') : '—'}</td><td class="r">${esc(lab(d))}${['ok', 'retard', 'hors_programme'].includes(d.statut) && Number(d.depart_ecart) < -tol ? ' · parti ' + (-d.depart_ecart) + ' min plus tôt' : ''}</td></tr>`).join('')}</tbody></table>
+    <p><small class="mut">Retard : arrivée après l’heure prévue de plus de ${tol} min. Les absences justifiées (congé ou absence acceptés) et les départs non pointés ne sont pas comptés dans les heures.</small></p></div>`, ('Recapitulatif pointage ' + p.nom + ' ' + mois).replace(/\s+/g, ' '));
+}
+
+/* ----- Historique d'un produit (étape 37) ----- */
+let HI = {q:'', res:null, cur:null, det:null, err:null, tok:0, timer:null};
+const HIERR = {pas_de_droit:'Vous n’avez pas accès à l’historique des produits. Le propriétaire peut vous donner ce droit dans « Droits ».', introuvable:'Aucun historique pour ce produit.', donnees_invalides:'Recherche impossible.'};
+const hiDt = j => {const z = dzIn(j); return fday(z.slice(0, 10)) + ' à ' + z.slice(11, 16)};
+const hiD = j => fday(dzIn(j).slice(0, 10));
+const hiErr = (error, data) => error ? error.message + ' · Avez-vous bien lancé l’étape 37 dans Supabase ?' : data && !data.ok ? (HIERR[data.error] || 'Lecture impossible.') : null;
+function viewHisto(){
+  $('#view').innerHTML = `<h2>Historique d’un produit</h2><div id="hiBox"><div class="card"><label>Nom du produit<input id="hiQ" type="search" autocomplete="off" maxlength="80" placeholder="Ex. Doliprane" value="${esc(HI.q)}"></label>
+    <small class="mut">Quand le produit a été noté, commandé, passé en urgent, par qui et chez quel fournisseur. L’historique garde la trace même quand une ligne est supprimée d’un cahier ; il a commencé à l’installation de l’étape 37.</small></div><div id="hiRes"></div></div>`;
+  $('#hiQ').oninput = () => {HI.q = $('#hiQ').value; HI.cur = null; clearTimeout(HI.timer); HI.timer = setTimeout(hiSearch, 250)};
+  if(HI.cur) hiOpen(HI.cur); else hiSearch();
+}
+async function hiSearch(){
+  if(tab !== 'histo') return;
+  const tok = ++HI.tok;
+  const {data, error} = await db.rpc('produit_historique_chercher', {p_q:HI.q});
+  if(tab !== 'histo' || tok !== HI.tok) return;
+  HI.err = hiErr(error, data); HI.res = !HI.err ? data : null; drawHiList();
+}
+function drawHiList(){
+  const box = $('#hiRes'); if(!box) return;
+  if(HI.err) return box.innerHTML = `<div class="card t-bad" role="alert">${esc(HI.err)}</div>`;
+  const L = HI.res.produits, urg = HI.res.mode === 'urgents';
+  let h = `<h3>${urg ? 'Produits qui reviennent le plus en urgence' : 'Produits trouvés'}</h3>`;
+  if(!L.length) h += `<div class="card mut">${urg ? 'Aucun produit passé en urgence pour l’instant. Tapez un nom pour chercher un produit.' : 'Aucun produit de ce nom dans l’historique.'}</div>`;
+  else h += '<div class="card">' + L.map(x => `<div class="rrow"><div class="rl"><b>${esc(x.produit)}</b><br><small class="mut">Noté ${x.nb_ajout} fois · commandé ${x.nb_commande} fois · ${x.nb_urgent ? `<span class="t-bad">urgent ${x.nb_urgent} fois</span>` : 'jamais urgent'} · dernier mouvement le ${hiD(x.dernier)}</small></div>
+      <div class="rr"><button data-hi="open" data-id="${esc(x.cle)}">Ouvrir</button></div></div>`).join('') + '</div>';
+  box.innerHTML = h;
+  box.querySelectorAll('[data-hi]').forEach(b => b.onclick = () => {HI.cur = b.dataset.id; hiOpen(HI.cur); window.scrollTo(0, 0)});
+}
+async function hiOpen(cle){
+  const box = $('#hiRes'); if(!box) return;
+  box.innerHTML = '<div class="card mut">Chargement…</div>';
+  const tok = ++HI.tok;
+  const {data, error} = await db.rpc('produit_historique_detail', {p_cle:cle});
+  if(tab !== 'histo' || tok !== HI.tok) return;
+  const er = hiErr(error, data);
+  if(er){HI.cur = null; box.innerHTML = `<div class="card t-bad" role="alert">${esc(er)}</div>`; return}
+  HI.det = data; drawHiDetail();
+}
+const HIEV = {
+  ajout:e => ['Noté à commander' + (e.quantite != null ? ` · quantité ${e.quantite}` : ''), 't-gray', e.categorie === 'parapharmacie' ? 'Parapharmacie' : 'Médicaments'],
+  commande:e => ['Commandé' + (e.quantite != null ? ` · ${e.quantite}` : '') + (e.fournisseur ? ` chez ${e.fournisseur}` : ''), 't-ok', e.urgence ? 'Urgent' : ''],
+  urgent:e => ['Épinglé en urgence' + (e.quantite != null ? ` · ${e.quantite}` : ''), 't-bad', 'Urgent'],
+  urgent_fin:() => ['Urgence retirée', 't-gray', ''],
+  retour:() => ['Remis à commander', 't-warn', ''],
+  suppression:e => ['Ligne supprimée du cahier' + (e.quantite != null ? ` (quantité ${e.quantite})` : ''), 't-gray', '']};
+function drawHiDetail(){
+  const box = $('#hiRes'), d = HI.det; if(!box || !d) return;
+  const r = d.resume;
+  let h = `<div class="acts"><button data-hi="back" id="hiBack">‹ Retour à la liste</button></div><h3>${esc(d.produit)}</h3>
+    <div class="hsum">${rcTile('Noté dans les cahiers', r.nb_ajout, 'fois')}${rcTile('Commandé', r.nb_commande, r.qte_commandee ? r.qte_commandee + ' ' + plural(r.qte_commandee, 'boîte au total', 'boîtes au total') : 'fois')}${rcTile('Passé en urgence', r.nb_urgent, r.nb_commande_urgence ? r.nb_commande_urgence + ' ' + plural(r.nb_commande_urgence, 'commandé en urgence', 'commandés en urgence') : 'fois', r.nb_urgent ? 't-bad' : '')}</div>`;
+  const bits = [];
+  if(r.derniere_commande) bits.push('Dernière commande le ' + hiD(r.derniere_commande));
+  if(r.dernier_urgent) bits.push('dernière urgence le ' + hiD(r.dernier_urgent));
+  if(d.fournisseurs.length) bits.push('fournisseurs : ' + d.fournisseurs.map(f => `${esc(f.nom)} (${f.n})`).join(', '));
+  if(bits.length) h += `<p class="mut" style="margin:.2rem 0 .6rem"><small>${bits.join(' · ')}.</small></p>`;
+  h += `<h3>Journal</h3><div class="card">${d.evenements.map(e => {
+    const m = (HIEV[e.evenement] || (() => [e.evenement, 't-gray', '']))(e);
+    return `<div class="rrow"><div class="rl"><b>${esc(m[0])}</b><br><small class="mut">${esc(hiDt(e.jour))}${e.par ? ' · ' + esc(e.par) : ''}</small></div><div class="rr">${m[2] ? `<span class="tag ${m[1]}">${esc(m[2])}</span>` : ''}</div></div>`}).join('')}
+    <small class="mut">Historique suivi depuis le ${hiD(r.premier)}${d.evenements.length >= 300 ? ' · les 300 derniers mouvements sont affichés' : ''}.</small></div>`;
+  box.innerHTML = h;
+  box.querySelectorAll('[data-hi]').forEach(b => b.onclick = () => {if(b.dataset.hi === 'back'){HI.cur = null; HI.det = null; hiSearch(); window.scrollTo(0, 0)}});
+}
+
 let HS = {rows:[], pending:[], members:[], rates:[], gest:null, ec:new Map(), ym:null, who:'all', whoNow:'all', loaded:false}, hsChan = null;
 const HSERR = {
   pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', desactive:'Le volet des heures supplémentaires est désactivé par l’administrateur.',
@@ -6425,6 +6600,7 @@ async function paAction(a, id){
   if(a === 'bareme') return paBaremeEdit();
   if(a === 'entete') return paEnteteEdit();
   if(a === 'addg'){PA.edit.gains.push({label:'', montant:'', cotisable:true, imposable:true}); return drawPAEdit()}
+  if(a === 'recap') return paIntegrerRecap();
   if(a === 'addr'){PA.edit.retenues.push({label:'', montant:''}); return drawPAEdit()}
   if(a === 'delg'){PA.edit.gains.splice(Number(id), 1); drawPAEdit(); return paPreview()}
   if(a === 'delr'){PA.edit.retenues.splice(Number(id), 1); drawPAEdit(); return paPreview()}
@@ -6506,6 +6682,32 @@ function paOpenEdit(f, uid){
     hsList:list, hs:new Set(f ? list.filter(x => x.fiche_id === f.id).map(x => x.id) : list.map(x => x.id))};
   PA.view = 'edit'; drawPA(); window.scrollTo(0, 0);
 }
+/* ----- Intégrer le récapitulatif de pointage à la fiche (sur demande de l'administrateur, étape 36) ----- */
+async function paIntegrerRecap(){
+  const E = PA.edit; if(!E || E.mode !== 'fiche') return;
+  const base = Number(E.base);
+  if(!(base > 0)) return toast('Indiquez d’abord le salaire de base : les retenues se calculent dessus.');
+  const {data, error} = await db.rpc('pointage_recap', {p_mois:E.ym + '-01', p_user:E.uid});
+  if(error) return toast('Lecture impossible : ' + error.message);
+  if(!data.ok) return toast(RCERR[data.error] || 'Lecture impossible.');
+  const p = (data.personnes || [])[0];
+  if(!p) return toast('Aucun pointage à intégrer pour ce mois : cette personne n’est pas suivie par le pointage.');
+  const r2 = x => Math.round(x * 100) / 100, jour = base / 30, heure = base / 173.33;
+  const ab = r2(p.absences * jour), rt = r2(p.retard_min / 60 * heure);
+  const v = await askForm({title:'Récapitulatif de ' + ptYmLabel(E.ym) + ' · ' + E.name, ok:'Ajouter aux retenues', fields:[
+    {k:'rs', type:'html', html:`<p class="mut" style="margin:.1rem 0 .4rem"><small>${p.jours} ${plural(p.jours, 'jour travaillé', 'jours travaillés')} · ${fdur(p.fait_min)} faites sur ${fdur(p.prevu_min)} prévues · ${p.retards} ${plural(p.retards, 'retard', 'retards')} · ${p.absences} ${plural(p.absences, 'absence non justifiée', 'absences non justifiées')} · ${p.justifiees} ${plural(p.justifiees, 'justifiée', 'justifiées')} (aucune retenue). Rien n’est ajouté sans votre accord : vérifiez et corrigez les montants.</small></p>`},
+    {k:'ab_on', type:'check', label:`Retenue pour ${p.absences} ${plural(p.absences, 'jour d’absence non justifiée', 'jours d’absence non justifiée')}`, value:p.absences > 0},
+    {k:'ab_m', type:'number', label:'Montant de la retenue pour absences (DA)', value:ab, hint:'Proposition : salaire de base ÷ 30 × nombre de jours. Modifiable.'},
+    {k:'rt_on', type:'check', label:`Retenue pour retards (${fdur(p.retard_min)} au total)`, value:false},
+    {k:'rt_m', type:'number', label:'Montant de la retenue pour retards (DA)', value:rt, hint:'Proposition : salaire de base ÷ 173,33 h × durée des retards. Décochée par défaut : à vous de décider.'}]});
+  if(!v) return;
+  E.retenues = E.retenues.filter(x => !/^(Absences? non justifiées?|Retards?) \(/.test(x.label || ''));
+  let n = 0;
+  if(v.ab_on && Number(v.ab_m) > 0){E.retenues.push({label:`Absences non justifiées (${p.absences} j)`, montant:r2(Number(v.ab_m))}); n++}
+  if(v.rt_on && Number(v.rt_m) > 0){E.retenues.push({label:`Retards (${fdur(p.retard_min)})`, montant:r2(Number(v.rt_m))}); n++}
+  drawPAEdit(); paPreview();
+  toast(n ? (n > 1 ? n + ' retenues ajoutées' : 'Retenue ajoutée') + ' à la fiche : vérifiez-les puis enregistrez le brouillon.' : 'Aucune retenue ajoutée.');
+}
 function paOpenProfil(uid){
   const m = PA.members.find(x => x.id === uid); if(!m) return loadPA();
   PA.edit = {mode:'profil', id:null, uid, name:m.full_name || '', ym:PA.ym,
@@ -6546,7 +6748,7 @@ function drawPAEdit(){
       h += `<label class="fopt"><input type="checkbox" id="peHsAll"${all ? ' checked' : ''}><span>Intégrer toutes les heures supplémentaires validées (${E.hsList.length})</span></label>`
         + E.hsList.map(x => `<label class="fopt"><input type="checkbox" class="pe-hs" data-id="${x.id}"${E.hs.has(x.id) ? ' checked' : ''}><span>${esc(hsDay(x.jour))} · ${fdur(x.minutes)} · ${x.mode === 'forfait' ? 'forfait' : fcoef(x.coefficient)} · <b>${fmoney(x.montant)}</b>${x.note ? `<br><small class="mut">${esc(x.note)}</small>` : ''}</span></label>`).join('');
     }else h += '<span class="mut">Aucune heure supplémentaire validée à intégrer.</span>';
-    h += `<div class="fgrp">Autres retenues</div><div id="peR">${E.retenues.map((x, i) => pLine('r', i, x, E.retenues.length)).join('')}</div><button data-pa="addr" id="peAddR">+ Ajouter une retenue (avance, absence…)</button>`;
+    h += `<div class="fgrp">Autres retenues</div><div id="peR">${E.retenues.map((x, i) => pLine('r', i, x, E.retenues.length)).join('')}</div><button data-pa="addr" id="peAddR">+ Ajouter une retenue (avance, absence…)</button> <button data-pa="recap" id="peRecap">Intégrer le récapitulatif de pointage…</button>`;
   }
   h += `<h3>Aperçu du calcul</h3><div class="card pcalc" id="peOut"><span class="mut">Calcul…</span></div>
     <p id="peErr" class="t-bad" role="alert"></p>
@@ -7175,7 +7377,7 @@ function drawEmpDossier(){
     h += `<div class="card"><div class="ptnav"><button data-emp="mois" data-id="-1" aria-label="Mois précédent">‹</button><span class="grow">${esc(ptYmLabel(EMP.ym))}</span><button data-emp="mois" data-id="1" aria-label="Mois suivant"${EMP.ym >= todayDZ().slice(0, 7) ? ' disabled' : ''}>›</button></div>`;
     if(pt) h += `<h3>Pointage</h3>${it('Jours pointés', pt.jours)}${it('Heures de présence', fdur(pt.minutes))}${pt.oublis ? it('Départs non pointés', pt.oublis) : ''}
       <h4 style="margin:.6rem 0 .2rem">Derniers pointages</h4>${pt.derniers.length ? pt.derniers.map(r => `<div class="rrow"><div class="rl"><span class="num">${esc(fday(r.jour))} · ${ftime(r.arrivee)} → ${r.depart ? ftime(r.depart) : r.oublie ? '?' : 'en cours'}</span>${r.source === 'pointeuse' ? ' <span class="tag t-gray">Pointeuse</span>' : r.source === 'manuel' ? ' <span class="tag t-gray">Saisi à la main</span>' : ''}</div></div>`).join('') : '<span class="mut">Aucun pointage.</span>'}
-      ${go('pointage') ? `<div class="row">${go('pointage')}>Voir son pointage du mois</button></div>` : ''}`;
+      ${go('pointage') ? `<div class="row">${go('pointage')}>Voir son pointage du mois</button>${go('recap') ? go('recap') + '>Voir son récapitulatif</button>' : ''}</div>` : ''}`;
     if(hs) h += `<h3>Heures supplémentaires</h3>${it('Validées ce mois', fdur(hs.validees) + (Number(hs.montant) ? ' · ' + fmoney(hs.montant) : ''))}${hs.en_attente ? it('En attente de validation', fdur(hs.en_attente)) : ''}
       ${go('hs') ? `<div class="row">${go('hs')}>Ouvrir Heures supp.</button></div>` : ''}`;
     h += '</div>';
@@ -7216,6 +7418,7 @@ async function empAction(a, id, ds){
     const t = ds.t;
     if(t === 'paie'){if(ds.m) PA.ym = ds.m; PA.jump = {a:ds.a, id:ds.a === 'view' ? Number(ds.id) : p.id}}
     if(t === 'pointage'){PT.who = p.id; PT.ym = EMP.ym; PT.sub = 'hist'}
+    if(t === 'recap'){RC.who = p.id; RC.ym = EMP.ym}
     if(t === 'hs' && typeof HS === 'object') HS.who = p.id;
     return empGo(t);
   }
@@ -7329,6 +7532,7 @@ const DR_ALAB = {voir:'Voir', ajouter:'Ajouter', modifier:'Modifier', supprimer:
 // Ce que signifie chaque case, volet par volet (une action absente de la liste n'a pas de sens pour ce volet)
 const DR_M = {
   accueil:{voir:'Voir l’accueil (annonces, objectifs, tâches du jour)', ajouter:'Publier une annonce, un objectif ou une tâche', modifier:'Modifier les annonces, objectifs et tâches', supprimer:'Supprimer des annonces, objectifs et tâches'},
+  historique_produit:{voir:'Voir l’historique d’un produit : quand il a été noté, commandé, passé en urgence, par qui et chez quel fournisseur'},
   commandes:{voir:'Voir les cahiers de commandes', ajouter:'Noter un produit à commander', modifier:'Modifier une ligne (tant qu’elle n’est pas commandée)', supprimer:'Supprimer une ligne (tant qu’elle n’est pas commandée)', valider:'Marquer « commandé », et modifier une ligne déjà commandée'},
   echanges:{voir:'Voir les échanges entre pharmacies', ajouter:'Publier une offre ou un besoin, répondre', modifier:'Modifier les publications et les réponses', supprimer:'Supprimer des publications', valider:'Choisir l’audience, décider des réponses, gérer les pharmacies partenaires'},
   bons_commande:{voir:'Voir les bons de commande', ajouter:'Créer un bon de commande', modifier:'Modifier un bon, importer le stock et les ventes', supprimer:'Supprimer un bon', valider:'Gérer les statistiques de ventes importées'},
