@@ -1975,7 +1975,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 39 (pointage par l’administrateur)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 40 (ignorer des départs non pointés)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -3613,7 +3613,7 @@ const ptAdminWho = r => {
   if(r.depart_admin_le) b.push('Sortie pointée par ' + esc(r.depart_admin_nom || 'l’administrateur') + ' le ' + fday(dayOf(r.depart_admin_le)) + ' à ' + ftime(r.depart_admin_le));
   return b.length ? `<br><small class="mut">${b.join(' · ')}</small>` : '';
 };
-const ptForgot = () => (PT.open || PT.recent).filter(r => !r.depart && (r.oublie || ptStale(r)));
+const ptForgot = () => (PT.open || PT.recent).filter(r => !r.depart && (r.oublie || ptStale(r)) && !r.ignore_le);
 const ptTodayRows = (uid, today) => PT.recent.filter(r => r.user_id === uid && (r.jour === today || (ptOpen(r) && !ptStale(r))));
 
 /* Écarts entre le programme et le pointage : signalés par un code couleur, jamais sanctionnés.
@@ -3701,7 +3701,7 @@ async function loadPointage(){
     showEc && !poste && from <= today ? db.rpc('pointage_ecarts', {p_from:from, p_to:lastDay, p_user:null}) : none,
     showEc && !poste ? db.rpc('pointage_ecarts', {p_from:today, p_to:today, p_user:null}) : none,
     showEc && !poste && dmOn() ? db.rpc('demandes_calendrier', {p_from:from, p_to:to}) : none,
-    mgr && !poste ? db.from('pointages').select('*').is('depart', null).order('arrivee').limit(200) : none]);
+    mgr && !poste ? db.from('pointages').select('*').is('depart', null).order('arrivee').limit(500) : none]);
   // étape 16 : mes dernières heures supplémentaires pointées + (pour qui valide) celles qui attendent
   const dpq = !poste && dmOn() && can('demandes', 'valider') ? await db.from('demandes').select('id,user_id').eq('statut', 'en_attente').limit(200) : {data:[]};
   PT.dp = dpq.error ? [] : (dpq.data || []).filter(x => x.user_id !== me.id);
@@ -3740,12 +3740,13 @@ function ptAlerts(){
   if(od && !mod) a.push(['histgo', `<b>${od}</b> ${plural(od, 'départ non pointé', 'départs non pointés')}`, 'Corriger']);
   if(od && mod){
     const nm = ptNames(), lst = [...fg].sort((x, y) => x.arrivee < y.arrivee ? 1 : -1);
-    lst.slice(0, 6).forEach(r => a.push(['out', `<b>${esc(nm[r.user_id] || 'Ancien membre')}</b> : départ non pointé<br><small class="mut">arrivée le ${esc(fday(r.jour))} à ${ftime(r.arrivee)}</small>`, 'Pointer la sortie', r.id]));
+    lst.slice(0, 6).forEach(r => a.push(['out', `<b>${esc(nm[r.user_id] || 'Ancien membre')}</b> : départ non pointé<br><small class="mut">arrivée le ${esc(fday(r.jour))} à ${ftime(r.arrivee)}</small>`, 'Pointer la sortie', r.id, true]));
     if(lst.length > 6) a.push(['histgo', `<b>${lst.length - 6}</b> ${plural(lst.length - 6, 'autre départ non pointé', 'autres départs non pointés')}`, 'Voir l’historique']);
+    if(lst.length > 1) a.push(['ignall', `Inutile de traiter ces <b>${lst.length >= 500 ? '500 ou plus' : lst.length}</b> départs non pointés (par exemple d’anciens pointages repris de la pointeuse) ?<br><small class="mut">Ils n’apparaîtront plus ici ; ils restent dans l’historique.</small>`, 'Tout ignorer']);
   }
   if(nd) a.push(['dmgo', `<b>${nd}</b> ${plural(nd, 'demande attend', 'demandes attendent')} votre réponse`, 'Voir les demandes']);
   if(!a.length) return '';
-  return `<div class="card ptal" id="ptAl"><h3 style="margin-top:0">À traiter</h3>${a.map(x => `<div class="rrow"><div class="rl">${x[1]}</div><div class="rr"><button class="pri" data-pt="${x[0]}"${x[3] != null ? ` data-id="${x[3]}"` : ''}>${x[2]}</button></div></div>`).join('')}</div>`;
+  return `<div class="card ptal" id="ptAl"><h3 style="margin-top:0">À traiter</h3>${a.map(x => `<div class="rrow"><div class="rl">${x[1]}</div><div class="rr"><button${x[0] === 'ignall' ? '' : ' class="pri"'} data-pt="${x[0]}"${x[3] != null ? ` data-id="${x[3]}"` : ''}>${x[2]}</button>${x[4] ? ` <button data-pt="ign" data-id="${x[3]}">Ignorer</button>` : ''}</div></div>`).join('')}</div>`;
 }
 function ptHsSum(){
   const d = $('#phD'), f = $('#phF'), el = $('#phSum'); if(!d || !f || !el) return;
@@ -3779,12 +3780,12 @@ async function ptHsSend(){
 function ptSession(r, mod, del, nm, showWho){
   const stale = !r.depart && (r.oublie || ptStale(r)), open = ptOpen(r) && !stale;
   const fin = r.depart ? ftime(r.depart) + (dayOf(r.depart) !== dayOf(r.arrivee) ? ' <small class="mut">(lendemain)</small>' : '') : open ? 'en cours' : '?';
-  const tags = (open ? ' <span class="tag t-ok">En cours</span>' : '') + (stale ? ' <span class="tag t-warn">Départ non pointé</span>' : '')
+  const tags = (open ? ' <span class="tag t-ok">En cours</span>' : '') + (stale ? ' <span class="tag t-warn">Départ non pointé</span>' : '') + (stale && mod && r.ignore_le ? ' <span class="tag t-gray">Ignoré dans « À traiter »</span>' : '')
     + (r.source === 'pointeuse' ? ' <span class="tag t-gray">Pointeuse</span>' : '')
     + ptAdminTags(r)
     + (r.source === 'manuel' && !r.arrivee_admin_le && !r.depart_admin_le ? ` <span class="tag t-gray">Saisi à la main${r.modifie_par_nom ? ' par ' + esc(r.modifie_par_nom) : ''}</span>` : '');
   return `<div class="rrow"><div class="rl">${showWho ? `<b>${esc(nm[r.user_id] || 'Ancien membre')}</b> · ` : ''}<span class="num">${ftime(r.arrivee)} → ${fin}</span>${stale ? '' : ` <span class="mut">(${fdur(ptMin(r))})</span>`}${tags}${r.note ? `<br><small class="mut">${esc(r.note)}</small>` : ''}${mod ? ptAdminWho(r) : ''}</div>
-    ${(mod || del) ? `<div class="acts">${mod && !r.depart ? `<button class="pri" data-pt="out" data-id="${r.id}">Pointer la sortie</button>` : ''}${mod ? `<button data-pt="edit" data-id="${r.id}">Modifier</button>` : ''}${del ? `<button class="danger" data-pt="del" data-id="${r.id}">Supprimer</button>` : ''}</div>` : ''}</div>`;
+    ${(mod || del) ? `<div class="acts">${mod && !r.depart ? `<button class="pri" data-pt="out" data-id="${r.id}">Pointer la sortie</button>` : ''}${mod && stale ? (r.ignore_le ? `<button data-pt="unign" data-id="${r.id}">Rétablir dans « À traiter »</button>` : `<button data-pt="ign" data-id="${r.id}">Ignorer</button>`) : ''}${mod ? `<button data-pt="edit" data-id="${r.id}">Modifier</button>` : ''}${del ? `<button class="danger" data-pt="del" data-id="${r.id}">Supprimer</button>` : ''}</div>` : ''}</div>`;
 }
 function presGroup(rows){
   const m = new Map();
@@ -3984,6 +3985,18 @@ async function ptAdminIn(arg){
   else toast('Entrée pointée à ' + ftime(dzOut(v.arr)) + ' : « ' + PTA_IN + ' ».');
   loadPointage();
 }
+async function ptIgnore(a, id){
+  const all = a === 'ignall', ids = all ? null : [Number(id)];
+  if(all){
+    const n = ptForgot().length;
+    if(!confirm(`Ignorer ${n >= 500 ? 'tous' : 'les ' + n} départs non pointés ?\n\nIls n’apparaîtront plus dans « À traiter ». Rien n’est effacé : ils restent dans l’historique, où vous pourrez les rétablir un par un.`)) return;
+  }
+  const {data, error} = await db.rpc('pointage_ignorer', {p_ids:ids, p_ignorer:a !== 'unign'});
+  if(error) toast(/pointage_ignorer/.test(error.message || '') ? 'Lancez d’abord l’étape 40 dans Supabase (fichier etape40_ignorer_oublis.txt).' : 'Enregistrement impossible : ' + error.message);
+  else if(!data.ok) toast(PERR[data.error] || 'Enregistrement refusé.');
+  else toast(a === 'unign' ? 'Rétabli dans « À traiter ».' : all ? `${data.n} ${plural(data.n, 'départ ignoré', 'départs ignorés')}. Ils restent visibles dans l’historique.` : 'Ignoré : il n’apparaît plus dans « À traiter » (visible dans l’historique).');
+  loadPointage();
+}
 async function ptAction(a, id){
   if(a === 'prev' || a === 'next'){PT.ym = ptShift(PT.ym, a === 'next' ? 1 : -1); return loadPointage()}
   if(a === 'who'){PT.who = id; drawPointage(); return window.scrollTo(0, document.body.scrollHeight)}
@@ -3991,6 +4004,7 @@ async function ptAction(a, id){
   if(a === 'dmgo'){sel.clear(); editId = null; tab = 'demandes'; window.scrollTo(0, 0); return render()}
   if(a === 'histgo'){PT.sub = 'hist'; drawPointage(); return window.scrollTo(0, 0)}
   if(a === 'out') return ptAdminOut(id);
+  if(a === 'ign' || a === 'unign' || a === 'ignall') return ptIgnore(a, id);
   if(a === 'in') return ptAdminIn(id);
   if(a === 'del'){
     const x = PT.month.find(r => String(r.id) === String(id)); if(!x) return loadPointage();
