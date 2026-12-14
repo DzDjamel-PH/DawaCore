@@ -7012,7 +7012,7 @@ function drawMyPay(){
     const f = PA.detail;
     box.innerHTML = `<div class="card"><div class="acts"><button data-mp="back">‹ Mes fiches</button><button data-mp="print" id="paPrint">Imprimer / PDF</button></div></div>${slipHtml(f, false)}`;
   }else{
-    box.innerHTML = PA.mine.length ? `<div class="card"><p class="mut" style="margin:.1rem 0 .5rem"><small>Vos fiches de paie publiées par l’administrateur.</small></p>${PA.mine.map(f => `<div class="rrow"><div class="rl"><b>${esc(ptYmLabel(String(f.mois).slice(0, 7)))}</b>${f.vue_le ? '' : ' <span class="tag t-info">Nouvelle</span>'}<br><small class="mut">Brut ${esc(fmoney(f.brut))}${Number(f.hs_minutes) ? ` · dont ${esc(fdur(f.hs_minutes))} supp.` : ''}</small></div>
+    box.innerHTML = PA.mine.length ? `<div class="card"><p class="mut" style="margin:.1rem 0 .5rem"><small>Vos fiches de paie publiées par l’administrateur.</small></p>${PA.mine.map(f => `<div class="rrow"><div class="rl"><b>${esc(ptYmLabel(String(f.mois).slice(0, 7)))}</b>${f.vue_le ? '' : ' <span class="tag t-info">Nouvelle</span>'}${Number(f.hs_minutes) ? `<br><small class="mut">dont ${esc(fdur(f.hs_minutes))} d’heures supplémentaires</small>` : ''}</div>
       <div class="rr"><b class="num">${fmoney(f.net)}</b><div class="acts"><button data-mp="open" data-id="${f.id}">Voir ma fiche</button></div></div></div>`).join('')}</div>`
       : '<div class="card mut">Aucune fiche de paie n’a encore été publiée pour vous.</div>';
   }
