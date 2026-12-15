@@ -1548,8 +1548,8 @@ const UI_LY = [['1', 'Pastilles', 'Tous les onglets en haut (l’ancienne dispos
   ['11', 'Mélange 3 + 5 + 8', 'Menu foncé, tuiles, colonne de droite'], ['12', 'Claire + comptoir', 'Barre claire ; gros boutons sur le poste comptoir']];
 const UI_PINS = [['auto', 'Automatique'], ['none', 'Aucun'], ['med', 'Cahier Médicaments'], ['para', 'Cahier Parapharmacie'], ['msg', 'Messagerie'], ['pres', 'Présents aujourd’hui'], ['notif', 'Notifications'], ['todo', 'À faire aujourd’hui']];
 const UI_PINT = {med:['💊', 'Médicaments', 'med'], para:['🧴', 'Parapharmacie', 'para'], msg:['💬', 'Messagerie', 'msg'], pres:['🟢', 'Présents aujourd’hui', 'pointage'], notif:['🔔', 'Notifications', null], todo:['✅', 'À faire aujourd’hui', 'accueil']};
-const NAVG = {med:'c', para:'c', histo:'c', achats:'c', psy:'c', surstock:'c', remises:'c', echanges:'c', msg:'e', pointage:'e', recap:'e', horaires:'e', hs:'e', demandes:'e', employes:'e', paie:'e', mapaie:'e', bordereaux:'g', cheques:'g', comptes:'g', droits:'g', popup:'g', param:'g'};
-const NAVI = {accueil:'🏠', med:'💊', para:'🧴', histo:'🔎', achats:'📋', psy:'🔒', surstock:'📦', remises:'🏷', echanges:'🔄', msg:'💬', pointage:'⏱', recap:'📊', horaires:'🗓', hs:'➕', demandes:'📝', employes:'👤', paie:'💶', mapaie:'💶', cheques:'🧾', bordereaux:'🏦', comptes:'👥', droits:'🔑', popup:'📢', param:'⚙'};
+const NAVG = {med:'c', para:'c', histo:'c', achats:'c', psy:'c', surstock:'c', remises:'c', echanges:'c', msg:'e', pointage:'e', recap:'e', horaires:'e', hs:'e', demandes:'e', employes:'e', paie:'e', mapaie:'e', bordereaux:'g', cheques:'g', comptes:'g', droits:'g', popup:'g', sauvegarde:'g', fichiers:'g', param:'g'};
+const NAVI = {accueil:'🏠', med:'💊', para:'🧴', histo:'🔎', achats:'📋', psy:'🔒', surstock:'📦', remises:'🏷', echanges:'🔄', msg:'💬', pointage:'⏱', recap:'📊', horaires:'🗓', hs:'➕', demandes:'📝', employes:'👤', paie:'💶', mapaie:'💶', cheques:'🧾', bordereaux:'🏦', comptes:'👥', droits:'🔑', popup:'📢', sauvegarde:'💾', fichiers:'🗂', param:'⚙'};
 let UIP = null, UIT = {timer:null, tabs:[]};
 function uiLoad(){
   let p = null; try{p = JSON.parse(localStorage.getItem('ph_ui_' + me.id) || 'null')}catch(_){}
@@ -1949,7 +1949,7 @@ document.addEventListener('input', e => {
 
 function render(){
   const v=can('commandes','voir');
-  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['bordereaux',bdLabel(),bdOn()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['param','Paramètres',true]].filter(t=>t[2]);
+  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['bordereaux',bdLabel(),bdOn()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['sauvegarde','Sauvegarde',can('sauvegarde','voir')&&!isPoste()],['fichiers','Fichiers',can('fichiers','voir')&&!isPoste()],['param','Paramètres',true]].filter(t=>t[2]);
   UIT.all=all;
   if(tab!=='profil' && !all.some(t=>t[0]===tab)) tab=all[0]?.[0];
   const tabs=navGroup(all);
@@ -1982,6 +1982,8 @@ function render(){
   else if(tab==='cheques') viewCheques();
   else if(tab==='param') viewParam();
   else if(tab==='popup') viewPopup();
+  else if(tab==='sauvegarde') viewSauvegarde();
+  else if(tab==='fichiers') viewFichiers();
   else $('#view').innerHTML='<div class="card">Aucun volet n’est encore accessible avec votre compte. Demandez au propriétaire de vous accorder des droits.</div>';
   subnavEnsure();
 }
@@ -2037,7 +2039,7 @@ async function loadList(){
       +(val?(done?`<button data-a="sup" data-id="${r.id}">Fournisseur</button><button data-a="undo" data-id="${r.id}">Annuler</button>`:`<button class="pri" data-a="ord" data-id="${r.id}">Commandé</button>`):'');
     return `<${tag} class="card line${sel.has(r.id)?' sel':''}${done?' done':''}${ug?' urg':''}" style="border-left:6px solid ${c.col}">
     ${pick?`<input type="checkbox" class="pick" data-id="${r.id}"${sel.has(r.id)?' checked':''} aria-label="Sélectionner ${esc(r.produit)}">`:''}
-    <div class="grow">${ug?`<span class="tag urgt">📌 URGENT · ${r.urgent_qte}</span> `:''}<b>${esc(r.produit)}</b>${r.quantite?` × ${r.quantite}`:''}${ug&&r.urgent_par?`<br><small class="t-bad">Épinglé par ${esc(r.urgent_par)} ${r.urgent_le?fdate(r.urgent_le):''}</small>`:''}${ug&&r.urgent_note?`<br><small class="t-bad"><b>📝 ${esc(r.urgent_note)}</b></small>`:''}<br>
+    <div class="grow">${ug?`<span class="tag urgt">📌 URGENT · ${r.urgent_qte}</span> `:''}<b>${esc(r.produit)}</b>${r.quantite?` × <b style="color:var(--ok)">${r.quantite}</b>`:''}${ug&&r.urgent_par?`<br><small class="t-bad">Épinglé par ${esc(r.urgent_par)} ${r.urgent_le?fdate(r.urgent_le):''}</small>`:''}${ug&&r.urgent_note?`<br><small class="t-bad"><b>📝 ${esc(r.urgent_note)}</b></small>`:''}<br>
     <small class="mut">Écrit par ${esc(r.auteur_nom||'inconnu')} le ${fdate(r.created_at)}</small>${done&&r.fournisseur_id&&nomF(r.fournisseur_id)?`<br><small>Fournisseur : <b>${esc(nomF(r.fournisseur_id))}</b></small>`:''}${r.modifie_par&&!done?`<br><small class="mut">Modifié par ${esc(r.modifie_par)} le ${fdate(r.updated_at)}</small>`:''}${r.note?`<br><small>${esc(r.note)}</small>`:''}</div>
     ${badge||btns?`<div class="side">${badge}${btns?`<span class="btns">${btns}</span>`:''}</div>`:''}
   </${tag}>`}).join('');
@@ -4693,6 +4695,13 @@ const RERR = {
   forfait_invalide:'Taux forfaitaire invalide.'};
 const HSTAT = {en_attente:['En attente', 't-warn'], validee:['Validée', 't-ok'], refusee:['Refusée', 't-bad']};
 const fmoney = n => Number(n).toLocaleString('fr-FR', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' DA';
+function fsize(n){
+  n = Number(n) || 0;
+  if(n < 1024) return n + ' o';
+  if(n < 1048576) return (n / 1024).toFixed(1).replace('.', ',') + ' Ko';
+  if(n < 1073741824) return (n / 1048576).toFixed(1).replace('.', ',') + ' Mo';
+  return (n / 1073741824).toFixed(2).replace('.', ',') + ' Go';
+}
 const fcoef = c => '×' + String(Number(c)).replace('.', ',');
 const hsDay = j => cap(new Date(j + 'T00:00:00Z').toLocaleDateString('fr-FR', {weekday:'short', day:'numeric', month:'short', timeZone:'UTC'}));
 const hsMgr = () => can('heures_supp', 'valider') || can('heures_supp', 'modifier');
@@ -8519,6 +8528,133 @@ function cqImportDialog(name, rows, bid){
     };
   };
   draw();
+}
+
+/* ---- Sauvegarde et Fichiers (étape 42) ---- */
+const FIERR = {pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', nom_invalide:'Nom de fichier invalide.'};
+
+/* -- Sauvegarde -- */
+let SV = {hist:null, loading:false};
+function viewSauvegarde(){
+  $('#view').innerHTML = '<h2>Sauvegarde de DawaCore</h2><div id="svbox"><div class="card mut">Chargement…</div></div>';
+  svLoad();
+}
+async function svLoad(){
+  const {data, error} = await db.rpc('sauvegarde_historique_liste');
+  if(error || !data || !data.ok){
+    if($('#svbox')) $('#svbox').innerHTML = `<div class="card t-bad">${error ? 'Chargement impossible : ' + error.message : (FIERR[data && data.error] || 'Action refusée.')}</div>`;
+    return;
+  }
+  SV.hist = data.items;
+  svDraw();
+}
+function svDraw(){
+  const box = $('#svbox'); if(!box) return;
+  const owner = me.role === 'owner';
+  box.innerHTML = `<div class="card">
+    <p>Créez un fichier Excel avec toutes les données de DawaCore, à garder de votre côté (PC, clé USB…) en plus de ce qui est déjà sur le serveur.</p>
+    ${!owner ? '<p class="mut"><small>Votre sauvegarde ne contiendra pas les chèques, la paie, ni les bordereaux CNAS (réservés au titulaire).</small></p>' : ''}
+    <div class="row"><button class="pri" id="svGo"${SV.loading ? ' disabled' : ''}>${SV.loading ? 'Préparation…' : 'Télécharger une sauvegarde'}</button></div>
+  </div>
+  <h3>Historique</h3>
+  ${SV.hist && SV.hist.length ? SV.hist.map(svRow).join('') : '<div class="card mut">Aucune sauvegarde pour le moment.</div>'}`;
+  const b = $('#svGo'); if(b) b.onclick = svCreer;
+}
+function svRow(h){
+  return `<div class="card"><b>${fday(h.cree_le.slice(0, 10))} ${ftime(h.cree_le)}</b><br>
+  <small class="mut">Par ${esc(h.cree_par_nom || '?')} · ${h.nb_tables} tableaux · ${h.nb_lignes} lignes${h.complete ? '' : ' · <span class="t-warn">partielle (hors chèques/paie/bordereaux)</span>'}</small></div>`;
+}
+async function svCreer(){
+  SV.loading = true; svDraw();
+  const {data, error} = await db.rpc('sauvegarde_creer');
+  SV.loading = false;
+  if(error || !data || !data.ok){svDraw(); return toast(error ? 'Sauvegarde impossible : ' + error.message : (FIERR[data && data.error] || 'Action refusée.'))}
+  const d = data.donnees, noms = Object.keys(d).sort(), fname = 'dawacore_sauvegarde_' + todayDZ() + '.xlsx';
+  let X = null; try{X = await achXlsx()}catch(_){}
+  if(X){
+    const wb = X.utils.book_new();
+    noms.forEach(n => {
+      const rows = d[n] || [];
+      const ws = rows.length ? X.utils.json_to_sheet(rows) : X.utils.aoa_to_sheet([['(vide)']]);
+      X.utils.book_append_sheet(wb, ws, n.slice(0, 31));
+    });
+    X.writeFile(wb, fname);
+  } else {
+    puDownload('dawacore_sauvegarde_' + todayDZ() + '.json', JSON.stringify(d));
+    toast('Excel indisponible : export au format texte (JSON).');
+  }
+  toast(`Sauvegarde créée (${data.nb_tables} tableaux, ${data.nb_lignes} lignes).`);
+  svLoad();
+}
+
+/* -- Fichiers -- */
+let FI = {items:[], espace:0};
+function viewFichiers(){
+  $('#view').innerHTML = '<h2>Fichiers</h2><div id="fibox"><div class="card mut">Chargement…</div></div>';
+  fiLoad();
+}
+async function fiLoad(){
+  const {data, error} = await db.rpc('fichiers_liste');
+  if(error || !data || !data.ok){
+    if($('#fibox')) $('#fibox').innerHTML = `<div class="card t-bad">${error ? 'Chargement impossible : ' + error.message : (FIERR[data && data.error] || 'Action refusée.')}</div>`;
+    return;
+  }
+  FI.items = data.items; FI.espace = data.espace_octets;
+  fiDraw();
+}
+function fiDraw(){
+  const box = $('#fibox'); if(!box) return;
+  box.innerHTML = `<div class="card"><b>${fsize(FI.espace)}</b> utilisés sur ${FI.items.length} ${plural(FI.items.length, 'fichier', 'fichiers')}.<br>
+    <small class="mut">L’espace disponible restant dépend de votre offre Supabase : consultez-le sur votre tableau de bord Supabase (Project Settings → Usage).</small></div>
+  ${can('fichiers', 'ajouter') ? '<div class="card"><button class="pri" id="fiAdd">Déposer un fichier</button><br><small class="mut">Excel, PDF, images et autres documents (20 Mo maximum par fichier).</small></div>' : ''}
+  ${FI.items.length ? FI.items.map(fiRow).join('') : '<div class="card mut">Aucun fichier.</div>'}`;
+  box.onclick = fiClick;
+  const b = $('#fiAdd'); if(b) b.onclick = fiAjouter;
+}
+function fiRow(f){
+  const del = can('fichiers', 'supprimer');
+  return `<div class="card"><div class="item"><div class="grow">
+    <b>${esc(f.nom)}</b><br>
+    <small class="mut">${fsize(f.taille)} · ${esc(f.type_mime || '')} · déposé le ${fday(f.created_at.slice(0, 10))}${f.depose_par_nom ? ' par ' + esc(f.depose_par_nom) : ''}</small>
+    ${f.categorie === 'cheque_photo' ? '<br><small class="mut">Photo de chèque (gérée depuis l’onglet Chèques)</small>' : ''}
+    </div><div class="acts">
+    ${f.categorie === 'document' ? `<button data-fi="dl" data-id="${f.id}">Télécharger</button>` : ''}
+    ${del ? `<button class="danger" data-fi="del" data-id="${f.id}">Supprimer</button>` : ''}
+    </div></div></div>`;
+}
+function fiAjouter(){
+  const inp = document.createElement('input'); inp.type = 'file';
+  inp.onchange = async () => {
+    const file = inp.files && inp.files[0]; if(!file) return;
+    if(file.size > 20 * 1024 * 1024) return toast('Fichier trop volumineux (20 Mo maximum).');
+    const ext = (file.name.match(/\.[^.\/]+$/) || [''])[0].slice(0, 12).toLowerCase();
+    const path = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + ext;
+    toast('Envoi en cours…');
+    const up = await db.storage.from('documents').upload(path, file, {contentType:file.type || 'application/octet-stream', upsert:false});
+    if(up.error) return toast('Envoi impossible : ' + up.error.message);
+    await db.rpc('fichiers_nom', {p_chemin:path, p_nom:file.name.slice(0, 200)});
+    toast('Fichier déposé.'); fiLoad();
+  };
+  inp.click();
+}
+async function fiClick(e){
+  const b = e.target.closest('[data-fi]'); if(!b) return;
+  const a = b.dataset.fi, id = Number(b.dataset.id), f = FI.items.find(x => x.id === id); if(!f) return;
+  if(a === 'dl'){
+    const {data, error} = await db.storage.from(f.bucket).createSignedUrl(f.chemin, 120);
+    if(error || !data) return toast('Fichier introuvable.');
+    const a2 = document.createElement('a'); a2.href = data.signedUrl; a2.download = f.nom; a2.target = '_blank';
+    document.body.appendChild(a2); a2.click(); a2.remove();
+    return;
+  }
+  if(a === 'del'){
+    let msg = `Supprimer « ${f.nom} » ?`;
+    if(f.cheque_lie) msg = `Cette photo appartient au chèque de ${f.cheque_beneficiaire} (${fmoney(f.cheque_montant)}, ${fday(f.cheque_date)}).\nLa supprimer retirera la photo de ce chèque.\n\nSupprimer quand même ?`;
+    if(!confirm(msg)) return;
+    const {error} = await db.storage.from(f.bucket).remove([f.chemin]);
+    if(error) return toast('Suppression impossible : ' + error.message);
+    toast('Fichier supprimé.'); fiLoad();
+  }
 }
 
 setMode('in'); start();
