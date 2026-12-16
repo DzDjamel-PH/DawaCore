@@ -1090,7 +1090,8 @@ const STERR = {
   ligne_commandee:'Ce produit est déjà commandé : seul le propriétaire ou l’adjoint peut le modifier.',
   introuvable:'Cette ligne n’existe plus.',
   donnees_invalides:'Données invalides : vérifiez les informations saisies.',
-  fournisseur_inconnu:'Ce fournisseur n’existe plus ou est archivé. Choisissez-en un autre.'
+  fournisseur_inconnu:'Ce fournisseur n’existe plus ou est archivé. Choisissez-en un autre.',
+  trop_essais:'Trop d’essais avec un code PIN incorrect sur ce poste : réessayez dans 10 minutes.'
 };
 function closePin(){$('#pinov').hidden=true;$('#app').inert=false}
 // Affiche la fenêtre PIN ; renvoie le code saisi (2 à 4 chiffres) ou null si annulé.
@@ -2397,7 +2398,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 43 (encaissement des bordereaux)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 44 (audit de sécurité)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
