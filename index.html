@@ -1980,7 +1980,10 @@ async function bdAction(a, el){
 }
 document.addEventListener('click', e => {const b = e.target.closest && e.target.closest('[data-bd]'); if(b && tab === 'bordereaux') bdAction(b.dataset.bd, b)});
 /* ---- Comptes bancaires pour bordereaux Chifa (étape 43, propriétaire seulement) ---- */
-let CB = {comptes:[], edit:null};
+let CB = {comptes:[], edit:null, releveFor:null, releveDebut:null, releveFin:null, releveData:null, releveErr:null, mvOpen:null, paieMois:null};
+const CB_TYPES_SUGGESTIONS = ['Virement paie', 'Frais bancaires', 'Frais comptable', 'Cotisation CNAS', 'Cotisation CASNOS', 'G50', 'Impôts'];
+const CB_TYPE_LABELS = {bordereau_cnas:'Bordereau CNAS', versement_tpe:'TPE (recettes du jour)', versement_bancaire:'Versement espèces'};
+const CBERR = {pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', introuvable:'Ce compte ou ce mouvement n’existe plus.', type_invalide:'Indiquez un type de mouvement (60 caractères max).', sens_invalide:'Sens de mouvement invalide.', montant_invalide:'Montant invalide.', date_invalide:'Date invalide.', compte_invalide:'Compte bancaire invalide ou archivé.'};
 async function viewComptesBancaires(){
   const box = $('#prmcb'); if(!box || !bdOn()) return;
   box.innerHTML = '<div class="card mut">Chargement…</div>';
@@ -1999,21 +2002,78 @@ function cbForm(c){
     <div class="row"><button type="button" class="pri" data-cb="${c ? 'maj:' + c.id : 'ajouter'}">Enregistrer</button><button type="button" data-cb="fermer-form">Annuler</button></div>
   </div>`;
 }
+function cbMvForm(c){
+  if(!CB.paieMois) CB.paieMois = todayDZ().slice(0, 7);
+  return `<div class="card">
+    <div class="row">
+      <label style="flex:1 1 11rem">Type<input id="cbMvType" list="cbMvTypes" maxlength="60" placeholder="Ex. Frais bancaires">
+      <datalist id="cbMvTypes">${CB_TYPES_SUGGESTIONS.map(t => `<option value="${esc(t)}">`).join('')}</datalist></label>
+      <label style="flex:1 1 7rem">Sens<select id="cbMvSens"><option value="sortie">Sortie</option><option value="entree">Entrée</option></select></label>
+    </div>
+    <div class="row">
+      <label style="flex:1 1 9rem">Montant<input id="cbMvMontant" type="number" min="0.01" step="0.01" inputmode="decimal"></label>
+      <label style="flex:1 1 9rem">Date<input type="date" id="cbMvDate" value="${todayDZ()}" max="${todayDZ()}"></label>
+    </div>
+    <label>Note (facultatif)<input id="cbMvNote" maxlength="300"></label>
+    <div class="row" style="align-items:center">
+      <label style="flex:1 1 9rem">Mois concerné (virement paie)<input type="month" id="cbPaieMois" value="${CB.paieMois}" max="${todayDZ().slice(0, 7)}"></label>
+      <button type="button" data-cb="paie-proposer:${c.id}">Proposer le montant depuis Fiches de paie</button>
+    </div>
+    <button type="button" class="pri" data-cb="mv-ajouter:${c.id}">Enregistrer le mouvement</button>
+  </div>`;
+}
+function cbReleveHtml(c){
+  if(CB.releveFor !== c.id) return '';
+  if(!CB.releveDebut){const t = todayDZ(); CB.releveFin = t; CB.releveDebut = addDays(t, -90)}
+  const rows = (CB.releveData && CB.releveData.mouvements) || [];
+  return `<div class="card" style="margin-top:.4rem">
+    <div class="row">
+      <label style="flex:1 1 9rem">Du<input type="date" id="cbRelDebut" data-cid="${c.id}" value="${CB.releveDebut}" max="${todayDZ()}"></label>
+      <label style="flex:1 1 9rem">Au<input type="date" id="cbRelFin" data-cid="${c.id}" value="${CB.releveFin}" max="${todayDZ()}"></label>
+    </div>
+    ${CB.releveErr ? `<p class="t-bad">${esc(CB.releveErr)}</p>` : ''}
+    ${rows.length ? rows.map(m => `<div class="rrow"><div class="rl"><b>${esc(CB_TYPE_LABELS[m.type] || m.type)}</b> · ${m.sens === 'entree' ? 'Entrée' : 'Sortie'}${m.note ? `<br><small class="mut">${esc(m.note)}</small>` : ''}<br><small class="mut">${fday(m.date)}</small></div>
+      <div class="rr"><b class="num">${m.sens === 'sortie' ? '-' : ''}${fmoney(m.montant)}</b>
+      ${m.source === 'manuel' ? `<button type="button" data-cb="mv-suppr:${m.mouvement_id}">Supprimer</button>` : ''}</div></div>`).join('')
+      : '<p class="mut">Aucun mouvement sur cette période.</p>'}
+    <div class="row" style="margin-top:.4rem"><button type="button" data-cb="${CB.mvOpen === c.id ? 'mvfermer' : 'mvouvrir:' + c.id}">${CB.mvOpen === c.id ? 'Annuler' : '+ Ajouter un mouvement'}</button></div>
+    ${CB.mvOpen === c.id ? cbMvForm(c) : ''}
+  </div>`;
+}
 function cbDraw(){
   const box = $('#prmcb'); if(!box) return;
-  box.innerHTML = `<div class="card"><h2>Comptes bancaires pour bordereaux Chifa</h2>
-    <small class="mut">Ces comptes servent à enregistrer, bordereau par bordereau, dans quel compte l’argent viré par la CNAS a été encaissé.</small></div>`
+  box.innerHTML = `<div class="card"><h2>Comptes bancaires</h2>
+    <small class="mut">Ces comptes servent à encaisser les bordereaux CNAS, à recevoir les versements d’espèces et le TPE des recettes journalières, et à suivre vos autres mouvements (virement de la paie, frais, cotisations…).</small></div>`
     + (CB.comptes.length ? CB.comptes.map(c => `<div class="card">
-        <div class="item"><span>${esc(c.nom)}${c.actif ? '' : ' <small class="mut">(archivé)</small>'}</span>
+        <div class="item"><span>${esc(c.nom)}${c.actif ? '' : ' <small class="mut">(archivé)</small>'}${c.tpe_defaut ? ' <span class="tag t-ok">Compte TPE par défaut</span>' : ''}</span>
           <span><b>${fmoney(c.solde)}</b></span></div>
-        <div class="row"><button type="button" data-cb="editer:${c.id}">Modifier</button>
-          <button type="button" data-cb="${c.actif ? 'archiver' : 'desarchiver'}:${c.id}">${c.actif ? 'Archiver' : 'Réactiver'}</button></div>
+        <div class="row">
+          <button type="button" data-cb="editer:${c.id}">Modifier</button>
+          <button type="button" data-cb="${c.actif ? 'archiver' : 'desarchiver'}:${c.id}">${c.actif ? 'Archiver' : 'Réactiver'}</button>
+          <button type="button" data-cb="${c.tpe_defaut ? 'tpe-retirer' : 'tpe-definir:' + c.id}">${c.tpe_defaut ? 'Retirer le statut TPE' : 'Définir comme compte TPE'}</button>
+          <button type="button" data-cb="${CB.releveFor === c.id ? 'rel-fermer' : 'rel-ouvrir:' + c.id}">${CB.releveFor === c.id ? 'Masquer le relevé' : 'Voir le relevé'}</button>
+        </div>
         ${CB.edit === c.id ? cbForm(c) : ''}
+        ${cbReleveHtml(c)}
       </div>`).join('') : '<div class="card mut">Aucun compte bancaire pour le moment.</div>')
     + (CB.edit === 'new' ? cbForm(null) : '<div class="card"><button type="button" data-cb="nouveau">+ Ajouter un compte bancaire</button></div>');
+  box.onchange = cbChange;
+}
+async function cbLoadReleve(id){
+  CB.releveErr = null; CB.releveData = null; cbDraw();
+  const {data, error} = await db.rpc('compte_releve', {p_compte_id:id, p_debut:CB.releveDebut, p_fin:CB.releveFin});
+  if(CB.releveFor !== id) return;
+  if(error || !data || !data.ok) CB.releveErr = error ? bdErr(error) : (CBERR[data && data.error] || 'Lecture impossible.');
+  else CB.releveData = data;
+  cbDraw();
+}
+function cbChange(e){
+  if(e.target.id === 'cbRelDebut'){CB.releveDebut = e.target.value; return cbLoadReleve(Number(e.target.dataset.cid))}
+  if(e.target.id === 'cbRelFin'){CB.releveFin = e.target.value; return cbLoadReleve(Number(e.target.dataset.cid))}
+  if(e.target.id === 'cbPaieMois'){CB.paieMois = e.target.value; return}
 }
 async function cbAction(raw){
-  const i = raw.indexOf(':'), a = i === -1 ? raw : raw.slice(0, i), id = i === -1 ? null : Number(raw.slice(i + 1));
+  const i = raw.indexOf(':'), a = i === -1 ? raw : raw.slice(0, i), idStr = i === -1 ? null : raw.slice(i + 1), id = idStr !== null ? Number(idStr) : null;
   if(a === 'nouveau'){CB.edit = 'new'; return cbDraw()}
   if(a === 'editer'){CB.edit = id; return cbDraw()}
   if(a === 'fermer-form'){CB.edit = null; return cbDraw()}
@@ -2033,6 +2093,47 @@ async function cbAction(raw){
     CB.edit = null; toast('Compte enregistré.');
     await viewComptesBancaires();
     if(BD.loaded) bdLoad();
+    return;
+  }
+  if(a === 'tpe-definir' || a === 'tpe-retirer'){
+    const {data, error} = await db.rpc('comptes_bancaires_definir_tpe', {p_compte_id: a === 'tpe-retirer' ? null : id});
+    if(error || !data || !data.ok) return toast(error ? bdErr(error) : (CBERR[data && data.error] || 'Action impossible.'));
+    toast('Compte TPE mis à jour.');
+    return viewComptesBancaires();
+  }
+  if(a === 'rel-ouvrir'){CB.releveFor = id; CB.releveData = null; CB.releveErr = null; cbDraw(); return cbLoadReleve(id)}
+  if(a === 'rel-fermer'){CB.releveFor = null; CB.mvOpen = null; return cbDraw()}
+  if(a === 'mvouvrir'){CB.mvOpen = id; return cbDraw()}
+  if(a === 'mvfermer'){CB.mvOpen = null; return cbDraw()}
+  if(a === 'paie-proposer'){
+    const moisEl = $('#cbPaieMois'), mois = (moisEl ? moisEl.value : CB.paieMois) + '-01';
+    const {data, error} = await db.rpc('paie_total_net_mois', {p_mois:mois});
+    if(error || !data || !data.ok) return toast(error ? bdErr(error) : (CBERR[data && data.error] || 'Lecture impossible.'));
+    const typeEl = $('#cbMvType'), sensEl = $('#cbMvSens'), montantEl = $('#cbMvMontant');
+    if(typeEl) typeEl.value = 'Virement paie';
+    if(sensEl) sensEl.value = 'sortie';
+    if(montantEl) montantEl.value = data.total_net;
+    toast(data.nb_fiches > 0 ? `Montant proposé depuis ${data.nb_fiches} fiche(s) publiée(s).` : 'Aucune fiche de paie publiée pour ce mois.');
+    return;
+  }
+  if(a === 'mv-ajouter'){
+    const typeEl = $('#cbMvType'), sensEl = $('#cbMvSens'), montantEl = $('#cbMvMontant'), dateEl = $('#cbMvDate'), noteEl = $('#cbMvNote');
+    const type = typeEl ? typeEl.value.trim() : '', sens = sensEl ? sensEl.value : 'sortie', montant = Number(montantEl ? montantEl.value : 0), date = dateEl ? dateEl.value : '', note = noteEl ? noteEl.value : '';
+    if(!type) return toast('Indiquez un type de mouvement.');
+    const {data, error} = await db.rpc('compte_mouvement_creer', {p_compte_id:id, p_type:type, p_sens:sens, p_montant:montant, p_date:date, p_note:note || null});
+    if(error || !data || !data.ok) return toast(error ? bdErr(error) : (CBERR[data && data.error] || 'Action impossible.'));
+    toast('Mouvement enregistré.');
+    CB.mvOpen = null;
+    await viewComptesBancaires();
+    return cbLoadReleve(id);
+  }
+  if(a === 'mv-suppr'){
+    if(!confirm('Supprimer ce mouvement ?')) return;
+    const {data, error} = await db.rpc('compte_mouvement_supprimer', {p_id:id});
+    if(error || !data || !data.ok) return toast(error ? bdErr(error) : (CBERR[data && data.error] || 'Action impossible.'));
+    toast('Mouvement supprimé.');
+    await viewComptesBancaires();
+    return cbLoadReleve(CB.releveFor);
   }
 }
 document.addEventListener('click', e => {const b = e.target.closest && e.target.closest('[data-cb]'); if(b) cbAction(b.dataset.cb)});
@@ -2401,7 +2502,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 49 (inventaire psychotropes à la demande)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 50 (suppression journée + comptes bancaires étendus)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -8651,9 +8752,10 @@ function cqImportDialog(name, rows, bid){
 /* ---- Journal de caisse (étape 45) ---- */
 const caisseOn = () => CFG.caisse;
 const cxC = a => can('caisse', a);
-const CX_MOTIFS = {achat_client:'Achat client (assurance)', achat_grossiste:'Achat grossiste', achat_pharmacie:'Achat pour la pharmacie', acompte_employe:'Acompte employé', autre:'Autre'};
-const CXERR = {pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', date_invalide:'Date invalide : pas dans le futur, pas trop ancienne.', donnees_invalides:'Montant invalide.', nom_requis:'Précisez le nom de l’employé pour un acompte.', precision_requise:'Précisez le motif pour « Autre ».', grossiste_requis:'Indiquez le nom du grossiste.', introuvable:'Cette ligne n’existe plus.'};
-let CX = {sub:'recettes', jour:null, recette:null, sorties:[], loaded:false, editId:null, depDebut:null, depFin:null, depenses:[], depLoaded:false, editPaiement:null, recapMois:null, recapData:[], recapLoaded:false, erreur:null};
+const CX_MOTIFS = {achat_client:'Achat client (assurance)', achat_grossiste:'Achat grossiste', achat_pharmacie:'Achat pour la pharmacie', acompte_employe:'Acompte employé', autre:'Autre', versement_bancaire:'Versement vers un compte bancaire'};
+const CX_MOTIFS_SAISIE = Object.fromEntries(Object.entries(CX_MOTIFS).filter(([k]) => k !== 'versement_bancaire'));
+const CXERR = {pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', date_invalide:'Date invalide : pas dans le futur, pas trop ancienne.', donnees_invalides:'Montant invalide.', nom_requis:'Précisez le nom de l’employé pour un acompte.', precision_requise:'Précisez le motif pour « Autre ».', grossiste_requis:'Indiquez le nom du grossiste.', introuvable:'Cette ligne n’existe plus.', compte_invalide:'Choisissez un compte bancaire valide.'};
+let CX = {sub:'recettes', jour:null, recette:null, sorties:[], loaded:false, editId:null, depDebut:null, depFin:null, depenses:[], depLoaded:false, editPaiement:null, recapMois:null, recapData:[], recapLoaded:false, erreur:null, comptes:null, vbJour:null};
 function viewCaisse(){
   if(!CX.jour) CX.jour = todayDZ();
   if(!CX.depFin){const t = todayDZ(); CX.depFin = t; CX.depDebut = addDays(t, -30)}
@@ -8691,6 +8793,11 @@ async function cxLoadDep(){
   if(error) CX.erreur = error.message;
   else CX.erreur = null;
   CX.depenses = (!error && Array.isArray(data)) ? data : []; CX.depLoaded = !error;
+  if(me && me.role === 'owner' && !CX.comptes){
+    const cb = await db.rpc('comptes_bancaires_liste');
+    if(tab !== 'caisse') return;
+    CX.comptes = (cb.data && cb.data.ok) ? cb.data.comptes.filter(c => c.actif) : [];
+  }
   cxDraw();
 }
 function cxDraw(){
@@ -8725,13 +8832,17 @@ function cxJourHtml(){
     <div class="item"><span>Espèces trouvées en caisse</span><b class="num">${fmoney(especes)}</b></div>
     <div class="item"><span>Total des sorties en espèces</span><b class="num">${fmoney(totSorties)}</b></div>
     <div class="item"><span>Reçu par TPE (carte)</span><b class="num">${fmoney(tpe)}</b></div>
-    <div class="item"><span><b>Total général de la journée</b></span><b class="num">${fmoney(totGeneral)}</b></div></div>`;
+    <div class="item"><span><b>Total général de la journée</b></span><b class="num">${fmoney(totGeneral)}</b></div></div>`
+    + (peut.s && r ? `<div class="card"><button type="button" data-cx="suppr-jour">Supprimer cette journée</button>
+       <br><small class="mut">Supprime les recettes, les sorties et les paiements grossistes de cette journée. Définitif.</small></div>` : '');
 }
 function cxSortieRow(s, peut){
   const label = CX_MOTIFS[s.motif] || s.motif;
-  return `<div class="rrow"><div class="rl"><b>${esc(label)}</b>${s.beneficiaire ? ' · ' + esc(s.beneficiaire) : ''}${s.note ? `<br><small class="mut">${esc(s.note)}</small>` : ''}<br><small class="mut">Saisi par ${esc(s.auteur_nom || '')}</small></div>
+  const vb = s.motif === 'versement_bancaire';
+  const compteNom = vb && CX.comptes ? (CX.comptes.find(c => c.id === s.compte_id) || {}).nom : null;
+  return `<div class="rrow"><div class="rl"><b>${esc(label)}</b>${compteNom ? ' · ' + esc(compteNom) : ''}${s.beneficiaire ? ' · ' + esc(s.beneficiaire) : ''}${s.note ? `<br><small class="mut">${esc(s.note)}</small>` : ''}<br><small class="mut">Saisi par ${esc(s.auteur_nom || '')}</small></div>
     <div class="rr"><b class="num">${fmoney(s.montant)}</b>
-    ${peut.m ? `<button type="button" data-cx="sortie-edit" data-id="${s.id}">Modifier</button>` : ''}
+    ${(peut.m && !vb) ? `<button type="button" data-cx="sortie-edit" data-id="${s.id}">Modifier</button>` : ''}
     ${peut.s ? `<button type="button" data-cx="sortie-del" data-id="${s.id}">Supprimer</button>` : ''}</div></div>`;
 }
 function cxSortieForm(){
@@ -8740,7 +8851,7 @@ function cxSortieForm(){
   return `<form id="cxSorForm" class="card" style="margin-top:.6rem"><h4 style="margin:0 0 .4rem">${e ? 'Modifier la sortie' : 'Ajouter une sortie'}</h4>
     <div class="row">
     <label style="flex:1 1 9rem">Montant<input id="cxSMontant" type="number" min="0.01" step="0.01" inputmode="decimal" value="${e ? e.montant : ''}" required></label>
-    <label style="flex:1 1 11rem">Motif<select id="cxSMotif">${Object.entries(CX_MOTIFS).map(([k, l]) => `<option value="${k}"${motif === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
+    <label style="flex:1 1 11rem">Motif<select id="cxSMotif">${Object.entries(CX_MOTIFS_SAISIE).map(([k, l]) => `<option value="${k}"${motif === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
     <label>Bénéficiaire / nom<input id="cxSBenef" maxlength="120" value="${esc(e && e.beneficiaire || '')}">
     <small class="mut">Obligatoire pour « Acompte employé » (nom de l’employé). Utile aussi pour noter le nom du grossiste.</small></label>
     <label>Note<input id="cxSNote" maxlength="300" value="${esc(e && e.note || '')}">
@@ -8751,12 +8862,13 @@ function cxRecapHtml(){
   const rows = CX.recapData || [];
   const totE = rows.reduce((s, x) => s + Number(x.especes), 0), totT = rows.reduce((s, x) => s + Number(x.tpe), 0);
   const totS = rows.reduce((s, x) => s + Number(x.total_sorties), 0), totG = rows.reduce((s, x) => s + Number(x.total_general), 0);
+  const peutS = cxC('supprimer');
   return `<div class="card"><label>Mois<input type="month" id="cxMois" value="${CX.recapMois}" max="${todayDZ().slice(0, 7)}"></label></div>
     <div class="card"><h3 style="margin-top:0">Récapitulatif du mois</h3>
     <p class="mut">Tous les jours du mois où des recettes ont été saisies, sans avoir à ouvrir chaque journée.</p>
     ${rows.length ? rows.map(r => `<div class="rrow"><div class="rl"><b>${fday(r.jour)}</b><br>
       <small class="mut">Espèces trouvées ${fmoney(r.especes)} · Sorties ${fmoney(r.total_sorties)} · TPE ${fmoney(r.tpe)}</small></div>
-      <div class="rr"><b class="num">${fmoney(r.total_general)}</b></div></div>`).join('') : '<p class="mut">Aucune recette enregistrée ce mois-ci.</p>'}
+      <div class="rr"><b class="num">${fmoney(r.total_general)}</b>${peutS ? `<br><button type="button" data-cx="suppr-recap" data-jour="${r.jour}">Supprimer</button>` : ''}</div></div>`).join('') : '<p class="mut">Aucune recette enregistrée ce mois-ci.</p>'}
     ${rows.length ? `<div class="item" style="margin-top:.6rem"><span>Espèces trouvées (total)</span><b class="num">${fmoney(totE)}</b></div>
     <div class="item"><span>Sorties (total)</span><b class="num">${fmoney(totS)}</b></div>
     <div class="item"><span>TPE (total)</span><b class="num">${fmoney(totT)}</b></div>
@@ -8772,7 +8884,20 @@ function cxDepHtml(){
     <p class="mut">Reprend automatiquement toutes les sorties d’espèces du journal des recettes (achats, acomptes employés, autres…), et vos paiements directs à d’autres grossistes — sans avoir à ouvrir chaque journée.</p>
     ${CX.depenses.length ? CX.depenses.map(d => cxDepRow(d, peut)).join('') : '<p class="mut">Aucune dépense sur cette période.</p>'}
     <div class="item" style="margin-top:.6rem"><span><b>Total de la période</b></span><b class="num">${fmoney(totTout)}</b></div></div>
-    ${peut.a ? cxPaiementForm() : ''}`;
+    ${peut.a ? cxPaiementForm() : ''}
+    ${(me && me.role === 'owner') ? cxVersementForm() : ''}`;
+}
+function cxVersementForm(){
+  const comptes = (CX.comptes || []).filter(c => c.actif);
+  if(!CX.vbJour) CX.vbJour = todayDZ();
+  return `<form id="cxVbForm" class="card"><h4 style="margin:0 0 .4rem">Verser des espèces vers un compte bancaire</h4>
+    ${comptes.length ? `<div class="row">
+    <label style="flex:1 1 9rem">Date<input type="date" id="cxVbJour" value="${CX.vbJour}" max="${todayDZ()}"></label>
+    <label style="flex:1 1 9rem">Montant<input id="cxVbMontant" type="number" min="0.01" step="0.01" inputmode="decimal" required></label></div>
+    <label>Compte bancaire<select id="cxVbCompte">${comptes.map(c => `<option value="${c.id}">${esc(c.nom)}</option>`).join('')}</select></label>
+    <label>Note (facultatif)<input id="cxVbNote" maxlength="300"></label>
+    <button class="pri" type="submit">Enregistrer</button>`
+    : '<p class="mut">Ajoutez d’abord un compte bancaire dans Paramètres pour pouvoir utiliser cette option.</p>'}</form>`;
 }
 function cxDepRow(d, peut){
   const motifLab = d.motif === 'paiement_grossiste' ? 'Paiement grossiste' : (CX_MOTIFS[d.motif] || d.motif);
@@ -8813,6 +8938,17 @@ function cxClick(e){
   if(a === 'paiement-edit'){CX.editPaiement = CX.depenses.find(x => x.source === 'paiement' && x.id === id); cxDraw(); return}
   if(a === 'paiement-annuler'){CX.editPaiement = null; cxDraw(); return}
   if(a === 'paiement-del'){if(!confirm('Supprimer ce paiement ?')) return; cxRpc('caisse_paiement_supprimer', {p_id:id}, 'Paiement supprimé.').then(ok => {if(ok) cxLoadDep()}); return}
+  if(a === 'suppr-jour'){
+    if(!confirm(`Supprimer toute la journée du ${fday(CX.jour)} (recettes, sorties et paiements compris) ? Cette action est définitive.`)) return;
+    cxRpc('caisse_recette_supprimer', {p_jour:CX.jour}, 'Journée supprimée.').then(ok => {if(ok) cxLoadJour()});
+    return;
+  }
+  if(a === 'suppr-recap'){
+    const jour = b.dataset.jour;
+    if(!confirm(`Supprimer toute la journée du ${fday(jour)} (recettes, sorties et paiements compris) ? Cette action est définitive.`)) return;
+    cxRpc('caisse_recette_supprimer', {p_jour:jour}, 'Journée supprimée.').then(ok => {if(ok) cxLoadRecap()});
+    return;
+  }
 }
 function cxChange(e){
   if(e.target.id === 'cxJour'){CX.jour = e.target.value; CX.loaded = false; cxDraw(); cxLoadJour(); return}
@@ -8846,6 +8982,17 @@ async function cxSubmit(e){
       : {p_jour:jour, p_montant:montant, p_grossiste:gros, p_note:note || null};
     const ok = await cxRpc(fn, args, CX.editPaiement ? 'Paiement modifié.' : 'Paiement ajouté.');
     if(ok){CX.editPaiement = null; cxLoadDep()}
+    return;
+  }
+  if(e.target.id === 'cxVbForm'){
+    const jour = $('#cxVbJour').value, montant = Number($('#cxVbMontant').value || 0), compte = Number($('#cxVbCompte').value), note = $('#cxVbNote').value;
+    const ok = await cxRpc('caisse_sortie_creer', {p_jour:jour, p_montant:montant, p_motif:'versement_bancaire', p_beneficiaire:null, p_note:note || null, p_compte_id:compte}, 'Versement enregistré.');
+    if(ok){
+      CX.vbJour = jour;
+      if(jour === CX.jour) CX.loaded = false;
+      if(jour.slice(0, 7) === CX.recapMois) CX.recapLoaded = false;
+      cxLoadDep();
+    }
     return;
   }
 }
