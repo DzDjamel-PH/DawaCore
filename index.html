@@ -2044,7 +2044,7 @@ document.addEventListener('input', e => {
 
 function render(){
   const v=can('commandes','voir');
-  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['bordereaux',bdLabel(),bdOn()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['sauvegarde','Sauvegarde',can('sauvegarde','voir')&&!isPoste()],['fichiers','Fichiers',can('fichiers','voir')&&!isPoste()],['param','Paramètres',true]].filter(t=>t[2]);
+  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['bordereaux',bdLabel(),bdOn()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['caisse','Caisse',can('caisse','voir')&&caisseOn()&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['sauvegarde','Sauvegarde',can('sauvegarde','voir')&&!isPoste()],['fichiers','Fichiers',can('fichiers','voir')&&!isPoste()],['param','Paramètres',true]].filter(t=>t[2]);
   UIT.all=all;
   if(tab!=='profil' && !all.some(t=>t[0]===tab)) tab=all[0]?.[0];
   const tabs=navGroup(all);
@@ -2075,6 +2075,7 @@ function render(){
   else if(tab==='droits') viewDroits();
   else if(tab==='bordereaux') viewBordereaux();
   else if(tab==='cheques') viewCheques();
+  else if(tab==='caisse') viewCaisse();
   else if(tab==='param') viewParam();
   else if(tab==='popup') viewPopup();
   else if(tab==='sauvegarde') viewSauvegarde();
@@ -2398,7 +2399,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 44 (audit de sécurité)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 45 (journal de caisse)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -3172,13 +3173,18 @@ async function viewSettings(){
     <small class="mut">Congés, absences et demandes de documents, depuis le téléphone des employés ; vous acceptez ou refusez. Désactivé, le volet disparaît pour tout le monde ; les demandes déjà enregistrées sont conservées.</small></div>
     <div class="card"><h2>Échanges avec les pharmacies</h2>
     <label class="fopt"><input type="checkbox" id="setEch"${CFG.ech ? ' checked' : ''}${dis}><span><b>Activer le volet « Échanges »</b></span></label>
-    <small class="mut">Besoins et surstocks entre pharmacies, avec réponses et dates de livraison estimées. Vous choisissez qui voit chaque publication. Désactivé, le volet disparaît pour tout le monde ; les publications déjà enregistrées sont conservées.</small></div>`;
+    <small class="mut">Besoins et surstocks entre pharmacies, avec réponses et dates de livraison estimées. Vous choisissez qui voit chaque publication. Désactivé, le volet disparaît pour tout le monde ; les publications déjà enregistrées sont conservées.</small></div>
+    <div class="card"><h2>Journal de caisse</h2>
+    <label class="fopt"><input type="checkbox" id="setCx"${CFG.caisse ? ' checked' : ''}${dis}><span><b>Activer le volet « Caisse »</b></span></label>
+    <small class="mut">Recettes journalières (espèces, TPE) et dépenses en espèces (achats, acomptes, paiements grossistes). Réservé au propriétaire par défaut ; vous pouvez déléguer l’accès dans « Droits ». Désactivé, le volet disparaît pour tout le monde ; les données déjà enregistrées sont conservées.</small></div>`;
   const done = async (er, msg, undo) => {
     if(er){toast(er.code === '42501' ? 'Action non autorisée avec votre compte.' : 'Enregistrement impossible : ' + er.message); if(undo) undo()}
     else toast(msg);
     await loadCfg(); render();   // les onglets et l'Accueil suivent le réglage
   };
-  const sp = $('#setPt'), pr = $('#setPres'), se = $('#setEc'), sh = $('#setHs'), sd = $('#setDm'), sx = $('#setEch'), sq = $('#setHsPt');
+  const sp = $('#setPt'), pr = $('#setPres'), se = $('#setEc'), sh = $('#setHs'), sd = $('#setDm'), sx = $('#setEch'), sq = $('#setHsPt'), scx = $('#setCx');
+  if(scx) scx.onchange = async () => {scx.disabled = true; const er = await saveSetting('caisse_actif', scx.checked);
+    await done(er, scx.checked ? 'Volet « Caisse » activé.' : 'Volet « Caisse » désactivé pour toute l’équipe.', () => {scx.checked = !scx.checked})};
   if(sq) sq.onchange = async () => {sq.disabled = true; const er = await saveSetting('pointage_hs_actif', sq.checked);
     await done(er, sq.checked ? 'Les employés peuvent pointer leurs heures supplémentaires.' : 'Le pointage des heures supplémentaires est désactivé.', () => {sq.checked = !sq.checked})};
   if(sx) sx.onchange = async () => {sx.disabled = true; const er = await saveSetting('echanges_actif', sx.checked);
@@ -3991,13 +3997,13 @@ async function msgAction(a){
 
 /* ---- Pointage et horaires (étape 9) ---- */
 // Réglages de l'administrateur (Paramètres) : interrupteur général, bloc « Présents », tolérance
-let CFG = {pointage:true, presents:true, tol:5, seuil:30, hs:true, dem:true, hspt:false, hsptKnown:false, loaded:false};
+let CFG = {pointage:true, presents:true, tol:5, seuil:30, hs:true, dem:true, hspt:false, hsptKnown:false, caisse:false, loaded:false};
 async function loadCfg(){
   const {data, error} = await db.from('app_settings').select('key,value');
   if(error || !data){CFG.loaded = false; return}
   const g = k => (data.find(r => r.key === k) || {}).value;
   const n = (k, d) => {const v = g(k); return typeof v === 'number' && Number.isFinite(v) ? v : d};
-  CFG = {pointage:g('pointage_actif') !== false, presents:g('accueil_presents') !== false, tol:n('horaires_tolerance', 5), seuil:n('horaires_seuil', 30), hs:g('heures_supp_actif') !== false, dem:g('demandes_actif') !== false, ech:g('echanges_actif') !== false, hspt:g('pointage_hs_actif') === true, hsptKnown:g('pointage_hs_actif') !== undefined, pin:g('pointage_pin_actif') !== false, loaded:true};
+  CFG = {pointage:g('pointage_actif') !== false, presents:g('accueil_presents') !== false, tol:n('horaires_tolerance', 5), seuil:n('horaires_seuil', 30), hs:g('heures_supp_actif') !== false, dem:g('demandes_actif') !== false, ech:g('echanges_actif') !== false, hspt:g('pointage_hs_actif') === true, hsptKnown:g('pointage_hs_actif') !== undefined, pin:g('pointage_pin_actif') !== false, caisse:g('caisse_actif') === true, loaded:true};
 }
 const ptOn = () => CFG.pointage;
 // Pointer ses heures supplémentaires (étape 16) : un adjoint ou un employé, depuis son propre compte, jamais depuis le Poste pharmacie
@@ -8098,6 +8104,7 @@ const DR_M = {
   remises:{voir:'Voir les opérations de remises', ajouter:'Créer une opération, saisir des factures', modifier:'Modifier les factures et les opérations', supprimer:'Supprimer une opération', valider:'Clôturer ou rouvrir une opération'},
   cheques:{voir:'Voir la liste des chèques', ajouter:'Enregistrer un chèque', modifier:'Modifier un chèque, le marquer « remis », gérer la liste des bénéficiaires', supprimer:'Supprimer un chèque', valider:'Marquer un chèque « encaissé »'},
   cheques_comptes:{voir:'Voir les soldes bancaires et les alimentations', ajouter:'Ajouter une alimentation (saisie ou fichier Excel), créer une banque', modifier:'Modifier les alimentations, le solde de départ, les banques', supprimer:'Supprimer des alimentations et des banques'},
+  caisse:{voir:'Voir le journal de caisse (recettes et dépenses)', ajouter:'Saisir les recettes du jour, ajouter une sortie ou un paiement à un grossiste', modifier:'Modifier les recettes, les sorties et les paiements déjà saisis', supprimer:'Supprimer une sortie ou un paiement'},
   pointage:{voir:'Voir le pointage', ajouter:'Pointer ses propres arrivées et départs', modifier:'Corriger le pointage de l’équipe', supprimer:'Supprimer des pointages', valider:'Voir toute l’équipe et valider les écarts'},
   horaires:{voir:'Voir les horaires de l’équipe', modifier:'Modifier les horaires', supprimer:'Supprimer des horaires', valider:'Voir les écarts entre horaires et pointage'},
   heures_supp:{voir:'Voir ses heures supplémentaires', ajouter:'Déclarer ou pointer ses heures supplémentaires', modifier:'Saisir ou corriger les heures de toute l’équipe', supprimer:'Supprimer des déclarations', valider:'Valider ou refuser les heures supplémentaires'},
@@ -8625,6 +8632,178 @@ function cqImportDialog(name, rows, bid){
     };
   };
   draw();
+}
+
+/* ---- Journal de caisse (étape 45) ---- */
+const caisseOn = () => CFG.caisse;
+const cxC = a => can('caisse', a);
+const CX_MOTIFS = {achat_client:'Achat client (assurance)', achat_grossiste:'Achat grossiste', achat_pharmacie:'Achat pour la pharmacie', acompte_employe:'Acompte employé', autre:'Autre'};
+const CXERR = {pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', date_invalide:'Date invalide : pas dans le futur, pas trop ancienne.', donnees_invalides:'Montant invalide.', nom_requis:'Précisez le nom de l’employé pour un acompte.', precision_requise:'Précisez le motif pour « Autre ».', grossiste_requis:'Indiquez le nom du grossiste.', introuvable:'Cette ligne n’existe plus.'};
+let CX = {sub:'recettes', jour:null, recette:null, sorties:[], loaded:false, editId:null, depDebut:null, depFin:null, depenses:[], depLoaded:false, editPaiement:null, erreur:null};
+function viewCaisse(){
+  if(!CX.jour) CX.jour = todayDZ();
+  if(!CX.depFin){const t = todayDZ(); CX.depFin = t; CX.depDebut = addDays(t, -30)}
+  CX.erreur = null;
+  $('#view').innerHTML = '<h2>Journal de caisse</h2><div id="cxbox"><div class="card mut">Chargement…</div></div>';
+  cxLoad();
+}
+async function cxLoad(){
+  if(tab !== 'caisse') return;
+  if(CX.sub === 'recettes') await cxLoadJour(); else await cxLoadDep();
+}
+async function cxLoadJour(){
+  const {data, error} = await db.rpc('caisse_jour_detail', {p_jour:CX.jour});
+  if(tab !== 'caisse') return;
+  if(error){CX.erreur = error.message; CX.recette = null; CX.sorties = []; CX.loaded = false}
+  else if(!data || !data.ok){CX.recette = null; CX.sorties = []; CX.loaded = false}
+  else {CX.erreur = null; CX.recette = data.recette; CX.sorties = data.sorties || []; CX.loaded = true}
+  cxDraw();
+}
+async function cxLoadDep(){
+  const {data, error} = await db.rpc('caisse_depenses_liste', {p_debut:CX.depDebut, p_fin:CX.depFin});
+  if(tab !== 'caisse') return;
+  if(error) CX.erreur = error.message;
+  else CX.erreur = null;
+  CX.depenses = (!error && Array.isArray(data)) ? data : []; CX.depLoaded = !error;
+  cxDraw();
+}
+function cxDraw(){
+  const box = $('#cxbox'); if(!box) return;
+  if(CX.erreur) return box.innerHTML = `<div class="card t-bad">Lecture impossible : ${esc(CX.erreur)}<br><small>Avez-vous bien lancé l’étape 45 dans Supabase ?</small></div>`;
+  const tabs = [['recettes', 'Recettes journalières'], ['depenses', 'Dépenses en espèces']];
+  box.innerHTML = `<div class="acts" style="margin:.2rem 0 .4rem">${tabs.map(t => `<button data-cxs="${t[0]}" class="${CX.sub === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>`
+    + (CX.sub === 'depenses' ? cxDepHtml() : cxJourHtml());
+  box.onclick = cxClick; box.onchange = cxChange; box.onsubmit = cxSubmit;
+}
+function cxJourHtml(){
+  const r = CX.recette, especes = r ? Number(r.especes) : 0, tpe = r ? Number(r.tpe) : 0;
+  const totSorties = CX.sorties.reduce((s, x) => s + Number(x.montant), 0);
+  const totGeneral = especes + tpe, totRestant = especes - totSorties;
+  const peut = {a:cxC('ajouter'), m:cxC('modifier'), s:cxC('supprimer')};
+  return `<div class="card"><div class="row" style="align-items:center">
+    <button type="button" data-cx="jprev" aria-label="Jour précédent">◀</button>
+    <input type="date" id="cxJour" value="${CX.jour}" max="${todayDZ()}">
+    <button type="button" data-cx="jnext" aria-label="Jour suivant"${CX.jour >= todayDZ() ? ' disabled' : ''}>▶</button>
+    <button type="button" data-cx="jtoday" style="margin-left:auto">Aujourd’hui</button></div></div>
+    <form id="cxRecForm" class="card"><h3 style="margin-top:0">Recettes du ${fday(CX.jour)}</h3>
+    <div class="row">
+    <label style="flex:1 1 11rem">Ventes en espèces<input id="cxEspeces" type="number" min="0" step="0.01" inputmode="decimal" value="${especes || ''}"${peut.a || peut.m ? '' : ' disabled'}></label>
+    <label style="flex:1 1 11rem">Reçu par TPE (carte)<input id="cxTpe" type="number" min="0" step="0.01" inputmode="decimal" value="${tpe || ''}"${peut.a || peut.m ? '' : ' disabled'}></label></div>
+    <label>Note (facultatif)<input id="cxNote" maxlength="300" value="${esc(r && r.note || '')}"${peut.a || peut.m ? '' : ' disabled'}></label>
+    ${(peut.a || peut.m) ? '<button class="pri" type="submit">Enregistrer</button>' : ''}</form>
+    <div class="card"><h3 style="margin-top:0">Sorties d’espèces du jour</h3>
+    ${CX.sorties.length ? CX.sorties.map(s => cxSortieRow(s, peut)).join('') : '<p class="mut">Aucune sortie ce jour.</p>'}
+    ${peut.a ? cxSortieForm() : ''}</div>
+    <div class="card">
+    <div class="item"><span>Total général de la journée</span><b class="num">${fmoney(totGeneral)}</b></div>
+    <div class="item"><span>Total des sorties en espèces</span><b class="num">${fmoney(totSorties)}</b></div>
+    <div class="item"><span><b>Total restant en espèces</b></span><b class="num">${fmoney(totRestant)}</b></div></div>`;
+}
+function cxSortieRow(s, peut){
+  const label = CX_MOTIFS[s.motif] || s.motif;
+  return `<div class="rrow"><div class="rl"><b>${esc(label)}</b>${s.beneficiaire ? ' · ' + esc(s.beneficiaire) : ''}${s.note ? `<br><small class="mut">${esc(s.note)}</small>` : ''}<br><small class="mut">Saisi par ${esc(s.auteur_nom || '')}</small></div>
+    <div class="rr"><b class="num">${fmoney(s.montant)}</b>
+    ${peut.m ? `<button type="button" data-cx="sortie-edit" data-id="${s.id}">Modifier</button>` : ''}
+    ${peut.s ? `<button type="button" data-cx="sortie-del" data-id="${s.id}">Supprimer</button>` : ''}</div></div>`;
+}
+function cxSortieForm(){
+  const e = CX.editId ? CX.sorties.find(x => x.id === CX.editId) : null;
+  const motif = e ? e.motif : 'achat_grossiste';
+  return `<form id="cxSorForm" class="card" style="margin-top:.6rem"><h4 style="margin:0 0 .4rem">${e ? 'Modifier la sortie' : 'Ajouter une sortie'}</h4>
+    <div class="row">
+    <label style="flex:1 1 9rem">Montant<input id="cxSMontant" type="number" min="0.01" step="0.01" inputmode="decimal" value="${e ? e.montant : ''}" required></label>
+    <label style="flex:1 1 11rem">Motif<select id="cxSMotif">${Object.entries(CX_MOTIFS).map(([k, l]) => `<option value="${k}"${motif === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
+    <label>Bénéficiaire / nom<input id="cxSBenef" maxlength="120" value="${esc(e && e.beneficiaire || '')}">
+    <small class="mut">Obligatoire pour « Acompte employé » (nom de l’employé). Utile aussi pour noter le nom du grossiste.</small></label>
+    <label>Note<input id="cxSNote" maxlength="300" value="${esc(e && e.note || '')}">
+    <small class="mut">Obligatoire pour le motif « Autre » (précisez de quoi il s’agit).</small></label>
+    <div class="row"><button class="pri" type="submit">${e ? 'Enregistrer' : 'Ajouter'}</button>${e ? '<button type="button" data-cx="sortie-annuler">Annuler</button>' : ''}</div></form>`;
+}
+function cxDepHtml(){
+  const peut = {a:cxC('ajouter'), m:cxC('modifier'), s:cxC('supprimer')};
+  const totTout = CX.depenses.reduce((s, x) => s + Number(x.montant), 0);
+  return `<div class="card"><div class="row">
+    <label style="flex:1 1 9rem">Du<input type="date" id="cxDebut" value="${CX.depDebut}" max="${todayDZ()}"></label>
+    <label style="flex:1 1 9rem">Au<input type="date" id="cxFin" value="${CX.depFin}" max="${todayDZ()}"></label></div></div>
+    <div class="card"><h3 style="margin-top:0">Journal des dépenses de l’espèce de la pharmacie</h3>
+    <p class="mut">Reprend automatiquement les achats grossiste et achat client du journal des recettes, et vos paiements directs à d’autres grossistes.</p>
+    ${CX.depenses.length ? CX.depenses.map(d => cxDepRow(d, peut)).join('') : '<p class="mut">Aucune dépense sur cette période.</p>'}
+    <div class="item" style="margin-top:.6rem"><span><b>Total de la période</b></span><b class="num">${fmoney(totTout)}</b></div></div>
+    ${peut.a ? cxPaiementForm() : ''}`;
+}
+function cxDepRow(d, peut){
+  const motifLab = d.motif === 'paiement_grossiste' ? 'Paiement grossiste' : (CX_MOTIFS[d.motif] || d.motif);
+  const reflet = d.source === 'sortie';
+  return `<div class="rrow"><div class="rl"><b>${esc(motifLab)}</b>${reflet ? ' <span class="tag t-gray">reflet du jour</span>' : ''}${d.beneficiaire ? ' · ' + esc(d.beneficiaire) : ''}<br>
+    <small class="mut">${fday(d.jour)}${d.note ? ' · ' + esc(d.note) : ''}</small></div>
+    <div class="rr"><b class="num">${fmoney(d.montant)}</b>
+    ${(!reflet && peut.m) ? `<button type="button" data-cx="paiement-edit" data-id="${d.id}">Modifier</button>` : ''}
+    ${(!reflet && peut.s) ? `<button type="button" data-cx="paiement-del" data-id="${d.id}">Supprimer</button>` : ''}</div></div>`;
+}
+function cxPaiementForm(){
+  const e = CX.editPaiement;
+  return `<form id="cxPaiForm" class="card"><h4 style="margin:0 0 .4rem">${e ? 'Modifier le paiement' : 'Ajouter un paiement à un grossiste'}</h4>
+    <div class="row">
+    <label style="flex:1 1 9rem">Date<input type="date" id="cxPJour" value="${e ? e.jour : todayDZ()}" max="${todayDZ()}"></label>
+    <label style="flex:1 1 9rem">Montant<input id="cxPMontant" type="number" min="0.01" step="0.01" inputmode="decimal" value="${e ? e.montant : ''}"></label></div>
+    <label>Grossiste<input id="cxPGrossiste" maxlength="120" value="${esc(e && e.beneficiaire || '')}" required></label>
+    <label>Note (facultatif)<input id="cxPNote" maxlength="300" value="${esc(e && e.note || '')}"></label>
+    <div class="row"><button class="pri" type="submit">${e ? 'Enregistrer' : 'Ajouter'}</button>${e ? '<button type="button" data-cx="paiement-annuler">Annuler</button>' : ''}</div></form>`;
+}
+const cxRpc = async (fn, args, okMsg) => {
+  const {data, error} = await db.rpc(fn, args);
+  if(error){toast('Action impossible : ' + error.message); return false}
+  if(!data || !data.ok){toast(CXERR[data && data.error] || 'Action refusée.'); return false}
+  toast(okMsg); return true;
+};
+function cxClick(e){
+  const b = e.target.closest('[data-cx], [data-cxs]'); if(!b) return;
+  const cxs = b.dataset.cxs;
+  if(cxs){CX.sub = cxs; CX.editId = null; CX.editPaiement = null; cxDraw(); if((cxs === 'recettes' && !CX.loaded) || (cxs === 'depenses' && !CX.depLoaded)) cxLoad(); return}
+  const a = b.dataset.cx, id = b.dataset.id ? Number(b.dataset.id) : null;
+  if(a === 'jprev'){CX.jour = addDays(CX.jour, -1); CX.loaded = false; cxDraw(); cxLoadJour(); return}
+  if(a === 'jnext'){CX.jour = addDays(CX.jour, 1); CX.loaded = false; cxDraw(); cxLoadJour(); return}
+  if(a === 'jtoday'){CX.jour = todayDZ(); CX.loaded = false; cxDraw(); cxLoadJour(); return}
+  if(a === 'sortie-edit'){CX.editId = id; cxDraw(); return}
+  if(a === 'sortie-annuler'){CX.editId = null; cxDraw(); return}
+  if(a === 'sortie-del'){if(!confirm('Supprimer cette sortie ?')) return; cxRpc('caisse_sortie_supprimer', {p_id:id}, 'Sortie supprimée.').then(ok => {if(ok) cxLoadJour()}); return}
+  if(a === 'paiement-edit'){CX.editPaiement = CX.depenses.find(x => x.source === 'paiement' && x.id === id); cxDraw(); return}
+  if(a === 'paiement-annuler'){CX.editPaiement = null; cxDraw(); return}
+  if(a === 'paiement-del'){if(!confirm('Supprimer ce paiement ?')) return; cxRpc('caisse_paiement_supprimer', {p_id:id}, 'Paiement supprimé.').then(ok => {if(ok) cxLoadDep()}); return}
+}
+function cxChange(e){
+  if(e.target.id === 'cxJour'){CX.jour = e.target.value; CX.loaded = false; cxDraw(); cxLoadJour(); return}
+  if(e.target.id === 'cxDebut'){CX.depDebut = e.target.value; cxLoadDep(); return}
+  if(e.target.id === 'cxFin'){CX.depFin = e.target.value; cxLoadDep(); return}
+}
+async function cxSubmit(e){
+  e.preventDefault();
+  if(e.target.id === 'cxRecForm'){
+    const especes = Number($('#cxEspeces').value || 0), tpe = Number($('#cxTpe').value || 0), note = $('#cxNote').value;
+    const ok = await cxRpc('caisse_recette_save', {p_jour:CX.jour, p_especes:especes, p_tpe:tpe, p_note:note || null}, 'Recettes enregistrées.');
+    if(ok) cxLoadJour();
+    return;
+  }
+  if(e.target.id === 'cxSorForm'){
+    const montant = Number($('#cxSMontant').value || 0), motif = $('#cxSMotif').value, benef = $('#cxSBenef').value, note = $('#cxSNote').value;
+    const fn = CX.editId ? 'caisse_sortie_modifier' : 'caisse_sortie_creer';
+    const args = CX.editId
+      ? {p_id:CX.editId, p_montant:montant, p_motif:motif, p_beneficiaire:benef || null, p_note:note || null}
+      : {p_jour:CX.jour, p_montant:montant, p_motif:motif, p_beneficiaire:benef || null, p_note:note || null};
+    const ok = await cxRpc(fn, args, CX.editId ? 'Sortie modifiée.' : 'Sortie ajoutée.');
+    if(ok){CX.editId = null; cxLoadJour()}
+    return;
+  }
+  if(e.target.id === 'cxPaiForm'){
+    const jour = $('#cxPJour').value, montant = Number($('#cxPMontant').value || 0), gros = $('#cxPGrossiste').value, note = $('#cxPNote').value;
+    const fn = CX.editPaiement ? 'caisse_paiement_modifier' : 'caisse_paiement_creer';
+    const args = CX.editPaiement
+      ? {p_id:CX.editPaiement.id, p_montant:montant, p_grossiste:gros, p_note:note || null}
+      : {p_jour:jour, p_montant:montant, p_grossiste:gros, p_note:note || null};
+    const ok = await cxRpc(fn, args, CX.editPaiement ? 'Paiement modifié.' : 'Paiement ajouté.');
+    if(ok){CX.editPaiement = null; cxLoadDep()}
+    return;
+  }
 }
 
 /* ---- Sauvegarde et Fichiers (étape 42) ---- */
