@@ -2044,7 +2044,7 @@ document.addEventListener('input', e => {
 
 function render(){
   const v=can('commandes','voir');
-  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['bordereaux',bdLabel(),bdOn()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['caisse','Caisse',can('caisse','voir')&&caisseOn()&&!isPoste()],['perem','Alerte péremption',can('perem','voir')&&peremOn()&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['sauvegarde','Sauvegarde',can('sauvegarde','voir')&&!isPoste()],['fichiers','Fichiers',can('fichiers','voir')&&!isPoste()],['param','Paramètres',true]].filter(t=>t[2]);
+  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['bordereaux',bdLabel(),bdOn()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['caisse','Caisse',can('caisse','voir')&&caisseOn()&&!isPoste()],['perem','Alerte péremption',can('perem','voir')&&peremOn()&&!isPoste()],['inventaire','Inventaire',can('inventaire','voir')&&invOn()&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['sauvegarde','Sauvegarde',can('sauvegarde','voir')&&!isPoste()],['fichiers','Fichiers',can('fichiers','voir')&&!isPoste()],['param','Paramètres',true]].filter(t=>t[2]);
   UIT.all=all;
   if(tab!=='profil' && !all.some(t=>t[0]===tab)) tab=all[0]?.[0];
   const tabs=navGroup(all);
@@ -2077,6 +2077,7 @@ function render(){
   else if(tab==='cheques') viewCheques();
   else if(tab==='caisse') viewCaisse();
   else if(tab==='perem') viewPerem();
+  else if(tab==='inventaire') viewInventaire();
   else if(tab==='param') viewParam();
   else if(tab==='popup') viewPopup();
   else if(tab==='sauvegarde') viewSauvegarde();
@@ -2400,7 +2401,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 46 (alerte péremption)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 47 (inventaire)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -3180,13 +3181,18 @@ async function viewSettings(){
     <small class="mut">Recettes journalières (espèces, TPE) et dépenses en espèces (achats, acomptes, paiements grossistes). Réservé au propriétaire par défaut ; vous pouvez déléguer l’accès dans « Droits ». Désactivé, le volet disparaît pour tout le monde ; les données déjà enregistrées sont conservées.</small></div>
     <div class="card"><h2>Alerte péremption</h2>
     <label class="fopt"><input type="checkbox" id="setPe"${CFG.perem ? ' checked' : ''}${dis}><span><b>Activer le volet « Alerte péremption »</b></span></label>
-    <small class="mut">Stock par lot, rotation des ventes et risque de péremption (lot par lot, par ordre de péremption), regroupé par code de nomenclature pour les équivalents génériques. Réservé au propriétaire par défaut ; vous pouvez déléguer l’accès dans « Droits ». Désactivé, le volet disparaît pour tout le monde ; les données déjà importées sont conservées.</small></div>`;
+    <small class="mut">Stock par lot, rotation des ventes et risque de péremption (lot par lot, par ordre de péremption), regroupé par code de nomenclature pour les équivalents génériques. Réservé au propriétaire par défaut ; vous pouvez déléguer l’accès dans « Droits ». Désactivé, le volet disparaît pour tout le monde ; les données déjà importées sont conservées.</small></div>
+    <div class="card"><h2>Inventaire</h2>
+    <label class="fopt"><input type="checkbox" id="setInv"${CFG.inventaire ? ' checked' : ''}${dis}><span><b>Activer le volet « Inventaire »</b></span></label>
+    <small class="mut">Inventaire trimestriel des psychotropes (comptage par lot, à partir du 1ᵉʳ janvier 2027) et inventaire libre de la pharmacie générale (stock, ventes, achats, encaissements, remises), avec un rapport de type audit (écarts de stock et d’encaissement). Réservé au propriétaire par défaut ; vous pouvez déléguer l’accès dans « Droits ». Désactivé, le volet disparaît pour tout le monde ; les données déjà saisies sont conservées.</small></div>`;
   const done = async (er, msg, undo) => {
     if(er){toast(er.code === '42501' ? 'Action non autorisée avec votre compte.' : 'Enregistrement impossible : ' + er.message); if(undo) undo()}
     else toast(msg);
     await loadCfg(); render();   // les onglets et l'Accueil suivent le réglage
   };
-  const sp = $('#setPt'), pr = $('#setPres'), se = $('#setEc'), sh = $('#setHs'), sd = $('#setDm'), sx = $('#setEch'), sq = $('#setHsPt'), scx = $('#setCx'), spe = $('#setPe');
+  const sp = $('#setPt'), pr = $('#setPres'), se = $('#setEc'), sh = $('#setHs'), sd = $('#setDm'), sx = $('#setEch'), sq = $('#setHsPt'), scx = $('#setCx'), spe = $('#setPe'), siv = $('#setInv');
+  if(siv) siv.onchange = async () => {siv.disabled = true; const er = await saveSetting('inventaire_actif', siv.checked);
+    await done(er, siv.checked ? 'Volet « Inventaire » activé.' : 'Volet « Inventaire » désactivé pour toute l’équipe.', () => {siv.checked = !siv.checked})};
   if(scx) scx.onchange = async () => {scx.disabled = true; const er = await saveSetting('caisse_actif', scx.checked);
     await done(er, scx.checked ? 'Volet « Caisse » activé.' : 'Volet « Caisse » désactivé pour toute l’équipe.', () => {scx.checked = !scx.checked})};
   if(spe) spe.onchange = async () => {spe.disabled = true; const er = await saveSetting('perem_actif', spe.checked);
@@ -4003,13 +4009,13 @@ async function msgAction(a){
 
 /* ---- Pointage et horaires (étape 9) ---- */
 // Réglages de l'administrateur (Paramètres) : interrupteur général, bloc « Présents », tolérance
-let CFG = {pointage:true, presents:true, tol:5, seuil:30, hs:true, dem:true, hspt:false, hsptKnown:false, caisse:false, loaded:false};
+let CFG = {pointage:true, presents:true, tol:5, seuil:30, hs:true, dem:true, hspt:false, hsptKnown:false, caisse:false, perem:false, inventaire:false, loaded:false};
 async function loadCfg(){
   const {data, error} = await db.from('app_settings').select('key,value');
   if(error || !data){CFG.loaded = false; return}
   const g = k => (data.find(r => r.key === k) || {}).value;
   const n = (k, d) => {const v = g(k); return typeof v === 'number' && Number.isFinite(v) ? v : d};
-  CFG = {pointage:g('pointage_actif') !== false, presents:g('accueil_presents') !== false, tol:n('horaires_tolerance', 5), seuil:n('horaires_seuil', 30), hs:g('heures_supp_actif') !== false, dem:g('demandes_actif') !== false, ech:g('echanges_actif') !== false, hspt:g('pointage_hs_actif') === true, hsptKnown:g('pointage_hs_actif') !== undefined, pin:g('pointage_pin_actif') !== false, caisse:g('caisse_actif') === true, perem:g('perem_actif') === true, loaded:true};
+  CFG = {pointage:g('pointage_actif') !== false, presents:g('accueil_presents') !== false, tol:n('horaires_tolerance', 5), seuil:n('horaires_seuil', 30), hs:g('heures_supp_actif') !== false, dem:g('demandes_actif') !== false, ech:g('echanges_actif') !== false, hspt:g('pointage_hs_actif') === true, hsptKnown:g('pointage_hs_actif') !== undefined, pin:g('pointage_pin_actif') !== false, caisse:g('caisse_actif') === true, perem:g('perem_actif') === true, inventaire:g('inventaire_actif') === true, loaded:true};
 }
 const ptOn = () => CFG.pointage;
 // Pointer ses heures supplémentaires (étape 16) : un adjoint ou un employé, depuis son propre compte, jamais depuis le Poste pharmacie
@@ -8112,6 +8118,7 @@ const DR_M = {
   cheques_comptes:{voir:'Voir les soldes bancaires et les alimentations', ajouter:'Ajouter une alimentation (saisie ou fichier Excel), créer une banque', modifier:'Modifier les alimentations, le solde de départ, les banques', supprimer:'Supprimer des alimentations et des banques'},
   caisse:{voir:'Voir le journal de caisse (recettes et dépenses)', ajouter:'Saisir les recettes du jour, ajouter une sortie ou un paiement à un grossiste', modifier:'Modifier les recettes, les sorties et les paiements déjà saisis', supprimer:'Supprimer une sortie ou un paiement'},
   perem:{voir:'Voir l’alerte péremption (stock par lot, rotation des ventes, risques)', ajouter:'Importer le stock et les ventes (fichiers Excel)'},
+  inventaire:{voir:'Voir l’inventaire (psychotropes et pharmacie générale)', ajouter:'Saisir les comptages et les données d’inventaire, importer depuis DawaCore ou un fichier', valider:'Clôturer ou rouvrir un inventaire'},
   pointage:{voir:'Voir le pointage', ajouter:'Pointer ses propres arrivées et départs', modifier:'Corriger le pointage de l’équipe', supprimer:'Supprimer des pointages', valider:'Voir toute l’équipe et valider les écarts'},
   horaires:{voir:'Voir les horaires de l’équipe', modifier:'Modifier les horaires', supprimer:'Supprimer des horaires', valider:'Voir les écarts entre horaires et pointage'},
   heures_supp:{voir:'Voir ses heures supplémentaires', ajouter:'Déclarer ou pointer ses heures supplémentaires', modifier:'Saisir ou corriger les heures de toute l’équipe', supprimer:'Supprimer des déclarations', valider:'Valider ou refuser les heures supplémentaires'},
@@ -8646,17 +8653,29 @@ const caisseOn = () => CFG.caisse;
 const cxC = a => can('caisse', a);
 const CX_MOTIFS = {achat_client:'Achat client (assurance)', achat_grossiste:'Achat grossiste', achat_pharmacie:'Achat pour la pharmacie', acompte_employe:'Acompte employé', autre:'Autre'};
 const CXERR = {pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', date_invalide:'Date invalide : pas dans le futur, pas trop ancienne.', donnees_invalides:'Montant invalide.', nom_requis:'Précisez le nom de l’employé pour un acompte.', precision_requise:'Précisez le motif pour « Autre ».', grossiste_requis:'Indiquez le nom du grossiste.', introuvable:'Cette ligne n’existe plus.'};
-let CX = {sub:'recettes', jour:null, recette:null, sorties:[], loaded:false, editId:null, depDebut:null, depFin:null, depenses:[], depLoaded:false, editPaiement:null, erreur:null};
+let CX = {sub:'recettes', jour:null, recette:null, sorties:[], loaded:false, editId:null, depDebut:null, depFin:null, depenses:[], depLoaded:false, editPaiement:null, recapMois:null, recapData:[], recapLoaded:false, erreur:null};
 function viewCaisse(){
   if(!CX.jour) CX.jour = todayDZ();
   if(!CX.depFin){const t = todayDZ(); CX.depFin = t; CX.depDebut = addDays(t, -30)}
+  if(!CX.recapMois) CX.recapMois = todayDZ().slice(0, 7);
   CX.erreur = null;
   $('#view').innerHTML = '<h2>Journal de caisse</h2><div id="cxbox"><div class="card mut">Chargement…</div></div>';
   cxLoad();
 }
 async function cxLoad(){
   if(tab !== 'caisse') return;
-  if(CX.sub === 'recettes') await cxLoadJour(); else await cxLoadDep();
+  if(CX.sub === 'recap') await cxLoadRecap();
+  else if(CX.sub === 'recettes') await cxLoadJour();
+  else await cxLoadDep();
+}
+async function cxLoadRecap(){
+  const [y, m] = CX.recapMois.split('-').map(Number);
+  const debut = CX.recapMois + '-01', fin = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  const {data, error} = await db.rpc('caisse_recap_mois', {p_debut:debut, p_fin:fin});
+  if(tab !== 'caisse') return;
+  if(error){CX.erreur = error.message; CX.recapData = []; CX.recapLoaded = false}
+  else {CX.erreur = null; CX.recapData = Array.isArray(data) ? data : []; CX.recapLoaded = true}
+  cxDraw();
 }
 async function cxLoadJour(){
   const {data, error} = await db.rpc('caisse_jour_detail', {p_jour:CX.jour});
@@ -8677,15 +8696,15 @@ async function cxLoadDep(){
 function cxDraw(){
   const box = $('#cxbox'); if(!box) return;
   if(CX.erreur) return box.innerHTML = `<div class="card t-bad">Lecture impossible : ${esc(CX.erreur)}<br><small>Avez-vous bien lancé l’étape 45 dans Supabase ?</small></div>`;
-  const tabs = [['recettes', 'Recettes journalières'], ['depenses', 'Dépenses en espèces']];
+  const tabs = [['recettes', 'Recettes journalières'], ['recap', 'Récapitulatif mensuel'], ['depenses', 'Dépenses en espèces']];
   box.innerHTML = `<div class="acts" style="margin:.2rem 0 .4rem">${tabs.map(t => `<button data-cxs="${t[0]}" class="${CX.sub === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>`
-    + (CX.sub === 'depenses' ? cxDepHtml() : cxJourHtml());
+    + (CX.sub === 'depenses' ? cxDepHtml() : CX.sub === 'recap' ? cxRecapHtml() : cxJourHtml());
   box.onclick = cxClick; box.onchange = cxChange; box.onsubmit = cxSubmit;
 }
 function cxJourHtml(){
   const r = CX.recette, especes = r ? Number(r.especes) : 0, tpe = r ? Number(r.tpe) : 0;
   const totSorties = CX.sorties.reduce((s, x) => s + Number(x.montant), 0);
-  const totGeneral = especes + tpe, totRestant = especes - totSorties;
+  const totGeneral = especes + totSorties + tpe;
   const peut = {a:cxC('ajouter'), m:cxC('modifier'), s:cxC('supprimer')};
   return `<div class="card"><div class="row" style="align-items:center">
     <button type="button" data-cx="jprev" aria-label="Jour précédent">◀</button>
@@ -8694,7 +8713,8 @@ function cxJourHtml(){
     <button type="button" data-cx="jtoday" style="margin-left:auto">Aujourd’hui</button></div></div>
     <form id="cxRecForm" class="card"><h3 style="margin-top:0">Recettes du ${fday(CX.jour)}</h3>
     <div class="row">
-    <label style="flex:1 1 11rem">Ventes en espèces<input id="cxEspeces" type="number" min="0" step="0.01" inputmode="decimal" value="${especes || ''}"${peut.a || peut.m ? '' : ' disabled'}></label>
+    <label style="flex:1 1 11rem">Espèces trouvées en caisse<input id="cxEspeces" type="number" min="0" step="0.01" inputmode="decimal" value="${especes || ''}"${peut.a || peut.m ? '' : ' disabled'}>
+    <small class="mut">Comptage physique en fin de journée, après les sorties ci-dessous.</small></label>
     <label style="flex:1 1 11rem">Reçu par TPE (carte)<input id="cxTpe" type="number" min="0" step="0.01" inputmode="decimal" value="${tpe || ''}"${peut.a || peut.m ? '' : ' disabled'}></label></div>
     <label>Note (facultatif)<input id="cxNote" maxlength="300" value="${esc(r && r.note || '')}"${peut.a || peut.m ? '' : ' disabled'}></label>
     ${(peut.a || peut.m) ? '<button class="pri" type="submit">Enregistrer</button>' : ''}</form>
@@ -8702,9 +8722,10 @@ function cxJourHtml(){
     ${CX.sorties.length ? CX.sorties.map(s => cxSortieRow(s, peut)).join('') : '<p class="mut">Aucune sortie ce jour.</p>'}
     ${peut.a ? cxSortieForm() : ''}</div>
     <div class="card">
-    <div class="item"><span>Total général de la journée</span><b class="num">${fmoney(totGeneral)}</b></div>
+    <div class="item"><span>Espèces trouvées en caisse</span><b class="num">${fmoney(especes)}</b></div>
     <div class="item"><span>Total des sorties en espèces</span><b class="num">${fmoney(totSorties)}</b></div>
-    <div class="item"><span><b>Total restant en espèces</b></span><b class="num">${fmoney(totRestant)}</b></div></div>`;
+    <div class="item"><span>Reçu par TPE (carte)</span><b class="num">${fmoney(tpe)}</b></div>
+    <div class="item"><span><b>Total général de la journée</b></span><b class="num">${fmoney(totGeneral)}</b></div></div>`;
 }
 function cxSortieRow(s, peut){
   const label = CX_MOTIFS[s.motif] || s.motif;
@@ -8726,6 +8747,21 @@ function cxSortieForm(){
     <small class="mut">Obligatoire pour le motif « Autre » (précisez de quoi il s’agit).</small></label>
     <div class="row"><button class="pri" type="submit">${e ? 'Enregistrer' : 'Ajouter'}</button>${e ? '<button type="button" data-cx="sortie-annuler">Annuler</button>' : ''}</div></form>`;
 }
+function cxRecapHtml(){
+  const rows = CX.recapData || [];
+  const totE = rows.reduce((s, x) => s + Number(x.especes), 0), totT = rows.reduce((s, x) => s + Number(x.tpe), 0);
+  const totS = rows.reduce((s, x) => s + Number(x.total_sorties), 0), totG = rows.reduce((s, x) => s + Number(x.total_general), 0);
+  return `<div class="card"><label>Mois<input type="month" id="cxMois" value="${CX.recapMois}" max="${todayDZ().slice(0, 7)}"></label></div>
+    <div class="card"><h3 style="margin-top:0">Récapitulatif du mois</h3>
+    <p class="mut">Tous les jours du mois où des recettes ont été saisies, sans avoir à ouvrir chaque journée.</p>
+    ${rows.length ? rows.map(r => `<div class="rrow"><div class="rl"><b>${fday(r.jour)}</b><br>
+      <small class="mut">Espèces trouvées ${fmoney(r.especes)} · Sorties ${fmoney(r.total_sorties)} · TPE ${fmoney(r.tpe)}</small></div>
+      <div class="rr"><b class="num">${fmoney(r.total_general)}</b></div></div>`).join('') : '<p class="mut">Aucune recette enregistrée ce mois-ci.</p>'}
+    ${rows.length ? `<div class="item" style="margin-top:.6rem"><span>Espèces trouvées (total)</span><b class="num">${fmoney(totE)}</b></div>
+    <div class="item"><span>Sorties (total)</span><b class="num">${fmoney(totS)}</b></div>
+    <div class="item"><span>TPE (total)</span><b class="num">${fmoney(totT)}</b></div>
+    <div class="item"><span><b>Total général du mois</b></span><b class="num">${fmoney(totG)}</b></div>` : ''}</div>`;
+}
 function cxDepHtml(){
   const peut = {a:cxC('ajouter'), m:cxC('modifier'), s:cxC('supprimer')};
   const totTout = CX.depenses.reduce((s, x) => s + Number(x.montant), 0);
@@ -8733,7 +8769,7 @@ function cxDepHtml(){
     <label style="flex:1 1 9rem">Du<input type="date" id="cxDebut" value="${CX.depDebut}" max="${todayDZ()}"></label>
     <label style="flex:1 1 9rem">Au<input type="date" id="cxFin" value="${CX.depFin}" max="${todayDZ()}"></label></div></div>
     <div class="card"><h3 style="margin-top:0">Journal des dépenses de l’espèce de la pharmacie</h3>
-    <p class="mut">Reprend automatiquement les achats grossiste et achat client du journal des recettes, et vos paiements directs à d’autres grossistes.</p>
+    <p class="mut">Reprend automatiquement toutes les sorties d’espèces du journal des recettes (achats, acomptes employés, autres…), et vos paiements directs à d’autres grossistes — sans avoir à ouvrir chaque journée.</p>
     ${CX.depenses.length ? CX.depenses.map(d => cxDepRow(d, peut)).join('') : '<p class="mut">Aucune dépense sur cette période.</p>'}
     <div class="item" style="margin-top:.6rem"><span><b>Total de la période</b></span><b class="num">${fmoney(totTout)}</b></div></div>
     ${peut.a ? cxPaiementForm() : ''}`;
@@ -8766,7 +8802,7 @@ const cxRpc = async (fn, args, okMsg) => {
 function cxClick(e){
   const b = e.target.closest('[data-cx], [data-cxs]'); if(!b) return;
   const cxs = b.dataset.cxs;
-  if(cxs){CX.sub = cxs; CX.editId = null; CX.editPaiement = null; cxDraw(); if((cxs === 'recettes' && !CX.loaded) || (cxs === 'depenses' && !CX.depLoaded)) cxLoad(); return}
+  if(cxs){CX.sub = cxs; CX.editId = null; CX.editPaiement = null; cxDraw(); if((cxs === 'recettes' && !CX.loaded) || (cxs === 'depenses' && !CX.depLoaded) || (cxs === 'recap' && !CX.recapLoaded)) cxLoad(); return}
   const a = b.dataset.cx, id = b.dataset.id ? Number(b.dataset.id) : null;
   if(a === 'jprev'){CX.jour = addDays(CX.jour, -1); CX.loaded = false; cxDraw(); cxLoadJour(); return}
   if(a === 'jnext'){CX.jour = addDays(CX.jour, 1); CX.loaded = false; cxDraw(); cxLoadJour(); return}
@@ -8782,6 +8818,7 @@ function cxChange(e){
   if(e.target.id === 'cxJour'){CX.jour = e.target.value; CX.loaded = false; cxDraw(); cxLoadJour(); return}
   if(e.target.id === 'cxDebut'){CX.depDebut = e.target.value; cxLoadDep(); return}
   if(e.target.id === 'cxFin'){CX.depFin = e.target.value; cxLoadDep(); return}
+  if(e.target.id === 'cxMois'){if(!e.target.value) return; CX.recapMois = e.target.value; cxLoadRecap(); return}
 }
 async function cxSubmit(e){
   e.preventDefault();
@@ -9038,6 +9075,288 @@ async function peRpc(fn, args){
   if(error){toast('Action impossible : ' + error.message); return null}
   if(!data || !data.ok){toast(PEERR[data && data.error] || 'Action refusée.'); return null}
   return data;
+}
+
+/* ---- Inventaire (étape 47) : psychotropes + pharmacie générale ---- */
+const invOn = () => CFG.inventaire;
+const invC = a => can('inventaire', a);
+const fdt = s => s ? fday(String(s).slice(0, 10)) : '';
+const INV_CHAMPS = [
+  ['stock_initial', 'Stock initial (valeur, DA)'],
+  ['stock_final', 'Stock après inventaire (valeur, DA)'],
+  ['ventes', 'Ventes de la période (DA)'],
+  ['achats', 'Achats de la période (DA)']
+];
+const INV_ENC = [
+  ['enc_especes', 'Espèces'],
+  ['enc_cnas', 'CNAS'],
+  ['enc_casnos', 'CASNOS'],
+  ['enc_hors_chifa', 'Hors Chifa'],
+  ['enc_horschifacasnos', 'Hors Chifa/CASNOS'],
+  ['enc_cvm', 'CVM']
+];
+const INVERR = {
+  pas_de_droit:'Action non autorisée avec votre compte.', introuvable:'Introuvable.', cloturee:'Cet inventaire est déjà clôturé.',
+  periode_invalide:'Période invalide.', champ_invalide:'Champ inconnu.', source_invalide:'Source invalide.',
+  valeur_invalide:'Valeur invalide.', produit_invalide:'Nom de produit manquant.'
+};
+const invErr = data => INVERR[data && data.error] || 'Action impossible.';
+async function invRpc(fn, args, okMsg){
+  const {data, error} = await db.rpc(fn, args || {});
+  if(error){toast('Action impossible : ' + error.message); return null}
+  if(!data || !data.ok){toast(invErr(data)); return null}
+  if(okMsg) toast(okMsg);
+  return data;
+}
+function invPeriode(ref){
+  const base = Date.UTC(2027, 0, 1);
+  const r = ref ? new Date(ref + 'T00:00:00Z') : new Date();
+  const moisEcart = (r.getUTCFullYear() - 2027) * 12 + r.getUTCMonth();
+  const n = Math.max(0, Math.floor(moisEcart / 3));
+  const d = new Date(base); d.setUTCMonth(d.getUTCMonth() + n * 3);
+  const f = new Date(d); f.setUTCMonth(f.getUTCMonth() + 3); f.setUTCDate(f.getUTCDate() - 1);
+  const iso = x => x.toISOString().slice(0, 10);
+  return {debut:iso(d), fin:iso(f)};
+}
+function invPsyBanniere(){
+  const p = invPeriode(), today = todayDZ();
+  const diffJ = Math.round((new Date(p.debut + 'T00:00:00Z') - new Date(today + 'T00:00:00Z')) / 86400000);
+  if(diffJ >= 0 && diffJ <= 5) return `L’inventaire trimestriel des psychotropes (${fday(p.debut)} au ${fday(p.fin)}) commence dans ${diffJ} jour${diffJ > 1 ? 's' : ''}.`;
+  if(diffJ < 0) return `L’inventaire trimestriel des psychotropes (depuis le ${fday(p.debut)}) est à faire.`;
+  return null;
+}
+let INV = {sub:'psy', psy:{camp:null, lots:null, err:null, banniere:null}, gen:{camp:null, hist:null, selectedId:null, err:null}};
+function viewInventaire(){
+  $('#view').innerHTML = '<h2>Inventaire</h2><div id="invBox"><div class="card mut">Chargement…</div></div>';
+  invLoad();
+}
+async function invLoad(){
+  if(tab !== 'inventaire') return;
+  if(INV.sub === 'general') await invGenLoad(); else await invPsyLoad();
+}
+function invDraw(){
+  const box = $('#invBox'); if(!box) return;
+  const tabs = [['psy', 'Psychotropes'], ['general', 'Pharmacie générale']];
+  box.innerHTML = `<div class="acts" style="margin:.2rem 0 .4rem">${tabs.map(t => `<button data-invs="${t[0]}" class="${INV.sub === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>`
+    + (INV.sub === 'general' ? invGenHtml() : invPsyHtml());
+  box.onclick = invClick; box.onchange = invChange; box.onsubmit = invSubmit;
+}
+/* -- Psychotropes -- */
+async function invPsyLoad(){
+  const banniere = invPsyBanniere();
+  const {data, error} = await db.rpc('inv_psy_ouvrir');
+  if(tab !== 'inventaire') return;
+  if(error || !data || !data.ok){INV.psy = {camp:null, lots:[], err:(error && error.message) || invErr(data), banniere}; invDraw(); return}
+  INV.psy.camp = data.campagne; INV.psy.err = null; INV.psy.banniere = banniere;
+  const r2 = await db.rpc('inv_psy_liste', {p_campagne_id:INV.psy.camp.id});
+  if(tab !== 'inventaire') return;
+  INV.psy.lots = (r2.data && r2.data.ok) ? r2.data.lots : [];
+  invDraw();
+}
+function invPsyHtml(){
+  if(INV.psy.err) return `<div class="card t-bad">Lecture impossible : ${esc(INV.psy.err)}<br><small>Avez-vous bien lancé l’étape 47 dans Supabase ?</small></div>`;
+  const c = INV.psy.camp; if(!c) return '<div class="card mut">Chargement…</div>';
+  const peut = {a:invC('ajouter'), v:invC('valider')};
+  const lots = INV.psy.lots || [];
+  const nonComptes = lots.filter(l => l.stock_compte == null).length;
+  return (INV.psy.banniere ? `<div class="card t-warn">${esc(INV.psy.banniere)}</div>` : '')
+    + `<div class="card"><div class="item"><span>Période</span><b>${fday(c.periode_debut)} — ${fday(c.periode_fin)}</b></div>
+       <div class="item"><span>Statut</span><b class="tag ${c.statut === 'cloture' ? 't-ok' : 't-warn'}">${c.statut === 'cloture' ? 'Clôturé' : 'Ouvert'}</b></div></div>`
+    + (lots.length ? lots.map(invPsyLotHtml).join('') : '<div class="card mut">Aucun produit psychotrope dans le dernier import de stock (volet « Alerte péremption »).</div>')
+    + (c.statut === 'ouvert'
+        ? (peut.v ? `<div class="card"><button data-inv="cloturer-psy" class="pri">Clôturer l’inventaire</button>${nonComptes ? `<br><small class="mut">${nonComptes} produit(s) non compté(s) à ce stade.</small>` : ''}</div>` : '')
+        : `<div class="card"><p>Clôturé le ${fdt(c.cloture_le)} par ${esc(c.cloture_par_nom || '')}.</p>${peut.v ? '<button type="button" data-inv="rouvrir-psy">Rouvrir</button>' : ''}</div>` + invPsyRapportHtml(c.rapport));
+}
+function invPsyLotHtml(l){
+  const ecart = (l.stock_compte != null && l.stock_theorique != null) ? (l.stock_compte - l.stock_theorique) : null;
+  const suspect = ecart != null && Math.abs(ecart) > Math.max(Number(l.stock_theorique || 0) * 0.1, 2);
+  const peut = INV.psy.camp.statut === 'ouvert' && invC('ajouter');
+  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start">
+    <div><b>${esc(l.produit)}</b>${l.lot ? ` <small class="mut">lot ${esc(l.lot)}</small>` : ''}${l.bloque ? ' <span class="tag t-gray">Bloqué</span>' : ''}${suspect ? ' <span class="tag t-bad">À vérifier</span>' : ''}<br>
+    <small class="mut">Péremption ${l.per_mois && l.per_annee ? String(l.per_mois).padStart(2, '0') + '/' + l.per_annee : '—'} · Stock théorique ${fnum(l.stock_theorique)}${l.rotation_mensuelle != null ? ` · ~${fnum(l.rotation_mensuelle)}/mois` : ''}</small>
+    ${l.note ? `<br><small class="mut">${esc(l.note)}</small>` : ''}</div>
+    <div style="text-align:right">${l.stock_compte != null ? `<b class="num">${fnum(l.stock_compte)}</b><br><small class="mut">compté${ecart ? ` (écart ${ecart > 0 ? '+' : ''}${fnum(ecart)})` : ''}</small>` : '<span class="tag t-warn">Non compté</span>'}</div></div>
+    ${peut ? `<button type="button" data-inv="compter" data-p="${esc(l.produit)}" data-l="${esc(l.lot || '')}">${l.stock_compte != null ? 'Modifier le comptage' : 'Compter'}</button>` : ''}</div>`;
+}
+function invPsyRapportHtml(r){
+  if(!r) return '';
+  return `<div class="card"><h3 style="margin-top:0">Rapport d’inventaire</h3>
+    <div class="item"><span>Produits</span><b>${r.nb_lots}</b></div>
+    <div class="item"><span>Comptés</span><b>${r.nb_comptes}</b></div>
+    <div class="item"><span>Non comptés</span><b class="${r.nb_non_comptes ? 't-warn' : ''}">${r.nb_non_comptes}</b></div>
+    <div class="item"><span>Anomalies (écart important)</span><b class="${r.nb_anomalies ? 't-bad' : ''}">${r.nb_anomalies}</b></div></div>`
+    + ((r.anomalies && r.anomalies.length) ? `<div class="card"><h4 style="margin:0 0 .4rem">À vérifier</h4>${r.anomalies.map(a => `<div class="rrow"><div class="rl">${esc(a.produit)}${a.lot ? ' · lot ' + esc(a.lot) : ''}</div><div class="rr">théorique ${fnum(a.stock_theorique)} → compté ${fnum(a.stock_compte)} <small class="mut">(écart ${a.ecart > 0 ? '+' : ''}${fnum(a.ecart)})</small></div></div>`).join('')}</div>` : '');
+}
+async function invPsyCompterForm(produit, lot){
+  const l = (INV.psy.lots || []).find(x => x.produit === produit && (x.lot || '') === (lot || ''));
+  const v = await askForm({title:'Comptage : ' + produit, ok:'Enregistrer', fields:[
+    {k:'_i', type:'sep', label:lot ? ('Lot ' + lot) : '', hint:(l && l.stock_theorique != null) ? `Stock théorique (dernier import) : ${fnum(l.stock_theorique)}` : 'Aucun stock théorique connu pour ce produit.'},
+    {k:'stock', label:'Stock compté', type:'number', req:true, value:l ? l.stock_compte : null},
+    {k:'note', label:'Note (facultatif)', type:'textarea', value:l ? l.note : ''}]});
+  if(!v) return;
+  const r = await invRpc('inv_psy_compter', {p_campagne_id:INV.psy.camp.id, p_produit:produit, p_lot:lot || '', p_stock_compte:v.stock, p_note:v.note}, 'Comptage enregistré.');
+  if(r) invPsyLoad();
+}
+async function invPsyCloturer(){
+  const nonComptes = (INV.psy.lots || []).filter(l => l.stock_compte == null).length;
+  if(!confirm(`Clôturer l’inventaire des psychotropes${nonComptes ? ` avec ${nonComptes} produit(s) non compté(s)` : ''} ? Le rapport sera généré.`)) return;
+  const r = await invRpc('inv_psy_cloturer', {p_campagne_id:INV.psy.camp.id}, 'Inventaire clôturé.');
+  if(r) invPsyLoad();
+}
+async function invPsyRouvrir(){
+  if(!confirm('Rouvrir cet inventaire ?')) return;
+  const r = await invRpc('inv_psy_rouvrir', {p_campagne_id:INV.psy.camp.id}, 'Inventaire rouvert.');
+  if(r) invPsyLoad();
+}
+/* -- Pharmacie générale -- */
+async function invGenLoad(){
+  const r = await db.rpc('inv_campagnes_liste', {p_genre:'general'});
+  if(tab !== 'inventaire') return;
+  if(r.error || !r.data || !r.data.ok){INV.gen = {camp:null, hist:[], selectedId:null, err:(r.error && r.error.message) || invErr(r.data)}; invDraw(); return}
+  INV.gen.err = null; INV.gen.hist = r.data.campagnes;
+  if(!INV.gen.selectedId && INV.gen.hist.length){
+    const ouvert = INV.gen.hist.find(x => x.statut === 'ouvert');
+    INV.gen.selectedId = (ouvert || INV.gen.hist[0]).id;
+  }
+  if(INV.gen.selectedId && !INV.gen.hist.some(x => x.id === INV.gen.selectedId)) INV.gen.selectedId = INV.gen.hist[0] ? INV.gen.hist[0].id : null;
+  if(INV.gen.selectedId){
+    const d = await db.rpc('inv_general_detail', {p_campagne_id:INV.gen.selectedId});
+    if(tab !== 'inventaire') return;
+    INV.gen.camp = (d.data && d.data.ok) ? d.data.campagne : null;
+  } else INV.gen.camp = null;
+  invDraw();
+}
+function invGenHtml(){
+  if(INV.gen.err) return `<div class="card t-bad">Lecture impossible : ${esc(INV.gen.err)}<br><small>Avez-vous bien lancé l’étape 47 dans Supabase ?</small></div>`;
+  const hist = INV.gen.hist || [];
+  const peut = {a:invC('ajouter'), v:invC('valider')};
+  const sel = `<div class="card"><div class="row" style="align-items:center">
+    ${hist.length ? `<select id="invGenSel">${hist.map(c => `<option value="${c.id}"${c.id === INV.gen.selectedId ? ' selected' : ''}>${fday(c.periode_debut)} – ${fday(c.periode_fin)} (${c.statut === 'cloture' ? 'clôturé' : 'ouvert'})</option>`).join('')}</select>` : '<span class="mut">Aucun inventaire enregistré.</span>'}
+    ${peut.a ? '<button type="button" data-inv="nouveau-general" style="margin-left:auto">Nouvel inventaire</button>' : ''}</div></div>`;
+  const c = INV.gen.camp;
+  if(!c) return sel;
+  const d = c.donnees || {};
+  const srcLab = {manuel:'saisi', dawacore:'DawaCore', fichier:'fichier'};
+  const champHtml = ([k, label]) => {
+    const f = d[k], v = f ? Number(f.valeur) : '';
+    return `<label style="flex:1 1 11rem">${esc(label)}${f ? ` <small class="mut">(${srcLab[f.source] || f.source})</small>` : ''}<input id="invf_${k}" type="number" min="0" step="0.01" inputmode="decimal" value="${v}"${(c.statut !== 'ouvert' || !peut.a) ? ' disabled' : ''}></label>`;
+  };
+  const optsChamps = INV_CHAMPS.concat(INV_ENC).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('');
+  return sel + `<div class="card"><div class="item"><span>Période</span><b>${fday(c.periode_debut)} — ${fday(c.periode_fin)}</b></div>
+    <div class="item"><span>Statut</span><b class="tag ${c.statut === 'cloture' ? 't-ok' : 't-warn'}">${c.statut === 'cloture' ? 'Clôturé' : 'Ouvert'}</b></div></div>`
+    + ((c.statut === 'ouvert' && peut.a) ? `<div class="card"><h3 style="margin-top:0">Importer</h3>
+      <button type="button" data-inv="dawacore">Importer depuis DawaCore (espèces, CNAS, remises)</button>
+      <div class="row" style="margin-top:.5rem"><select id="invFichierChamp">${optsChamps}</select>
+      <button type="button" data-inv="fichier">Importer un fichier pour ce champ</button></div>
+      <small class="mut">« Importer depuis DawaCore » reprend le journal de caisse (espèces), les bordereaux CNAS encaissés et les remises de laboratoires/grossistes clôturées sur la période. Les autres champs s’importent depuis un fichier (le total d’une colonne) ou se saisissent directement ci-dessous.</small></div>` : '')
+    + `<form id="invGenForm" class="card"><h3 style="margin-top:0">Données</h3>
+      <div class="row">${INV_CHAMPS.map(champHtml).join('')}</div>
+      <div class="row" style="margin-top:.4rem">${INV_ENC.map(champHtml).join('')}</div>
+      ${(c.statut === 'ouvert' && peut.a) ? '<button class="pri" type="submit" style="margin-top:.5rem">Enregistrer</button>' : ''}</form>`
+    + `<div class="card"><div class="item"><span>Remises obtenues (avoir financier)</span><b class="num">${fmoney(d.remises_avoir ? d.remises_avoir.valeur : 0)}</b></div>
+       <div class="item"><span>Remises en bon d’achat (crédit futur)</span><b class="num">${fmoney(d.remises_bon ? d.remises_bon.valeur : 0)}</b></div>
+       <small class="mut">Alimentées uniquement par « Importer depuis DawaCore » (volet « Opérations »), sur la période choisie.</small></div>`
+    + (c.statut === 'ouvert'
+        ? (peut.v ? `<div class="card"><button data-inv="cloturer-general" class="pri">Clôturer l’inventaire</button></div>` : '')
+        : `<div class="card"><p>Clôturé le ${fdt(c.cloture_le)} par ${esc(c.cloture_par_nom || '')}.</p>${peut.v ? '<button type="button" data-inv="rouvrir-general">Rouvrir</button>' : ''}</div>` + invGenRapportHtml(c.rapport));
+}
+function invGenRapportHtml(r){
+  if(!r) return '';
+  const dep = Math.abs(r.ecart_exploitation) > r.seuil_alerte, denc = Math.abs(r.ecart_encaissement) > r.seuil_alerte;
+  return `<div class="card"><h3 style="margin-top:0">Rapport d’inventaire</h3>
+    <div class="item"><span>Stock initial</span><b class="num">${fmoney(r.stock_initial)}</b></div>
+    <div class="item"><span>Achats (nets des remises en avoir)</span><b class="num">${fmoney(r.achats_nets)}</b></div>
+    <div class="item"><span>Ventes</span><b class="num">${fmoney(r.ventes)}</b></div>
+    <div class="item"><span>Stock après inventaire</span><b class="num">${fmoney(r.stock_final)}</b></div>
+    <div class="item"><span><b>Écart d’exploitation</b></span><b class="num ${dep ? 't-bad' : 't-ok'}">${r.ecart_exploitation > 0 ? '+' : ''}${fmoney(r.ecart_exploitation)}</b></div>
+    <div class="item"><span>Total encaissements</span><b class="num">${fmoney(r.total_encaissements)}</b></div>
+    <div class="item"><span><b>Écart d’encaissement</b></span><b class="num ${denc ? 't-bad' : 't-ok'}">${r.ecart_encaissement > 0 ? '+' : ''}${fmoney(r.ecart_encaissement)}</b></div></div>`
+    + ((r.alertes && r.alertes.length) ? `<div class="card"><h4 style="margin:0 0 .4rem">Points à vérifier (audit)</h4>${r.alertes.map(a => `<div class="rrow"><div class="rl">${esc(a.message)}${a.montant != null ? `<br><small class="mut">Montant : ${fmoney(a.montant)}</small>` : ''}${a.champs ? `<br><small class="mut">${a.champs.map(x => esc((INV_CHAMPS.find(c => c[0] === x) || [x, x])[1])).join(', ')}</small>` : ''}</div></div>`).join('')}</div>` : '<div class="card t-ok">Aucune anomalie significative détectée.</div>');
+}
+async function invGenNouveau(){
+  const v = await askForm({title:'Nouvel inventaire — pharmacie générale', ok:'Créer', fields:[
+    {k:'debut', label:'Période : du', type:'date', req:true, value:addDays(todayDZ(), -30)},
+    {k:'fin', label:'au', type:'date', req:true, value:todayDZ()}]});
+  if(!v) return;
+  const r = await invRpc('inv_general_creer', {p_periode_debut:v.debut, p_periode_fin:v.fin}, 'Inventaire créé.');
+  if(r){INV.gen.selectedId = r.id; invGenLoad()}
+}
+async function invGenImporterDawacore(){
+  if(!INV.gen.camp) return;
+  const r = await invRpc('inv_general_importer_dawacore', {p_campagne_id:INV.gen.camp.id}, 'Données reprises depuis DawaCore.');
+  if(r) invGenLoad();
+}
+async function invImporterFichier(champ, label){
+  if(!INV.gen.camp) return;
+  const file = await achPickFile(); if(!file) return;
+  toast('Lecture du fichier…');
+  let rows;
+  try{rows = await achReadFile(file)}catch(_){return toast('Ce fichier ne peut pas être lu ici. Enregistrez-le au format CSV puis réessayez.')}
+  if(rows.filter(r => r.some(c => String(c).trim() !== '')).length < 1) return toast('Le fichier ne contient pas assez de lignes.');
+  const hr = achHeaderRow(rows), head = (rows[hr] || []).map(h => String(h).trim()), ncol = Math.max(...rows.slice(0, 80).map(r => r.length), 1);
+  const colOpts = Array.from({length:ncol}, (_, i) => [String(i), `${achLetter(i)} — ${head[i] ? head[i].slice(0, 40) : '(vide)'}`]);
+  const v = await askForm({title:'Importer : ' + label, ok:'Additionner', fields:[
+    {k:'_i', type:'sep', label:'Fichier : ' + file.name, hint:`${fnum(Math.max(rows.length - hr - 1, 0))} ligne(s) sous les titres.`},
+    {k:'col', label:'Colonne à additionner', type:'select', req:true, opts:[['', '— Choisir —'], ...colOpts]}]});
+  if(!v || v.col === '' || v.col == null) return;
+  const col = Number(v.col);
+  let total = 0;
+  for(let i = hr + 1; i < rows.length; i++){
+    const r = rows[i] || []; if(!r.some(c => String(c).trim() !== '')) continue;
+    const n = achNum(r[col]); if(!Number.isNaN(n)) total += n;
+  }
+  total = Math.round(total * 100) / 100;
+  const r = await invRpc('inv_general_champ', {p_campagne_id:INV.gen.camp.id, p_champ:champ, p_valeur:total, p_source:'fichier'}, `Importé : ${fmoney(total)}.`);
+  if(r) invGenLoad();
+}
+async function invGenCloturer(){
+  if(!confirm('Clôturer cet inventaire et générer le rapport d’audit ?')) return;
+  const r = await invRpc('inv_general_cloturer', {p_campagne_id:INV.gen.camp.id}, 'Inventaire clôturé.');
+  if(r) invGenLoad();
+}
+async function invGenRouvrir(){
+  if(!confirm('Rouvrir cet inventaire ?')) return;
+  const r = await invRpc('inv_general_rouvrir', {p_campagne_id:INV.gen.camp.id}, 'Inventaire rouvert.');
+  if(r) invGenLoad();
+}
+/* -- Evenements communs -- */
+function invClick(e){
+  const b = e.target.closest('[data-inv], [data-invs]'); if(!b) return;
+  const invs = b.dataset.invs;
+  if(invs){INV.sub = invs; invDraw(); invLoad(); return}
+  const a = b.dataset.inv;
+  if(a === 'compter'){invPsyCompterForm(b.dataset.p, b.dataset.l); return}
+  if(a === 'cloturer-psy'){invPsyCloturer(); return}
+  if(a === 'rouvrir-psy'){invPsyRouvrir(); return}
+  if(a === 'nouveau-general'){invGenNouveau(); return}
+  if(a === 'dawacore'){invGenImporterDawacore(); return}
+  if(a === 'fichier'){
+    const s = $('#invFichierChamp'); if(!s) return;
+    const champ = s.value, entry = INV_CHAMPS.concat(INV_ENC).find(x => x[0] === champ);
+    invImporterFichier(champ, entry ? entry[1] : champ);
+    return;
+  }
+  if(a === 'cloturer-general'){invGenCloturer(); return}
+  if(a === 'rouvrir-general'){invGenRouvrir(); return}
+}
+function invChange(e){
+  if(e.target.id === 'invGenSel'){INV.gen.selectedId = Number(e.target.value) || null; invGenLoad()}
+}
+async function invSubmit(e){
+  e.preventDefault();
+  if(e.target.id !== 'invGenForm' || !INV.gen.camp) return;
+  const camp = INV.gen.camp, d = camp.donnees || {};
+  let unOk = false;
+  for(const [k] of INV_CHAMPS.concat(INV_ENC)){
+    const el = $('#invf_' + k); if(!el || el.value === '') continue;
+    const v = Number(el.value); if(!Number.isFinite(v)) continue;
+    const cur = d[k] ? Number(d[k].valeur) : null;
+    if(cur !== null && v === cur) continue;
+    const r = await invRpc('inv_general_champ', {p_campagne_id:camp.id, p_champ:k, p_valeur:v, p_source:'manuel'});
+    if(!r) unOk = true;
+  }
+  if(!unOk) toast('Données enregistrées.');
+  invGenLoad();
 }
 
 /* ---- Sauvegarde et Fichiers (étape 42) ---- */
