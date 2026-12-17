@@ -1788,11 +1788,14 @@ function subGo(id){
 }
 document.addEventListener('click', ev => {const b = ev.target.closest && ev.target.closest('#view > .subnav [data-st]'); if(b) subGo(b.dataset.st)});
 new MutationObserver(() => {if(me && $('#view') && tab) subnavEnsure()}).observe(document.getElementById('view'), {childList:true});
-/* ---- Bordereaux CNAS (étape 41, propriétaire seulement) ---- */
-let BD = {rows:[], news:[], info:null, comptes:[], enc:'', err:null, an:null, centre:'', statut:'', q:'', open:'', n:0, lim:100, tok:0, loaded:false, timer:null};
+/* ---- Chifa Officine : bordereaux CNAS + CVM (étape 41/52, propriétaire seulement) ---- */
+let BD = {rows:[], news:[], info:null, comptes:[], enc:'', err:null, an:null, centre:'', statut:'', q:'', open:'', n:0, lim:100, tok:0, loaded:false, timer:null,
+  sub:'chifa', cvm:[], cvmLoaded:false, cvmErr:null, cvmEdit:null};
+const BD_CENTRES_MANUELS = ['21400', '81400'];
+const BDMERR = {centre_non_concerne:'Cette option n’est disponible que pour les centres 21400 et 81400.', pas_cloture:'Ce bordereau n’est pas encore clôturé.', montant_invalide:'Indiquez un montant encaissé valide.', compte_invalide:'Choisissez un compte bancaire valide.', deja_encaisse:'Ce bordereau est déjà encaissé.', introuvable:'Ce bordereau n’existe plus.'};
 const bdCompteNom = id => ((BD.comptes || []).find(c => c.id === id) || {}).nom || '?';
 const bdOn = () => !!me && me.role === 'owner' && !isPoste();
-const bdLabel = () => 'Bordereaux CNAS' + (BD.n ? ` (${BD.n})` : '');
+const bdLabel = () => 'Chifa Officine' + (BD.n ? ` (${BD.n})` : '');
 const BDST = {paye:['Payé', 't-ok'], attente:['Sans paiement enregistré', 't-warn'], ouvert:['Ouvert', 't-gray']};
 const BDNEWS = {nouveau:'Nouveau bordereau', clos:'Clôturé', depose:'Déposé', paiement:'Paiement reçu'};
 const bdSt = r => r.ouvert ? 'ouvert' : Number(r.mont_vir) > 0 ? 'paye' : 'attente';
@@ -1814,9 +1817,19 @@ function bdWatch(){
   bdRefreshNews(); BD.timer = setInterval(() => {if(!document.hidden) bdRefreshNews()}, 5 * 60000);
 }
 function viewBordereaux(){
-  $('#view').innerHTML = '<h2>Bordereaux CNAS</h2><div id="bdBox"><div class="card mut">Chargement…</div></div>';
+  $('#view').innerHTML = '<h2>Chifa Officine</h2><div id="bdBox"><div class="card mut">Chargement…</div></div>';
+  bdOpen();
+}
+function bdOpen(){
+  if(BD.sub === 'cvm'){
+    if(BD.cvmLoaded) cvmDraw(); else $('#bdBox').innerHTML = bdSubNavHtml() + '<div class="card mut">Chargement…</div>';
+    return cvmLoad();
+  }
   if(BD.loaded) bdDraw();
   bdLoad();
+}
+function bdSubNavHtml(){
+  return `<div class="row bd-sub"><button type="button" data-bd="sub-chifa" class="${BD.sub === 'chifa' ? 'pri' : ''}">Bordereaux Chifa</button><button type="button" data-bd="sub-cvm" class="${BD.sub === 'cvm' ? 'pri' : ''}">CVM</button></div>`;
 }
 async function bdLoad(){
   const tok = ++BD.tok;
@@ -1843,19 +1856,20 @@ async function bdLoad(){
     if(BD.an === null && BD.rows.length) BD.an = bdAn(BD.rows[0]);
     setNavText('bordereaux', bdLabel());
   }catch(e){if(tok !== BD.tok) return; BD.err = bdErr(e)}
-  if(tab === 'bordereaux') bdDraw();
+  if(tab === 'bordereaux' && BD.sub === 'chifa') bdDraw();
 }
 const bdVue = () => BD.rows.filter(r => (!BD.an || bdAn(r) === BD.an) && (!BD.centre || r.centre === BD.centre) && (!BD.statut || bdSt(r) === BD.statut) && (!BD.q || r.num.includes(BD.q)));
 function bdDraw(){
   const box = $('#bdBox'); if(!box) return;
-  if(BD.err){box.innerHTML = `<div class="card t-bad">${esc(BD.err)}</div>`; return}
+  box.onsubmit = null; box.onchange = null;
+  if(BD.err){box.innerHTML = bdSubNavHtml() + `<div class="card t-bad">${esc(BD.err)}</div>`; return}
   if(box.contains(document.activeElement) && document.activeElement.id === 'bdQ') return bdList();
   const i = BD.info || {}, vieux = i.dernier_envoi && Date.now() - Date.parse(i.dernier_envoi) > 24 * 3600e3;
   const opt = (vals, cur, tous) => `<option value="">${tous}</option>` + vals.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('');
   const ans = [...new Set(BD.rows.map(bdAn))].sort().reverse().map(v => [v, v]);
   const centres = [...new Set(BD.rows.map(r => r.centre))].sort().map(v => [v, v]);
   const prog = box.querySelector('details'), ouvert = prog ? prog.open : !i.dernier_envoi;
-  box.innerHTML = `<div class="card">
+  box.innerHTML = bdSubNavHtml() + `<div class="card">
       ${i.date_sauvegarde ? `<small class="${vieux ? 't-warn' : 'mut'}">Données de la sauvegarde du ${bdQuand(i.date_sauvegarde)}${vieux ? ' · le PC Chifa n’a rien envoyé depuis plus de 24 h' : ''}</small>`
         : '<b>Aucune donnée reçue.</b> <small class="mut">Installez le programme sur le PC de Chifa.</small>'}
       <div class="row"><button type="button" data-bd="maj">Actualiser</button><button type="button" data-bd="xls">Exporter vers Excel</button></div>
@@ -1887,24 +1901,26 @@ function bdList(){
         <span class="bd-l"><b>n° ${esc(r.num)}</b><span class="mut">centre ${esc(r.centre)} · ${r.factures} ${plural(r.factures, 'facture', 'factures')}</span><span class="tag ${BDST[st][1]}">${BDST[st][0]}</span></span>
         <span class="bd-l"><span>Total <b>${fmoney(r.total_off)}</b></span>${st === 'paye' ? `<span>Viré <b>${fmoney(r.mont_vir)}</b></span>` : ''}${r.date_depot ? `<span class="mut">Déposé le ${fday(r.date_depot)}</span>` : ''}</span>
         ${o ? `<span class="bd-d">${ligne('Montant bordereau', fmoney(r.mont_bord))}${ligne('Part assuré', fmoney(r.mont_ass))}${ligne('Part officine', fmoney(r.mont_off))}${ligne('Majoration', fmoney(r.majoration))}${ligne('Majoration FAE', fmoney(r.fae))}${ligne('Total officine', fmoney(r.total_off))}${st === 'paye' ? ligne('Écart à vérifier', fmoney((Math.round(r.total_off * 100) - Math.round(r.mont_vir * 100)) / 100)) + '<small class="mut">L’écart peut venir de factures annulées ou rejetées, encore comptées dans le total.</small>' : ''}</span>` : ''}
-      </button>` + (o && st === 'paye' ? bdEncHtml(r, id) : '')}).join('') : '<div class="card mut">Aucun bordereau.</div>')
+      </button>` + (o && (st === 'paye' || (st === 'attente' && BD_CENTRES_MANUELS.includes(r.centre))) ? bdEncHtml(r, id) : '')}).join('') : '<div class="card mut">Aucun bordereau.</div>')
     + (V.length > BD.lim ? `<div class="row"><button type="button" data-bd="plus">Afficher plus (${V.length - BD.lim} restants)</button></div>` : '')
     + '<small class="mut">« Sans paiement enregistré » ne veut pas forcément dire impayé : l’état n’a peut-être pas été consulté dans Chifa.</small>';
 }
 function bdEncHtml(r, id){
+  const manuel = BD_CENTRES_MANUELS.includes(r.centre);
   if(r.compte_id){
-    return `<div class="row bd-enc"><span class="mut">Encaissé le ${fday((r.encaisse_le || '').slice(0, 10))} dans <b>${esc(bdCompteNom(r.compte_id))}</b></span>
+    return `<div class="row bd-enc"><span class="mut">Encaissé le ${fday((r.encaisse_le || '').slice(0, 10))} dans <b>${esc(bdCompteNom(r.compte_id))}</b>${r.mont_vir_manuel ? ' <span class="tag">saisi à la main</span>' : ''}</span>
       <button type="button" data-bd="annuler-encaissement" data-id="${esc(id)}">Annuler l’encaissement</button></div>`;
   }
   if(BD.enc === id){
     const actifs = (BD.comptes || []).filter(c => c.actif);
     return `<div class="row bd-enc">${actifs.length
-        ? `<select id="bdCpt"><option value="">Choisir un compte…</option>${actifs.map(c => `<option value="${c.id}">${esc(c.nom)}</option>`).join('')}</select>
-           <button type="button" class="pri" data-bd="encaisser-valider" data-id="${esc(id)}">Confirmer</button>`
+        ? `${manuel ? '<input id="bdEncMontant" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Montant encaissé">' : ''}
+           <select id="bdCpt"><option value="">Choisir un compte…</option>${actifs.map(c => `<option value="${c.id}">${esc(c.nom)}</option>`).join('')}</select>
+           <button type="button" class="pri" data-bd="${manuel ? 'encaisser-manuel-valider' : 'encaisser-valider'}" data-id="${esc(id)}">Confirmer</button>`
         : '<small class="mut">Aucun compte bancaire configuré. Ajoutez-en un dans Paramètres.</small>'}
       <button type="button" data-bd="encaisser-fermer">Annuler</button></div>`;
   }
-  return `<div class="row bd-enc"><button type="button" data-bd="encaisser" data-id="${esc(id)}">Encaisser</button></div>`;
+  return `<div class="row bd-enc">${manuel ? '<small class="mut">L’état de ce centre ne peut pas être importé automatiquement : saisissez le montant encaissé à la main.</small>' : ''}<button type="button" data-bd="encaisser" data-id="${esc(id)}">${manuel ? 'Encaisser manuellement' : 'Encaisser'}</button></div>`;
 }
 async function bdExport(){
   const tete = ['N° bordereau', 'Centre', 'Factures', 'Montant bordereau', 'Part assuré', 'Part officine', 'Majoration FAE', 'Majoration', 'Total officine', 'Montant viré', 'Déposé le', 'Statut'];
@@ -1955,6 +1971,18 @@ async function bdAction(a, el){
     BD.enc = ''; toast('Bordereau encaissé.');
     return bdLoad();
   }
+  if(a === 'encaisser-manuel-valider'){
+    const sel = $('#bdCpt'), compteId = sel ? Number(sel.value) : 0;
+    const montant = Number(($('#bdEncMontant') || {}).value || 0);
+    if(!compteId) return toast('Choisissez un compte bancaire.');
+    if(!(montant > 0)) return toast('Indiquez le montant encaissé.');
+    const [num, centre] = el.dataset.id.split('|');
+    const {data, error} = await db.rpc('bordereaux_encaisser_manuel', {p_num:num, p_centre:centre, p_compte_id:compteId, p_montant:montant});
+    if(error || !data || !data.ok) return toast(error ? bdErr(error) : (BDMERR[data && data.error] || 'Action impossible.'));
+    BD.enc = ''; toast('Bordereau encaissé.');
+    return bdLoad();
+  }
+  if(a === 'sub-chifa' || a === 'sub-cvm'){BD.sub = a === 'sub-cvm' ? 'cvm' : 'chifa'; return bdOpen()}
   if(a === 'annuler-encaissement'){
     if(!confirm('Annuler cet encaissement ?\n\nLe bordereau redeviendra « non encaissé » et le montant sera retiré du compte bancaire.')) return;
     const [num, centre] = el.dataset.id.split('|');
@@ -1977,8 +2005,96 @@ async function bdAction(a, el){
     toast('Programme téléchargé. Lancez-le sur le PC de Chifa.');
     return bdLoad();
   }
+  if(a === 'cvm-nouveau'){BD.cvmEdit = {}; return cvmDraw()}
+  if(a === 'cvm-fermer-form'){BD.cvmEdit = null; return cvmDraw()}
+  if(a === 'cvm-editer'){
+    const row = BD.cvm.find(c => c.id === Number(el.dataset.id));
+    BD.cvmEdit = row ? {...row} : {};
+    return cvmDraw();
+  }
+  if(a === 'cvm-creer' || a === 'cvm-modifier'){
+    const v = sel => {const x = $(sel); return x ? x.value.trim() : ''};
+    const num = v('#cvmNum');
+    if(!num) return toast('Le numéro du bordereau est obligatoire.');
+    const nbRaw = v('#cvmNb'), nb = nbRaw === '' ? null : Number(nbRaw);
+    const recuRaw = v('#cvmRecu'), recu = recuRaw === '' ? null : Number(recuRaw);
+    const rejeteRaw = v('#cvmRejete'), rejete = rejeteRaw === '' ? null : Number(rejeteRaw);
+    const depose = Number(v('#cvmDepose') || 0);
+    const depot = v('#cvmDepot') || null, verif = v('#cvmVerif') || null, enc = v('#cvmEnc') || null;
+    const note = v('#cvmNote');
+    let data, error;
+    if(a === 'cvm-creer'){
+      ({data, error} = await db.rpc('cvm_creer', {p_num:num, p_date_depot:depot, p_date_verification:verif, p_date_encaissement:enc, p_montant_depose:depose, p_nb_ordonnances:nb, p_montant_recu:recu, p_montant_rejete:rejete, p_note:note || null}));
+    }else{
+      const redepotEl = $('#cvmRedepot'), redepot = redepotEl && redepotEl.value ? Number(redepotEl.value) : null;
+      ({data, error} = await db.rpc('cvm_modifier', {p_id:Number(el.dataset.id), p_num:num, p_date_depot:depot, p_date_verification:verif, p_date_encaissement:enc, p_montant_depose:depose, p_nb_ordonnances:nb, p_montant_recu:recu, p_montant_rejete:rejete, p_redepose_dans_id:redepot, p_note:note || null}));
+    }
+    if(error || !data || !data.ok) return toast(error ? bdErr(error) : (CVMERR[data && data.error] || 'Action impossible.'));
+    BD.cvmEdit = null; toast('Bordereau CVM enregistré.');
+    return cvmLoad();
+  }
+  if(a === 'cvm-supprimer'){
+    if(!confirm('Supprimer ce bordereau CVM ?')) return;
+    const {data, error} = await db.rpc('cvm_supprimer', {p_id:Number(el.dataset.id)});
+    if(error || !data || !data.ok) return toast(error ? bdErr(error) : (CVMERR[data && data.error] || 'Action impossible.'));
+    toast('Bordereau CVM supprimé.');
+    return cvmLoad();
+  }
 }
 document.addEventListener('click', e => {const b = e.target.closest && e.target.closest('[data-bd]'); if(b && tab === 'bordereaux') bdAction(b.dataset.bd, b)});
+const CVMERR = {redepot_invalide:'Le bordereau suivant choisi n’est pas valide.', num_invalide:'Indiquez un numéro de bordereau valide.', montant_invalide:'Les montants doivent être positifs ou nuls.', donnees_invalides:'Le nombre d’ordonnances n’est pas valide.', introuvable:'Ce bordereau CVM n’existe plus.'};
+async function cvmLoad(){
+  const {data, error} = await db.rpc('cvm_liste');
+  if(tab !== 'bordereaux' || BD.sub !== 'cvm') return;
+  if(error || !data || !data.ok){BD.cvmErr = error ? bdErr(error) : 'Lecture impossible.'; BD.cvm = []}
+  else{BD.cvmErr = null; BD.cvm = data.bordereaux || []}
+  BD.cvmLoaded = true;
+  cvmDraw();
+}
+function cvmFormHtml(){
+  const e = BD.cvmEdit;
+  if(!e) return '<div class="card"><button type="button" data-bd="cvm-nouveau">+ Ajouter un bordereau CVM</button></div>';
+  const plusTard = e.id ? BD.cvm.filter(c => c.id > e.id) : [];
+  return `<div class="card">
+    <div class="row">
+      <label style="flex:1 1 9rem">N° du bordereau<input id="cvmNum" maxlength="30" value="${esc(e.num || '')}" placeholder="Ex. 0456"></label>
+      <label style="flex:1 1 8rem">Nombre d’ordonnances<input id="cvmNb" type="number" min="0" step="1" value="${e.nb_ordonnances ?? ''}"></label>
+    </div>
+    <div class="row">
+      <label style="flex:1 1 9rem">Date de dépôt<input type="date" id="cvmDepot" value="${esc(e.date_depot || (e.id ? '' : todayDZ()))}"></label>
+      <label style="flex:1 1 9rem">Date de vérification<input type="date" id="cvmVerif" value="${esc(e.date_verification || '')}"></label>
+      <label style="flex:1 1 9rem">Date d’encaissement<input type="date" id="cvmEnc" value="${esc(e.date_encaissement || '')}"></label>
+    </div>
+    <div class="row">
+      <label style="flex:1 1 9rem">Montant déposé<input id="cvmDepose" type="number" min="0" step="0.01" inputmode="decimal" value="${e.montant_depose ?? 0}"></label>
+      <label style="flex:1 1 9rem">Montant reçu<input id="cvmRecu" type="number" min="0" step="0.01" inputmode="decimal" value="${e.montant_recu ?? ''}"></label>
+      <label style="flex:1 1 9rem">Montant rejeté<input id="cvmRejete" type="number" min="0" step="0.01" inputmode="decimal" value="${e.montant_rejete ?? ''}"></label>
+    </div>
+    ${e.id ? `<label>Rejet redéposé dans le bordereau<select id="cvmRedepot"><option value="">— Non redéposé —</option>${plusTard.map(c => `<option value="${c.id}"${e.redepose_dans_id === c.id ? ' selected' : ''}>n° ${esc(c.num)}</option>`).join('')}</select>${!plusTard.length ? '<small class="mut">Disponible une fois le bordereau suivant créé.</small>' : ''}</label>` : ''}
+    <label>Note (facultatif)<input id="cvmNote" maxlength="300" value="${esc(e.note || '')}"></label>
+    <div class="row"><button type="button" class="pri" data-bd="${e.id ? 'cvm-modifier' : 'cvm-creer'}" data-id="${e.id || ''}">Enregistrer</button><button type="button" data-bd="cvm-fermer-form">Annuler</button></div>
+  </div>`;
+}
+function cvmRowHtml(r){
+  const redepose = r.redepose_dans_id ? BD.cvm.find(c => c.id === r.redepose_dans_id) : null;
+  return `<div class="card">
+    <div class="item"><span><b>n° ${esc(r.num)}</b>${r.date_depot ? ` <span class="mut">déposé le ${fday(r.date_depot)}</span>` : ''}</span></div>
+    <div class="bd-l"><span>Déposé <b>${fmoney(r.montant_depose)}</b></span>${r.montant_recu != null ? `<span>Reçu <b>${fmoney(r.montant_recu)}</b></span>` : ''}${r.montant_rejete != null ? `<span>Rejeté <b>${fmoney(r.montant_rejete)}</b></span>` : ''}${r.nb_ordonnances != null ? `<span class="mut">${r.nb_ordonnances} ${plural(r.nb_ordonnances, 'ordonnance', 'ordonnances')}</span>` : ''}</div>
+    <div class="mut" style="font-size:.9em">${[r.date_verification ? `Vérifié le ${fday(r.date_verification)}` : '', r.date_encaissement ? `Encaissé le ${fday(r.date_encaissement)}` : '', redepose ? `Rejet redéposé dans n° ${esc(redepose.num)}` : ''].filter(Boolean).join(' · ')}</div>
+    ${r.note ? `<p class="mut">${esc(r.note)}</p>` : ''}
+    <div class="row"><button type="button" data-bd="cvm-editer" data-id="${r.id}">Modifier</button><button type="button" data-bd="cvm-supprimer" data-id="${r.id}">Supprimer</button></div>
+  </div>`;
+}
+function cvmDraw(){
+  const box = $('#bdBox'); if(!box) return;
+  box.onsubmit = null; box.onchange = null;
+  if(BD.cvmErr){box.innerHTML = bdSubNavHtml() + `<div class="card t-bad">${esc(BD.cvmErr)}</div>`; return}
+  const tot = k => BD.cvm.reduce((s, r) => s + Number(r[k] || 0), 0);
+  box.innerHTML = bdSubNavHtml()
+    + `<div class="hsum">${rcTile('Bordereaux CVM', BD.cvm.length)}${rcTile('Déposé', fmoney(tot('montant_depose')))}${rcTile('Reçu', fmoney(tot('montant_recu')))}${rcTile('Rejeté', fmoney(tot('montant_rejete')))}</div>`
+    + cvmFormHtml()
+    + (BD.cvm.length ? BD.cvm.map(cvmRowHtml).join('') : '<div class="card mut">Aucun bordereau CVM.</div>');
+}
 /* ---- Comptes bancaires pour bordereaux Chifa (étape 43, propriétaire seulement) ---- */
 let CB = {comptes:[], edit:null, releveFor:null, releveDebut:null, releveFin:null, releveData:null, releveErr:null, mvOpen:null, paieMois:null};
 const CB_TYPES_SUGGESTIONS = ['Virement paie', 'Frais bancaires', 'Frais comptable', 'Cotisation CNAS', 'Cotisation CASNOS', 'G50', 'Impôts'];
@@ -2043,7 +2159,7 @@ function cbReleveHtml(c){
 function cbDraw(){
   const box = $('#prmcb'); if(!box) return;
   box.innerHTML = `<div class="card"><h2>Comptes bancaires</h2>
-    <small class="mut">Ces comptes servent à encaisser les bordereaux CNAS, à recevoir les versements d’espèces et le TPE des recettes journalières, et à suivre vos autres mouvements (virement de la paie, frais, cotisations…).</small></div>`
+    <small class="mut">Ces comptes servent à encaisser les bordereaux Chifa, à recevoir les versements d’espèces et le TPE des recettes journalières, et à suivre vos autres mouvements (virement de la paie, frais, cotisations…).</small></div>`
     + (CB.comptes.length ? CB.comptes.map(c => `<div class="card">
         <div class="item"><span>${esc(c.nom)}${c.actif ? '' : ' <small class="mut">(archivé)</small>'}${c.tpe_defaut ? ' <span class="tag t-ok">Compte TPE par défaut</span>' : ''}</span>
           <span><b>${fmoney(c.solde)}</b></span></div>
@@ -2502,7 +2618,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 51 (menu, grossistes liés, suppression d'inventaire)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 52 (Chifa Officine renommé, encaissement manuel, CVM)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -9460,7 +9576,7 @@ function invGenHtml(){
       <button type="button" data-inv="dawacore">Importer depuis DawaCore (espèces, CNAS, remises)</button>
       <div class="row" style="margin-top:.5rem"><select id="invFichierChamp">${optsChamps}</select>
       <button type="button" data-inv="fichier">Importer un fichier pour ce champ</button></div>
-      <small class="mut">« Importer depuis DawaCore » reprend le journal de caisse (espèces), les bordereaux CNAS encaissés et les remises de laboratoires/grossistes clôturées sur la période. Les autres champs s’importent depuis un fichier (le total d’une colonne) ou se saisissent directement ci-dessous.</small></div>` : '')
+      <small class="mut">« Importer depuis DawaCore » reprend le journal de caisse (espèces), les bordereaux Chifa encaissés et les remises de laboratoires/grossistes clôturées sur la période. Les autres champs s’importent depuis un fichier (le total d’une colonne) ou se saisissent directement ci-dessous.</small></div>` : '')
     + `<form id="invGenForm" class="card"><h3 style="margin-top:0">Données</h3>
       <div class="row">${INV_CHAMPS.map(champHtml).join('')}</div>
       <div class="row" style="margin-top:.4rem">${INV_ENC.map(champHtml).join('')}</div>
@@ -9607,7 +9723,7 @@ function svDraw(){
   const owner = me.role === 'owner';
   box.innerHTML = `<div class="card">
     <p>Créez un fichier Excel avec toutes les données de DawaCore, à garder de votre côté (PC, clé USB…) en plus de ce qui est déjà sur le serveur.</p>
-    ${!owner ? '<p class="mut"><small>Votre sauvegarde ne contiendra pas les chèques, la paie, ni les bordereaux CNAS (réservés au titulaire).</small></p>' : ''}
+    ${!owner ? '<p class="mut"><small>Votre sauvegarde ne contiendra pas les chèques, la paie, ni les bordereaux Chifa (réservés au titulaire).</small></p>' : ''}
     <div class="row"><button class="pri" id="svGo"${SV.loading ? ' disabled' : ''}>${SV.loading ? 'Préparation…' : 'Télécharger une sauvegarde'}</button></div>
   </div>
   <h3>Historique</h3>
