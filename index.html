@@ -2044,7 +2044,7 @@ document.addEventListener('input', e => {
 
 function render(){
   const v=can('commandes','voir');
-  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['bordereaux',bdLabel(),bdOn()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['caisse','Caisse',can('caisse','voir')&&caisseOn()&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['sauvegarde','Sauvegarde',can('sauvegarde','voir')&&!isPoste()],['fichiers','Fichiers',can('fichiers','voir')&&!isPoste()],['param','Paramètres',true]].filter(t=>t[2]);
+  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['bordereaux',bdLabel(),bdOn()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['caisse','Caisse',can('caisse','voir')&&caisseOn()&&!isPoste()],['perem','Alerte péremption',can('perem','voir')&&peremOn()&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['sauvegarde','Sauvegarde',can('sauvegarde','voir')&&!isPoste()],['fichiers','Fichiers',can('fichiers','voir')&&!isPoste()],['param','Paramètres',true]].filter(t=>t[2]);
   UIT.all=all;
   if(tab!=='profil' && !all.some(t=>t[0]===tab)) tab=all[0]?.[0];
   const tabs=navGroup(all);
@@ -2076,6 +2076,7 @@ function render(){
   else if(tab==='bordereaux') viewBordereaux();
   else if(tab==='cheques') viewCheques();
   else if(tab==='caisse') viewCaisse();
+  else if(tab==='perem') viewPerem();
   else if(tab==='param') viewParam();
   else if(tab==='popup') viewPopup();
   else if(tab==='sauvegarde') viewSauvegarde();
@@ -2399,7 +2400,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 45 (journal de caisse)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 46 (alerte péremption)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -3176,15 +3177,20 @@ async function viewSettings(){
     <small class="mut">Besoins et surstocks entre pharmacies, avec réponses et dates de livraison estimées. Vous choisissez qui voit chaque publication. Désactivé, le volet disparaît pour tout le monde ; les publications déjà enregistrées sont conservées.</small></div>
     <div class="card"><h2>Journal de caisse</h2>
     <label class="fopt"><input type="checkbox" id="setCx"${CFG.caisse ? ' checked' : ''}${dis}><span><b>Activer le volet « Caisse »</b></span></label>
-    <small class="mut">Recettes journalières (espèces, TPE) et dépenses en espèces (achats, acomptes, paiements grossistes). Réservé au propriétaire par défaut ; vous pouvez déléguer l’accès dans « Droits ». Désactivé, le volet disparaît pour tout le monde ; les données déjà enregistrées sont conservées.</small></div>`;
+    <small class="mut">Recettes journalières (espèces, TPE) et dépenses en espèces (achats, acomptes, paiements grossistes). Réservé au propriétaire par défaut ; vous pouvez déléguer l’accès dans « Droits ». Désactivé, le volet disparaît pour tout le monde ; les données déjà enregistrées sont conservées.</small></div>
+    <div class="card"><h2>Alerte péremption</h2>
+    <label class="fopt"><input type="checkbox" id="setPe"${CFG.perem ? ' checked' : ''}${dis}><span><b>Activer le volet « Alerte péremption »</b></span></label>
+    <small class="mut">Stock par lot, rotation des ventes et risque de péremption (lot par lot, par ordre de péremption), regroupé par code de nomenclature pour les équivalents génériques. Réservé au propriétaire par défaut ; vous pouvez déléguer l’accès dans « Droits ». Désactivé, le volet disparaît pour tout le monde ; les données déjà importées sont conservées.</small></div>`;
   const done = async (er, msg, undo) => {
     if(er){toast(er.code === '42501' ? 'Action non autorisée avec votre compte.' : 'Enregistrement impossible : ' + er.message); if(undo) undo()}
     else toast(msg);
     await loadCfg(); render();   // les onglets et l'Accueil suivent le réglage
   };
-  const sp = $('#setPt'), pr = $('#setPres'), se = $('#setEc'), sh = $('#setHs'), sd = $('#setDm'), sx = $('#setEch'), sq = $('#setHsPt'), scx = $('#setCx');
+  const sp = $('#setPt'), pr = $('#setPres'), se = $('#setEc'), sh = $('#setHs'), sd = $('#setDm'), sx = $('#setEch'), sq = $('#setHsPt'), scx = $('#setCx'), spe = $('#setPe');
   if(scx) scx.onchange = async () => {scx.disabled = true; const er = await saveSetting('caisse_actif', scx.checked);
     await done(er, scx.checked ? 'Volet « Caisse » activé.' : 'Volet « Caisse » désactivé pour toute l’équipe.', () => {scx.checked = !scx.checked})};
+  if(spe) spe.onchange = async () => {spe.disabled = true; const er = await saveSetting('perem_actif', spe.checked);
+    await done(er, spe.checked ? 'Volet « Alerte péremption » activé.' : 'Volet « Alerte péremption » désactivé pour toute l’équipe.', () => {spe.checked = !spe.checked})};
   if(sq) sq.onchange = async () => {sq.disabled = true; const er = await saveSetting('pointage_hs_actif', sq.checked);
     await done(er, sq.checked ? 'Les employés peuvent pointer leurs heures supplémentaires.' : 'Le pointage des heures supplémentaires est désactivé.', () => {sq.checked = !sq.checked})};
   if(sx) sx.onchange = async () => {sx.disabled = true; const er = await saveSetting('echanges_actif', sx.checked);
@@ -4003,7 +4009,7 @@ async function loadCfg(){
   if(error || !data){CFG.loaded = false; return}
   const g = k => (data.find(r => r.key === k) || {}).value;
   const n = (k, d) => {const v = g(k); return typeof v === 'number' && Number.isFinite(v) ? v : d};
-  CFG = {pointage:g('pointage_actif') !== false, presents:g('accueil_presents') !== false, tol:n('horaires_tolerance', 5), seuil:n('horaires_seuil', 30), hs:g('heures_supp_actif') !== false, dem:g('demandes_actif') !== false, ech:g('echanges_actif') !== false, hspt:g('pointage_hs_actif') === true, hsptKnown:g('pointage_hs_actif') !== undefined, pin:g('pointage_pin_actif') !== false, caisse:g('caisse_actif') === true, loaded:true};
+  CFG = {pointage:g('pointage_actif') !== false, presents:g('accueil_presents') !== false, tol:n('horaires_tolerance', 5), seuil:n('horaires_seuil', 30), hs:g('heures_supp_actif') !== false, dem:g('demandes_actif') !== false, ech:g('echanges_actif') !== false, hspt:g('pointage_hs_actif') === true, hsptKnown:g('pointage_hs_actif') !== undefined, pin:g('pointage_pin_actif') !== false, caisse:g('caisse_actif') === true, perem:g('perem_actif') === true, loaded:true};
 }
 const ptOn = () => CFG.pointage;
 // Pointer ses heures supplémentaires (étape 16) : un adjoint ou un employé, depuis son propre compte, jamais depuis le Poste pharmacie
@@ -8105,6 +8111,7 @@ const DR_M = {
   cheques:{voir:'Voir la liste des chèques', ajouter:'Enregistrer un chèque', modifier:'Modifier un chèque, le marquer « remis », gérer la liste des bénéficiaires', supprimer:'Supprimer un chèque', valider:'Marquer un chèque « encaissé »'},
   cheques_comptes:{voir:'Voir les soldes bancaires et les alimentations', ajouter:'Ajouter une alimentation (saisie ou fichier Excel), créer une banque', modifier:'Modifier les alimentations, le solde de départ, les banques', supprimer:'Supprimer des alimentations et des banques'},
   caisse:{voir:'Voir le journal de caisse (recettes et dépenses)', ajouter:'Saisir les recettes du jour, ajouter une sortie ou un paiement à un grossiste', modifier:'Modifier les recettes, les sorties et les paiements déjà saisis', supprimer:'Supprimer une sortie ou un paiement'},
+  perem:{voir:'Voir l’alerte péremption (stock par lot, rotation des ventes, risques)', ajouter:'Importer le stock et les ventes (fichiers Excel)'},
   pointage:{voir:'Voir le pointage', ajouter:'Pointer ses propres arrivées et départs', modifier:'Corriger le pointage de l’équipe', supprimer:'Supprimer des pointages', valider:'Voir toute l’équipe et valider les écarts'},
   horaires:{voir:'Voir les horaires de l’équipe', modifier:'Modifier les horaires', supprimer:'Supprimer des horaires', valider:'Voir les écarts entre horaires et pointage'},
   heures_supp:{voir:'Voir ses heures supplémentaires', ajouter:'Déclarer ou pointer ses heures supplémentaires', modifier:'Saisir ou corriger les heures de toute l’équipe', supprimer:'Supprimer des déclarations', valider:'Valider ou refuser les heures supplémentaires'},
@@ -8804,6 +8811,233 @@ async function cxSubmit(e){
     if(ok){CX.editPaiement = null; cxLoadDep()}
     return;
   }
+}
+
+
+/* ---- Alerte péremption (étape 46) ---- */
+const peremOn = () => CFG.perem;
+const peC = a => can('perem', a);
+const peEchC = () => can('echanges', 'ajouter');
+const PE_RISQUE = {expire:['Expiré', 't-bad'], risque_eleve:['Risque élevé (pas de vente)', 't-bad'], a_risque:['À risque', 't-warn'], ok:['OK', 't-ok'], sans_peremption:['Sans péremption suivie', 't-gray']};
+const PEERR = {pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', donnees_invalides:'Fichier illisible ou vide : vérifiez les colonnes choisies.', dates_invalides:'Aucune date de vente exploitable dans ce fichier.'};
+let PE = {tout:false, data:null, loaded:false, erreur:null, ouvert:{}};
+
+function viewPerem(){
+  $('#view').innerHTML = '<h2>Alerte péremption</h2><div id="pebox"><div class="card mut">Chargement…</div></div>';
+  peLoad();
+}
+async function peLoad(){
+  const {data, error} = await db.rpc('perem_risque_liste', {p_tout:PE.tout});
+  if(tab !== 'perem') return;
+  if(error){PE.erreur = error.message; PE.data = null}
+  else if(!data || !data.ok){PE.erreur = PEERR[data && data.error] || 'Lecture impossible.'; PE.data = null}
+  else {PE.erreur = null; PE.data = data}
+  PE.loaded = true;
+  peDraw();
+}
+function peDraw(){
+  const box = $('#pebox'); if(!box) return;
+  if(PE.erreur && !PE.data) return box.innerHTML = `<div class="card t-bad">Lecture impossible : ${esc(PE.erreur)}<br><small>Avez-vous bien lancé l’étape 46 dans Supabase ?</small></div>`;
+  const d = PE.data, groupes = (d && d.groupes) || [];
+  const peut = peC('ajouter');
+  const maj = (imp, label) => imp
+    ? `<small class="mut">${label} : ${fnum(imp.nb_lignes)} ligne(s), importé le ${esc(achWhen(imp.quand))}${imp.periode_debut ? ` (période du ${fday(imp.periode_debut)} au ${fday(imp.periode_fin)}, ${imp.nb_mois} mois)` : ''}</small>`
+    : `<small class="mut">${label} : aucun import.</small>`;
+  box.innerHTML = `<div class="card">
+      ${peut ? `<div class="acts"><button type="button" data-pe="impstock">Importer le stock</button><button type="button" data-pe="impventes">Importer des ventes</button></div>` : ''}
+      ${maj(d && d.dernier_import_stock, 'Stock')}<br>${maj(d && d.dernier_import_ventes, 'Ventes')}</div>
+      <div class="card"><label class="fopt"><input type="checkbox" id="peTout"${PE.tout ? ' checked' : ''}><span>Voir tout le catalogue (pas seulement les risques)</span></label></div>
+      ${!groupes.length
+        ? `<div class="card mut">${d && d.dernier_import_stock ? 'Aucun risque détecté pour le moment.' : 'Importez d’abord votre stock (et vos ventes) pour voir apparaître les risques de péremption.'}</div>`
+        : groupes.map(peGroupeHtml).join('')}`;
+  box.onclick = peClick; box.onchange = peChange;
+}
+function peGroupeHtml(g){
+  const st = PE_RISQUE[g.statut] || ['?', 't-gray'];
+  const ouvert = !!PE.ouvert[g.grp];
+  const nom = (g.nomenclature && g.nomenclature.dci) || (g.produits || []).join(' / ');
+  return `<div class="card"><div class="rrow" data-pe="toggle" data-grp="${esc(g.grp)}" style="cursor:pointer">
+    <div class="rl"><b>${esc(nom)}</b>${g.de ? ` <small class="mut">(${esc(g.de)})</small>` : ''}<br>
+    <small class="mut">Stock total ${fnum(g.stock_total)} · rotation ${fnum(g.taux_mensuel)}/mois${(g.produits || []).length > 1 ? ` · ${(g.produits || []).length} produits équivalents` : ''}</small></div>
+    <div class="rr"><span class="${st[1]}">${st[0]}</span></div></div>
+    ${ouvert ? (g.lots || []).map(l => peLotHtml(l, g)).join('') : ''}</div>`;
+}
+function peLotHtml(l, g){
+  const st = PE_RISQUE[l.risque] || ['?', 't-gray'];
+  const per = (l.per_mois && l.per_annee) ? `${String(l.per_mois).padStart(2, '0')}/${l.per_annee}` : 'sans date';
+  const peutPublier = peEchC() && l.stock > 0 && l.risque !== 'ok' && l.risque !== 'sans_peremption';
+  return `<div class="rrow" style="padding-left:1rem"><div class="rl">${esc(l.produit)}${l.lot ? ' · lot ' + esc(l.lot) : ''}${l.bloque ? ' <span class="t-gray">Bloqué</span>' : ''}<br>
+    <small class="mut">Péremption ${per} · stock ${fnum(l.stock)}${l.fournisseur ? ' · ' + esc(l.fournisseur) : ''}</small></div>
+    <div class="rr"><span class="${st[1]}">${st[0]}</span>${peutPublier ? `<button type="button" data-pe="echange" data-id="${l.id}" data-grp="${esc(g.grp)}">Publier échange</button>` : ''}</div></div>`;
+}
+async function peClick(e){
+  const b = e.target.closest('[data-pe]'); if(!b) return;
+  const a = b.dataset.pe;
+  if(a === 'toggle'){const grp = b.dataset.grp; PE.ouvert[grp] = !PE.ouvert[grp]; return peDraw()}
+  if(a === 'impstock') return peImport('stock');
+  if(a === 'impventes') return peImport('ventes');
+  if(a === 'echange'){
+    const g = (PE.data && PE.data.groupes || []).find(x => x.grp === b.dataset.grp);
+    const l = g && (g.lots || []).find(x => String(x.id) === b.dataset.id);
+    if(l) return pePublierEchange(l);
+  }
+}
+function peChange(e){
+  if(e.target.id === 'peTout'){PE.tout = e.target.checked; return peLoad()}
+}
+async function pePublierEchange(l){
+  const per = (l.per_mois && l.per_annee) ? `${l.per_annee}-${String(l.per_mois).padStart(2, '0')}-01` : '';
+  const fields = [
+    {k:'produit', label:'Produit', type:'text', req:true, max:120, value:l.produit},
+    {k:'quantite', label:'Quantité (facultatif)', type:'number', value:l.stock},
+    {k:'peremption', label:'Date de péremption (facultatif)', type:'date', value:per},
+    {k:'note', label:'Note (facultatif)', type:'textarea', max:400, value:'Lot à écouler (alerte péremption).'}];
+  const v = await askForm({title:'Publier en surstock : ' + l.produit, ok:'Publier', fields,
+    check:v => (v.quantite !== null && v.quantite <= 0 ? 'Quantité invalide.' : '')});
+  if(!v) return;
+  const d = await echRpc('echange_save', {p_id:null, p_type:'surstock', p_produit:v.produit, p_quantite:v.quantite, p_peremption:v.peremption || null, p_pour_le:null, p_note:v.note, p_audience:null, p_cibles:null});
+  if(d) toast('Publication enregistrée dans Échanges.');
+}
+
+/* -- Import des fichiers (stock par lot / ventes detaillees) -- */
+const PE_HEAD = /d[ée]signation|libell|produit|^lot$|p[ée]r\.|p[ée]remption|^stock$|qt[ée]|quantit|vendu|^date$|fournisseur|laboratoire|famille|nature|bloqu|^d\.e\.?$|^de$/i;
+function peHeaderRow(rows){
+  let best = 0, bs = -1;
+  for(let i = 0; i < Math.min(rows.length, 25); i++){
+    const r = rows[i] || [], texts = r.filter(c => typeof c === 'string' && c.trim() !== ''), hits = texts.filter(c => PE_HEAD.test(c)).length;
+    const s = hits * 3 + (r.some(c => typeof c === 'number') ? 0 : Math.min(texts.length, 6));
+    if(s > bs){bs = s; best = i}
+  }
+  return best;
+}
+function peGuess(head, kind){
+  const low = head.map(h => String(h).toLowerCase()), find = re => low.findIndex(h => re.test(h));
+  const first = (...res) => {for(const re of res){const i = find(re); if(i >= 0) return i} return -1};
+  const d = first(/d[ée]signation|libell/, /produit|article|^nom/);
+  const de = first(/^d\.e\.?$|^de$/, /code.?nomen|nomenclature/);
+  if(kind === 'stock'){
+    return {
+      d, de,
+      l: first(/^lot$/),
+      per: first(/p[ée]r\./, /p[ée]remption/),
+      s: first(/^stock$/, /qt[ée]|quantit/),
+      f: first(/fournisseur/),
+      lab: first(/laboratoire/),
+      fam: first(/famille/),
+      nat: first(/nature/),
+      b: first(/bloqu/)
+    };
+  }
+  return {d, de, q:first(/vendu/, /qt[ée]|quantit/), dt:first(/^date$/, /date/)};
+}
+function pePerMM(v){
+  if(v == null || v === '') return [null, null];
+  if(typeof v === 'number' && window.XLSX && XLSX.SSF){
+    try{const o = XLSX.SSF.parse_date_code(v); if(o && o.m && o.y) return [o.m, o.y]}catch(_){}
+  }
+  const m = /^(\d{1,2})\s*\/\s*(\d{2,4})\s*$/.exec(String(v).trim());
+  if(!m) return [null, null];
+  const mo = Number(m[1]); let yr = Number(m[2]); if(m[2].length <= 2) yr += 2000;
+  return (mo < 1 || mo > 12) ? [null, null] : [mo, yr];
+}
+function peDateISO(v){
+  if(v == null || v === '') return null;
+  if(typeof v === 'number' && window.XLSX && XLSX.SSF){
+    try{const o = XLSX.SSF.parse_date_code(v); if(o && o.y) return `${o.y}-${String(o.m).padStart(2, '0')}-${String(o.d).padStart(2, '0')}`}catch(_){}
+  }
+  const s = String(v).trim();
+  if(/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const m = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4})$/.exec(s);
+  if(m){let yr = Number(m[3]); if(m[3].length <= 2) yr += 2000; return `${yr}-${String(Number(m[2])).padStart(2, '0')}-${String(Number(m[1])).padStart(2, '0')}`}
+  return null;
+}
+const peNat = v => {const s = String(v || '').toLowerCase(); return /psychotrope/.test(s) ? 'psychotrope' : /control/.test(s) ? 'controlee' : null};
+const peBool = v => ['oui', 'true', '1', 'o', 'yes'].includes(String(v || '').trim().toLowerCase());
+function peBuildStock(rows, hr, m){
+  const out = []; let ign = 0;
+  for(let i = hr + 1; i < rows.length; i++){
+    const r = rows[i] || [];
+    if(!r.some(c => String(c).trim() !== '')) continue;
+    const p = String(r[m.d] ?? '').replace(/\s+/g, ' ').trim(), s = achNum(r[m.s]);
+    if(!p || Number.isNaN(s)){ign++; continue}
+    const [pm, py] = m.per >= 0 ? pePerMM(r[m.per]) : [null, null];
+    out.push({
+      p:p.slice(0, 200), d:m.de >= 0 ? (String(r[m.de] ?? '').trim() || null) : null, l:m.l >= 0 ? (String(r[m.l] ?? '').trim() || null) : null,
+      pm, py, s:Math.max(Math.round(s * 100) / 100, 0),
+      f:m.f >= 0 ? (String(r[m.f] ?? '').trim() || null) : null, lab:m.lab >= 0 ? (String(r[m.lab] ?? '').trim() || null) : null,
+      fam:m.fam >= 0 ? (String(r[m.fam] ?? '').trim() || null) : null, nat:m.nat >= 0 ? peNat(r[m.nat]) : null, b:m.b >= 0 ? peBool(r[m.b]) : false
+    });
+  }
+  return {rows:out, ign};
+}
+function peBuildVentes(rows, hr, m){
+  const out = []; let ign = 0;
+  for(let i = hr + 1; i < rows.length; i++){
+    const r = rows[i] || [];
+    if(!r.some(c => String(c).trim() !== '')) continue;
+    const p = String(r[m.d] ?? '').replace(/\s+/g, ' ').trim(), q = achNum(r[m.q]), dt = peDateISO(r[m.dt]);
+    if(!p || Number.isNaN(q) || !dt){ign++; continue}
+    out.push({p:p.slice(0, 200), d:m.de >= 0 ? (String(r[m.de] ?? '').trim() || null) : null, q:Math.round(q * 100) / 100, dt});
+  }
+  return {rows:out, ign};
+}
+async function peImport(kind){
+  if(!peC('ajouter')) return toast(PEERR.pas_de_droit);
+  const file = await achPickFile(); if(!file) return;
+  toast('Lecture du fichier…');
+  let rows;
+  try{rows = await achReadFile(file)}catch(_){return toast('Ce fichier ne peut pas être lu ici. Enregistrez-le au format CSV (Fichier > Enregistrer sous) puis réessayez.')}
+  if(rows.filter(r => r.some(c => String(c).trim() !== '')).length < 2) return toast('Le fichier ne contient pas assez de lignes.');
+  const hr = peHeaderRow(rows), head = (rows[hr] || []).map(h => String(h).trim()), ncol = Math.max(...rows.slice(0, 80).map(r => r.length), 1);
+  const g = peGuess(head, kind);
+  const colOpts = Array.from({length:ncol}, (_, i) => [String(i), `${achLetter(i)} — ${head[i] ? head[i].slice(0, 40) : '(vide)'}`]);
+  const val = i => (i != null && i >= 0) ? String(i) : '';
+  const none = [['', '— Aucune —']], must = [['', '— Choisir —']];
+  const fields = kind === 'stock' ? [
+    {k:'_i', type:'sep', label:'Fichier : ' + file.name, hint:`${fnum(Math.max(rows.length - hr - 1, 0))} lignes sous les titres. Vérifiez que les colonnes choisies sont les bonnes.`},
+    {k:'d', label:'Colonne du produit', type:'select', req:true, value:val(g.d), opts:[...must, ...colOpts]},
+    {k:'s', label:'Colonne du stock', type:'select', req:true, value:val(g.s), opts:[...must, ...colOpts]},
+    {k:'per', label:'Colonne de la péremption (MM/AA)', type:'select', value:val(g.per), opts:[...none, ...colOpts]},
+    {k:'l', label:'Colonne du lot', type:'select', value:val(g.l), opts:[...none, ...colOpts]},
+    {k:'de', label:'Colonne du code nomenclature (D.E)', type:'select', value:val(g.de), opts:[...none, ...colOpts]},
+    {k:'f', label:'Colonne du fournisseur', type:'select', value:val(g.f), opts:[...none, ...colOpts]},
+    {k:'lab', label:'Colonne du laboratoire', type:'select', value:val(g.lab), opts:[...none, ...colOpts]},
+    {k:'fam', label:'Colonne de la famille', type:'select', value:val(g.fam), opts:[...none, ...colOpts]},
+    {k:'nat', label:'Colonne « nature » (psychotrope…)', type:'select', value:val(g.nat), opts:[...none, ...colOpts]},
+    {k:'b', label:'Colonne « bloqué » (Oui/Non)', type:'select', value:val(g.b), opts:[...none, ...colOpts]},
+    {k:'hr', label:'Numéro de la ligne des titres', type:'number', req:true, value:hr + 1}
+  ] : [
+    {k:'_i', type:'sep', label:'Fichier : ' + file.name, hint:`${fnum(Math.max(rows.length - hr - 1, 0))} lignes sous les titres. Vérifiez que les colonnes choisies sont les bonnes.`},
+    {k:'d', label:'Colonne du produit', type:'select', req:true, value:val(g.d), opts:[...must, ...colOpts]},
+    {k:'q', label:'Colonne de la quantité vendue', type:'select', req:true, value:val(g.q), opts:[...must, ...colOpts]},
+    {k:'dt', label:'Colonne de la date de vente', type:'select', req:true, value:val(g.dt), opts:[...must, ...colOpts]},
+    {k:'de', label:'Colonne du code nomenclature (D.E)', type:'select', value:val(g.de), opts:[...none, ...colOpts]},
+    {k:'hr', label:'Numéro de la ligne des titres', type:'number', req:true, value:hr + 1}
+  ];
+  const v = await askForm({title:kind === 'stock' ? 'Importer le stock' : 'Importer des ventes', ok:'Continuer', fields,
+    check:v => (!Number.isInteger(v.hr) || v.hr < 1 || v.hr > rows.length) ? 'Numéro de la ligne des titres invalide.' : ''});
+  if(!v) return;
+  const num = x => (x === '' || x === null) ? -1 : Number(x);
+  const m = kind === 'stock'
+    ? {d:num(v.d), s:num(v.s), per:num(v.per), l:num(v.l), de:num(v.de), f:num(v.f), lab:num(v.lab), fam:num(v.fam), nat:num(v.nat), b:num(v.b)}
+    : {d:num(v.d), q:num(v.q), dt:num(v.dt), de:num(v.de)};
+  const b = kind === 'stock' ? peBuildStock(rows, v.hr - 1, m) : peBuildVentes(rows, v.hr - 1, m);
+  if(!b.rows.length) return toast('Aucune ligne exploitable : vérifiez les colonnes choisies.');
+  if(b.rows.length > (kind === 'stock' ? 30000 : 200000)) return toast('Trop de lignes dans ce fichier.');
+  const msg = kind === 'stock'
+    ? `Importer ${fnum(b.rows.length)} lignes de stock ? Ceci remplace entièrement le stock précédemment importé.${b.ign ? `\n${fnum(b.ign)} ${plural(b.ign, 'ligne ignorée', 'lignes ignorées')} (sans nom ou sans quantité).` : ''}`
+    : `Importer ${fnum(b.rows.length)} lignes de ventes ? Ceci remplace les ventes précédemment importées.${b.ign ? `\n${fnum(b.ign)} ${plural(b.ign, 'ligne ignorée', 'lignes ignorées')} (sans nom, sans quantité ou sans date).` : ''}`;
+  if(!confirm(msg)) return;
+  const d = await peRpc(kind === 'stock' ? 'perem_import_stock' : 'perem_import_ventes', {p_rows:b.rows});
+  if(!d) return;
+  toast(kind === 'stock' ? `Stock importé : ${fnum(d.nb_lignes)} lignes.` : `Ventes importées : ${fnum(d.nb_lignes)} lignes sur ${d.nb_mois} mois (du ${fday(d.periode_debut)} au ${fday(d.periode_fin)}).`);
+  peLoad();
+}
+async function peRpc(fn, args){
+  const {data, error} = await db.rpc(fn, args || {});
+  if(error){toast('Action impossible : ' + error.message); return null}
+  if(!data || !data.ok){toast(PEERR[data && data.error] || 'Action refusée.'); return null}
+  return data;
 }
 
 /* ---- Sauvegarde et Fichiers (étape 42) ---- */
