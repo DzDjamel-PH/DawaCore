@@ -2098,13 +2098,16 @@ function cvmDraw(){
 /* ---- Comptes bancaires pour bordereaux Chifa (étape 43, propriétaire seulement) ---- */
 let CB = {comptes:[], edit:null, releveFor:null, releveDebut:null, releveFin:null, releveData:null, releveErr:null, mvOpen:null, paieMois:null};
 const CB_TYPES_SUGGESTIONS = ['Virement paie', 'Frais bancaires', 'Frais comptable', 'Cotisation CNAS', 'Cotisation CASNOS', 'G50', 'Impôts'];
-const CB_TYPE_LABELS = {bordereau_cnas:'Bordereau CNAS', versement_tpe:'TPE (recettes du jour)', versement_bancaire:'Versement espèces'};
-const CBERR = {pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', introuvable:'Ce compte ou ce mouvement n’existe plus.', type_invalide:'Indiquez un type de mouvement (60 caractères max).', sens_invalide:'Sens de mouvement invalide.', montant_invalide:'Montant invalide.', date_invalide:'Date invalide.', compte_invalide:'Compte bancaire invalide ou archivé.'};
+const CB_TYPE_LABELS = {bordereau_cnas:'Bordereau CNAS', versement_tpe:'TPE (recettes du jour)', versement_bancaire:'Versement espèces', cheque:'Chèque'};
+const CBERR = {pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', introuvable:'Ce compte ou ce mouvement n’existe plus.', type_invalide:'Indiquez un type de mouvement (60 caractères max).', sens_invalide:'Sens de mouvement invalide.', montant_invalide:'Montant invalide.', date_invalide:'Date invalide.', compte_invalide:'Compte bancaire invalide ou archivé.', nom_invalide:'Nom du compte invalide.', lignes_invalides:'Fichier refusé : vérifiez les colonnes choisies (montant, date) et les dates (pas plus de 3 ans en arrière).'};
+function viewComptesBancairesVolet(){
+  $('#view').innerHTML = '<h2>Comptes bancaires</h2><div id="cbBox"><div class="card mut">Chargement…</div></div>';
+  viewComptesBancaires();
+}
 async function viewComptesBancaires(){
-  const box = $('#prmcb'); if(!box || !bdOn()) return;
-  box.innerHTML = '<div class="card mut">Chargement…</div>';
+  const box = $('#cbBox'); if(!box || !bdOn()) return;
   const {data, error} = await db.rpc('comptes_bancaires_liste');
-  if(!$('#prmcb')) return;
+  if(!$('#cbBox')) return;
   if(error || !data || !data.ok) return box.innerHTML = `<div class="card t-bad">${esc(error ? bdErr(error) : 'Lecture impossible.')}</div>`;
   CB.comptes = data.comptes || [];
   cbDraw();
@@ -2115,7 +2118,9 @@ function cbForm(c){
       <label style="flex:2 1 14rem">Nom du compte<input id="cbNom" maxlength="100" value="${esc(c ? c.nom : '')}" placeholder="Ex. BNA Ksar Chellala"></label>
       <label style="flex:1 1 10rem">Solde de départ (DA)<input id="cbSolde" type="number" step="0.01" inputmode="decimal" value="${c ? c.solde_depart : 0}"></label>
     </div>
-    <div class="row"><button type="button" class="pri" data-cb="${c ? 'maj:' + c.id : 'ajouter'}">Enregistrer</button><button type="button" data-cb="fermer-form">Annuler</button></div>
+    <label style="max-width:16rem">À la date du (facultatif)<input id="cbSoldeDate" type="date" value="${c && c.solde_depart_date ? c.solde_depart_date : ''}" max="${todayDZ()}"></label>
+    <small class="mut">Laissez vide pour que tout compte depuis toujours. Avec une date, seuls les mouvements à partir de ce jour-là sont ajoutés au solde de départ.</small>
+    <div class="row" style="margin-top:.4rem"><button type="button" class="pri" data-cb="${c ? 'maj:' + c.id : 'ajouter'}">Enregistrer</button><button type="button" data-cb="fermer-form">Annuler</button></div>
   </div>`;
 }
 function cbMvForm(c){
@@ -2148,25 +2153,41 @@ function cbReleveHtml(c){
       <label style="flex:1 1 9rem">Au<input type="date" id="cbRelFin" data-cid="${c.id}" value="${CB.releveFin}" max="${todayDZ()}"></label>
     </div>
     ${CB.releveErr ? `<p class="t-bad">${esc(CB.releveErr)}</p>` : ''}
-    ${rows.length ? rows.map(m => `<div class="rrow"><div class="rl"><b>${esc(CB_TYPE_LABELS[m.type] || m.type)}</b> · ${m.sens === 'entree' ? 'Entrée' : 'Sortie'}${m.note ? `<br><small class="mut">${esc(m.note)}</small>` : ''}<br><small class="mut">${fday(m.date)}</small></div>
+    ${rows.length ? rows.map(m => `<div class="rrow"><div class="rl"><b>${esc(CB_TYPE_LABELS[m.type] || m.type)}</b> · ${m.sens === 'entree' ? 'Entrée' : 'Sortie'}${m.note ? `<br><small class="mut">${esc(m.note)}</small>` : ''}<br><small class="mut">${fday(m.date)} · solde après : ${fmoney(m.solde_apres)}</small></div>
       <div class="rr"><b class="num">${m.sens === 'sortie' ? '-' : ''}${fmoney(m.montant)}</b>
       ${m.source === 'manuel' ? `<button type="button" data-cb="mv-suppr:${m.mouvement_id}">Supprimer</button>` : ''}</div></div>`).join('')
       : '<p class="mut">Aucun mouvement sur cette période.</p>'}
-    <div class="row" style="margin-top:.4rem"><button type="button" data-cb="${CB.mvOpen === c.id ? 'mvfermer' : 'mvouvrir:' + c.id}">${CB.mvOpen === c.id ? 'Annuler' : '+ Ajouter un mouvement'}</button></div>
+    <div class="row" style="margin-top:.4rem">
+      <button type="button" data-cb="${CB.mvOpen === c.id ? 'mvfermer' : 'mvouvrir:' + c.id}">${CB.mvOpen === c.id ? 'Annuler' : '+ Ajouter un mouvement'}</button>
+      ${rows.length ? `<button type="button" data-cb="export-xlsx:${c.id}">Exporter (Excel)</button><button type="button" data-cb="export-pdf:${c.id}">Exporter (PDF)</button>` : ''}
+    </div>
     ${CB.mvOpen === c.id ? cbMvForm(c) : ''}
   </div>`;
 }
+function cbEtatChip(c){
+  if(c.etat === 'ok') return '<span class="tag t-ok">Solde suffisant</span>';
+  if(c.etat === 'attente') return '<span class="tag t-warn">Suffisant si les sommes attendues arrivent</span>';
+  if(c.etat === 'insuffisant') return '<span class="tag t-bad">Solde insuffisant</span>';
+  return '';
+}
 function cbDraw(){
-  const box = $('#prmcb'); if(!box) return;
-  box.innerHTML = `<div class="card"><h2>Comptes bancaires</h2>
-    <small class="mut">Ces comptes servent à encaisser les bordereaux Chifa, à recevoir les versements d’espèces et le TPE des recettes journalières, et à suivre vos autres mouvements (virement de la paie, frais, cotisations…).</small></div>`
+  const box = $('#cbBox'); if(!box) return;
+  box.innerHTML = `<div class="card">
+    <small class="mut">Ces comptes servent à encaisser les bordereaux Chifa, les chèques, à recevoir les versements d’espèces et le TPE des recettes journalières, et à suivre vos autres mouvements (virement de la paie, frais, cotisations…). Ils sont réservés au titulaire.</small></div>`
     + (CB.comptes.length ? CB.comptes.map(c => `<div class="card">
         <div class="item"><span>${esc(c.nom)}${c.actif ? '' : ' <small class="mut">(archivé)</small>'}${c.tpe_defaut ? ' <span class="tag t-ok">Compte TPE par défaut</span>' : ''}</span>
           <span><b>${fmoney(c.solde)}</b></span></div>
+        <div class="hsum">
+          <div><small class="mut">Chèques remis, non encaissés</small><b>${fmoney(c.cheques_remis_total)}${c.cheques_remis_nb ? ` (${c.cheques_remis_nb})` : ''}</b></div>
+          <div><small class="mut">Chèques non remis</small><b>${fmoney(c.cheques_non_remis_total)}${c.cheques_non_remis_nb ? ` (${c.cheques_non_remis_nb})` : ''}</b></div>
+          <div><small class="mut">Sommes attendues</small><b>${fmoney(c.a_venir)}</b></div>
+        </div>
+        ${cbEtatChip(c) ? `<div style="margin:.3rem 0">${cbEtatChip(c)}</div>` : ''}
         <div class="row">
           <button type="button" data-cb="editer:${c.id}">Modifier</button>
           <button type="button" data-cb="${c.actif ? 'archiver' : 'desarchiver'}:${c.id}">${c.actif ? 'Archiver' : 'Réactiver'}</button>
           <button type="button" data-cb="${c.tpe_defaut ? 'tpe-retirer' : 'tpe-definir:' + c.id}">${c.tpe_defaut ? 'Retirer le statut TPE' : 'Définir comme compte TPE'}</button>
+          ${c.actif ? `<button type="button" data-cb="imp:${c.id}">Importer un fichier Excel</button>` : ''}
           <button type="button" data-cb="${CB.releveFor === c.id ? 'rel-fermer' : 'rel-ouvrir:' + c.id}">${CB.releveFor === c.id ? 'Masquer le relevé' : 'Voir le relevé'}</button>
         </div>
         ${CB.edit === c.id ? cbForm(c) : ''}
@@ -2199,18 +2220,21 @@ async function cbAction(raw){
     return viewComptesBancaires();
   }
   if(a === 'ajouter' || a === 'maj'){
-    const nomEl = $('#cbNom'), soldeEl = $('#cbSolde'), nom = nomEl ? nomEl.value.trim() : '';
+    const nomEl = $('#cbNom'), soldeEl = $('#cbSolde'), dateEl = $('#cbSoldeDate'), nom = nomEl ? nomEl.value.trim() : '';
     if(!nom) return toast('Le nom du compte est obligatoire.');
-    const solde = Number(soldeEl ? soldeEl.value : 0) || 0;
+    const solde = Number(soldeEl ? soldeEl.value : 0) || 0, soldeDate = dateEl && dateEl.value ? dateEl.value : null;
     const {data, error} = a === 'ajouter'
-      ? await db.rpc('comptes_bancaires_creer', {p_nom:nom, p_solde_depart:solde})
-      : await db.rpc('comptes_bancaires_modifier', {p_id:id, p_nom:nom, p_solde_depart:solde});
-    if(error || !data || !data.ok) return toast(error ? bdErr(error) : 'Action impossible.');
+      ? await db.rpc('comptes_bancaires_creer', {p_nom:nom, p_solde_depart:solde, p_solde_depart_date:soldeDate})
+      : await db.rpc('comptes_bancaires_modifier', {p_id:id, p_nom:nom, p_solde_depart:solde, p_solde_depart_date:soldeDate});
+    if(error || !data || !data.ok) return toast(error ? bdErr(error) : (CBERR[data && data.error] || 'Action impossible.'));
     CB.edit = null; toast('Compte enregistré.');
     await viewComptesBancaires();
     if(BD.loaded) bdLoad();
     return;
   }
+  if(a === 'imp') return cbImportStart(id);
+  if(a === 'export-xlsx'){const c = CB.comptes.find(x => x.id === id); if(c) cbExportXlsx(c); return}
+  if(a === 'export-pdf'){const c = CB.comptes.find(x => x.id === id); if(c) cbExportPdf(c); return}
   if(a === 'tpe-definir' || a === 'tpe-retirer'){
     const {data, error} = await db.rpc('comptes_bancaires_definir_tpe', {p_compte_id: a === 'tpe-retirer' ? null : id});
     if(error || !data || !data.ok) return toast(error ? bdErr(error) : (CBERR[data && data.error] || 'Action impossible.'));
@@ -2252,6 +2276,100 @@ async function cbAction(raw){
     return cbLoadReleve(CB.releveFor);
   }
 }
+/* --- Import d'un fichier Excel de mouvements (comptes bancaires) --- */
+function cbImportStart(cid){
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls,.csv,.tsv,.txt';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if(!f) return;
+    let rows; try{toast('Lecture du fichier…'); rows = await achReadFile(f)}catch(_){return toast('Fichier illisible. Choisissez un fichier Excel (.xlsx, .xls) ou .csv.')}
+    rows = rows.filter(r => Array.isArray(r));
+    if(rows.length < 2) return toast('Ce fichier est vide ou ne contient pas de tableau.');
+    cbImportDialog(f.name, rows, cid);
+  };
+  inp.click();
+}
+function cbImportDialog(name, rows, cid){
+  const act = CB.comptes.filter(c => c.actif); if(!act.length) return toast('Aucun compte actif.');
+  const hr = cqHeadRow(rows), g = cqGuess(rows[hr] || []);
+  const S = {rows, hr, mc:g.m, dc:g.d, lc:g.l, fb:todayDZ(), compte: act.some(c => c.id === cid) ? cid : act[0].id};
+  const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'cbov'; ov.style.alignItems = 'flex-start'; ov.style.overflow = 'auto';
+  document.body.appendChild(ov); $('#app').inert = true;
+  const close = () => {ov.remove(); $('#app').inert = false; document.removeEventListener('keydown', onk)}, onk = e => {if(e.key === 'Escape') close()};
+  document.addEventListener('keydown', onk);
+  const colOpts = cur => `<option value="-1">— aucune —</option>` + (rows[S.hr] || []).map((h, i) => `<option value="${i}"${cur === i ? ' selected' : ''}>${achLetter(i)} – ${esc(String(h).trim().slice(0, 40) || '(vide)')}</option>`).join('');
+  const draw = () => {
+    const c = cqImpCalc(S), ap = c.lignes.slice(0, 5);
+    ov.innerHTML = `<div class="card" style="max-width:640px;width:100%;margin:1rem auto"><h3 style="margin-top:0">Importer des mouvements</h3><small class="mut">Fichier : ${esc(name)}</small>
+      <label>Compte<select id="cbi_c">${act.map(c2 => `<option value="${c2.id}"${c2.id === S.compte ? ' selected' : ''}>${esc(c2.nom)}</option>`).join('')}</select></label>
+      <label>Les titres des colonnes sont à la ligne n°<input id="cbi_h" type="number" min="1" max="${Math.min(rows.length, 200)}" value="${S.hr + 1}"></label>
+      <div class="row"><label>Colonne du montant<select id="cbi_m">${colOpts(S.mc)}</select></label><label>Colonne de la date<select id="cbi_d">${colOpts(S.dc)}</select></label><label>Colonne du libellé<select id="cbi_l">${colOpts(S.lc)}</select></label></div>
+      <label>Date à utiliser quand la ligne n’a pas de date<input id="cbi_f" type="date" value="${esc(S.fb)}"></label>
+      <div class="card" style="background:var(--bg)"><b>${c.lignes.length}</b> ${plural(c.lignes.length, 'ligne à importer', 'lignes à importer')} · total <b class="num">${fmoney(c.tot)}</b>
+        ${c.ign || c.totaux ? `<br><small class="mut">${c.ign ? `${c.ign} ${plural(c.ign, 'ligne ignorée', 'lignes ignorées')} (montant illisible ou date hors limites)` : ''}${c.ign && c.totaux ? ' · ' : ''}${c.totaux ? `${c.totaux} ${plural(c.totaux, 'ligne de total ignorée', 'lignes de total ignorées')}` : ''}</small>` : ''}
+        ${S.mc < 0 ? '<br><span class="t-bad">Choisissez la colonne du montant.</span>' : ''}
+        ${ap.length ? `<div style="margin-top:.4rem">${ap.map(x => `<div class="rrow" style="padding:.2rem 0"><div class="rl"><small>${esc(fday(x.d))} · ${esc(x.l || 'sans libellé')}</small></div><div class="rr num"><small>${fmoney(x.m)}</small></div></div>`).join('')}${c.lignes.length > ap.length ? '<small class="mut">… et les autres lignes.</small>' : ''}</div>` : ''}</div>
+      <small class="mut">Pas de souci si vous importez deux fois le même fichier : les lignes déjà importées sont ignorées.</small>
+      <div class="row"><button class="pri" id="cbi_ok"${c.lignes.length ? '' : ' disabled'}>Importer ${c.lignes.length} ${plural(c.lignes.length, 'ligne', 'lignes')}</button><button id="cbi_x">Annuler</button></div></div>`;
+    $('#cbi_c').onchange = e => {S.compte = Number(e.target.value)};
+    $('#cbi_h').onchange = e => {const n = Math.max(1, Math.min(rows.length, Number(e.target.value) || 1)); S.hr = n - 1; const g2 = cqGuess(rows[S.hr] || []); S.mc = g2.m; S.dc = g2.d; S.lc = g2.l; draw()};
+    $('#cbi_m').onchange = e => {S.mc = Number(e.target.value); draw()}; $('#cbi_d').onchange = e => {S.dc = Number(e.target.value); draw()}; $('#cbi_l').onchange = e => {S.lc = Number(e.target.value); draw()};
+    $('#cbi_f').onchange = e => {if(e.target.value){S.fb = e.target.value; draw()}};
+    $('#cbi_x').onclick = close;
+    $('#cbi_ok').onclick = async () => {
+      const btn = $('#cbi_ok'); btn.disabled = true; btn.textContent = 'Import en cours…';
+      let add = 0, ign = 0;
+      for(let i = 0; i < c.lignes.length; i += 2000){
+        const {data, error} = await db.rpc('compte_mouvement_import', {p_compte_id:S.compte, p_fichier:name, p_lignes:c.lignes.slice(i, i + 2000)});
+        if(error || !data || !data.ok){btn.disabled = false; btn.textContent = 'Réessayer'; if(add) viewComptesBancaires(); return toast(error ? bdErr(error) : (CBERR[data && data.error] || 'Import impossible.'))}
+        add += data.ajoutees; ign += data.ignorees;
+      }
+      close(); toast(`${add} ${plural(add, 'mouvement ajouté', 'mouvements ajoutés')}${ign ? `, ${ign} déjà ${plural(ign, 'importé (ignoré)', 'importés (ignorés)')}` : ''}.`); viewComptesBancaires();
+    };
+  };
+  draw();
+}
+/* --- Export du relevé (Excel / PDF) --- */
+async function cbExportXlsx(c){
+  const rows = ((CB.releveData && CB.releveData.mouvements) || []).slice().reverse();
+  if(!rows.length) return toast('Aucun mouvement à exporter.');
+  let X; try{X = await achXlsx()}catch(_){return toast('Impossible de charger l’outil Excel : vérifiez la connexion internet.')}
+  const aoa = [['Date', 'Type', 'Sens', 'Montant', 'Note', 'Solde après']];
+  rows.forEach(m => aoa.push([fday(m.date), CB_TYPE_LABELS[m.type] || m.type, m.sens === 'entree' ? 'Entrée' : 'Sortie', m.montant, m.note || '', m.solde_apres]));
+  const ws = X.utils.aoa_to_sheet(aoa), wb = X.utils.book_new();
+  X.utils.book_append_sheet(wb, ws, 'Releve');
+  X.writeFile(wb, `Releve ${c.nom} ${CB.releveDebut} au ${CB.releveFin}.xlsx`.replace(/[^\w .\-]+/g, '_'));
+}
+async function cbExportPdf(c){
+  const rows = ((CB.releveData && CB.releveData.mouvements) || []).slice().reverse();
+  if(!rows.length) return toast('Aucun mouvement à exporter.');
+  let lib; try{lib = await psyLib()}catch(_){return toast('Impossible de charger l’outil PDF : vérifiez la connexion internet.')}
+  const doc = new lib.jsPDF({unit:'mm', format:'a4'}), X0 = 14, X1 = 196;
+  const cols = [X0, X0 + 26, X0 + 64, X0 + 90, X0 + 126, X1];
+  let y = 26;
+  const head = () => {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(`Relevé — ${c.nom}`, X0, 14);
+    doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.text(`Du ${fday(CB.releveDebut)} au ${fday(CB.releveFin)}`, X0, 19);
+    y = 26;
+    doc.setFontSize(8); doc.setFont('helvetica', 'bold');
+    ['Date', 'Type', 'Sens', 'Montant', 'Note'].forEach((h, i) => doc.text(h, cols[i] + 1, y));
+    doc.text('Solde après', cols[5] - 1, y, {align:'right'});
+    y += 4; doc.setLineWidth(0.2); doc.line(X0, y - 3, X1, y - 3);
+    doc.setFont('helvetica', 'normal');
+  };
+  head();
+  rows.forEach(m => {
+    if(y > 280){doc.addPage(); head()}
+    doc.setFontSize(7.5);
+    doc.text(fday(m.date), cols[0] + 1, y);
+    doc.text(String(CB_TYPE_LABELS[m.type] || m.type).slice(0, 26), cols[1] + 1, y);
+    doc.text(m.sens === 'entree' ? 'Entrée' : 'Sortie', cols[2] + 1, y);
+    doc.text(fmoney(m.montant), cols[3] + 1, y);
+    doc.text(String(m.note || '').slice(0, 24), cols[4] + 1, y);
+    doc.text(fmoney(m.solde_apres), cols[5] - 1, y, {align:'right'});
+    y += 5;
+  });
+  doc.save(`Releve ${c.nom} ${CB.releveDebut} au ${CB.releveFin}.pdf`.replace(/[^\w .\-]+/g, '_'));
+}
 document.addEventListener('click', e => {const b = e.target.closest && e.target.closest('[data-cb]'); if(b) cbAction(b.dataset.cb)});
 document.addEventListener('input', e => {
   const k = {bdAn:'an', bdCentre:'centre', bdStatut:'statut', bdQ:'q'}[e.target && e.target.id];
@@ -2261,7 +2379,7 @@ document.addEventListener('input', e => {
 
 function render(){
   const v=can('commandes','voir');
-  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['inventaire','Inventaire',can('inventaire','voir')&&invOn()&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['perem','Alerte péremption',can('perem','voir')&&peremOn()&&!isPoste()],['bordereaux',bdLabel(),bdOn()],['caisse','Caisse',can('caisse','voir')&&caisseOn()&&!isPoste()],['cheques','Chèques',(can('cheques','voir')||can('cheques_comptes','voir'))&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['sauvegarde','Sauvegarde',can('sauvegarde','voir')&&!isPoste()],['fichiers','Fichiers',can('fichiers','voir')&&!isPoste()],['param','Paramètres',true]].filter(t=>t[2]);
+  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['inventaire','Inventaire',can('inventaire','voir')&&invOn()&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['perem','Alerte péremption',can('perem','voir')&&peremOn()&&!isPoste()],['bordereaux',bdLabel(),bdOn()],['comptesb','Comptes bancaires',bdOn()],['caisse','Caisse',can('caisse','voir')&&caisseOn()&&!isPoste()],['cheques','Chèques',can('cheques','voir')&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['sauvegarde','Sauvegarde',can('sauvegarde','voir')&&!isPoste()],['fichiers','Fichiers',can('fichiers','voir')&&!isPoste()],['param','Paramètres',true]].filter(t=>t[2]);
   UIT.all=all;
   if(tab!=='profil' && !all.some(t=>t[0]===tab)) tab=all[0]?.[0];
   const tabs=navGroup(all);
@@ -2291,6 +2409,7 @@ function render(){
   else if(tab==='comptes') viewComptes();
   else if(tab==='droits') viewDroits();
   else if(tab==='bordereaux') viewBordereaux();
+  else if(tab==='comptesb') viewComptesBancairesVolet();
   else if(tab==='cheques') viewCheques();
   else if(tab==='caisse') viewCaisse();
   else if(tab==='perem') viewPerem();
@@ -2618,7 +2737,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 52 (Bordereaux Officine, encaissement manuel, CVM)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 53 (Comptes bancaires unifiés)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -3343,13 +3462,11 @@ async function viewParam(){
       <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
       <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     </div>
-    ${adm ? '<h2 class="prmh">Réglages de la pharmacie</h2><div id="prmset"></div><div id="prmmed"></div><div id="prmzk"></div><div id="prmnt"></div><div id="prmsal"></div><div id="prm"></div>' : ''}
-    ${bdOn() ? '<div id="prmcb"></div>' : ''}`;
+    ${adm ? '<h2 class="prmh">Réglages de la pharmacie</h2><div id="prmset"></div><div id="prmmed"></div><div id="prmzk"></div><div id="prmnt"></div><div id="prmsal"></div><div id="prm"></div>' : ''}`;
   $('#view').querySelectorAll('[data-pgo]').forEach(b => b.onclick = () => {
     const id = b.dataset.pgo; sel.clear(); editId = null; renId = null; fRen = null; tab = 'profil'; render();
     setTimeout(() => {const f = $('#' + id); if(f){f.scrollIntoView({block:'start', behavior:'smooth'}); const i = f.querySelector('input'); if(i) i.focus({preventScroll:true})}}, 120);
   });
-  viewComptesBancaires();
   if(!adm) return;
   viewSettings();
   viewMedListe();
@@ -8332,7 +8449,6 @@ const DR_M = {
   surstock:{voir:'Voir les listes de surstock et de sous-stock, et les cas enregistrés', ajouter:'Publier des produits dans les échanges, enregistrer un cas étudié', modifier:'Importer le stock et les ventes (fichiers Excel)', supprimer:'Supprimer les cas enregistrés par les autres (chacun peut supprimer les siens)'},
   remises:{voir:'Voir les opérations de remises', ajouter:'Créer une opération, saisir des factures', modifier:'Modifier les factures et les opérations', supprimer:'Supprimer une opération', valider:'Clôturer ou rouvrir une opération'},
   cheques:{voir:'Voir la liste des chèques', ajouter:'Enregistrer un chèque', modifier:'Modifier un chèque, le marquer « remis », gérer la liste des bénéficiaires', supprimer:'Supprimer un chèque', valider:'Marquer un chèque « encaissé »'},
-  cheques_comptes:{voir:'Voir les soldes bancaires et les alimentations', ajouter:'Ajouter une alimentation (saisie ou fichier Excel), créer une banque', modifier:'Modifier les alimentations, le solde de départ, les banques', supprimer:'Supprimer des alimentations et des banques'},
   caisse:{voir:'Voir le journal de caisse (recettes et dépenses)', ajouter:'Saisir les recettes du jour, ajouter une sortie ou un paiement à un grossiste', modifier:'Modifier les recettes, les sorties et les paiements déjà saisis', supprimer:'Supprimer une sortie ou un paiement'},
   perem:{voir:'Voir l’alerte péremption (stock par lot, rotation des ventes, risques)', ajouter:'Importer le stock et les ventes (fichiers Excel)'},
   inventaire:{voir:'Voir l’inventaire (psychotropes et pharmacie générale)', ajouter:'Saisir les comptages et les données d’inventaire, importer depuis DawaCore ou un fichier', supprimer:'Supprimer un inventaire', valider:'Clôturer ou rouvrir un inventaire'},
@@ -8457,9 +8573,9 @@ const CQERR = {
   date_encaissement_invalide:'Date d’encaissement invalide (elle ne peut pas être dans le futur).', encaissement_avant_remise:'La date d’encaissement ne peut pas précéder la date de remise.',
   chemin_invalide:'Photo refusée.', identique:'C’est déjà ce nom.', existe:'Ce nom existe déjà.', utilisee:'Cette banque est utilisée par des chèques ou des alimentations : archivez-la au lieu de la supprimer.',
   depart_protege:'Le solde de départ se modifie avec le bouton « Solde de départ ».', lignes_invalides:'Fichier refusé : vérifiez les colonnes choisies (montant, date) et les dates (pas plus de 3 ans en arrière).'};
-let cqFresh = () => ({sub:'list', loaded:false, banques:[], benef:[], rows:[], tot:null, alims:[], fourn:[], f:{banque:'', benef:'', st:'', q:'', tri:'date_desc'}, ab:'', last:'', lim:60, limA:40}), cqChan = null;
+let cqFresh = () => ({sub:'list', loaded:false, banques:[], benef:[], rows:[], tot:null, fourn:[], f:{banque:'', benef:'', st:'', q:'', tri:'date_desc'}, last:'', lim:60}), cqChan = null;
 let CQ = cqFresh();
-const cqC = a => can('cheques', a), cqA = a => can('cheques_comptes', a);
+const cqC = a => can('cheques', a);
 const cqBank = id => (CQ.banques.find(b => b.id === id) || {nom:'(banque supprimée)'}).nom;
 const cqStat = r => r.encaisse ? 'enc' : (r.date_remise ? 'remis' : 'non');
 const cqN = Number;
@@ -8471,32 +8587,31 @@ function cqWatch(){
   cqChan.subscribe();
 }
 function viewCheques(){
-  if((CQ.sub === 'comptes' && !cqA('voir')) || ((CQ.sub === 'list' || CQ.sub === 'benef') && !cqC('voir'))) CQ.sub = cqC('voir') ? 'list' : 'comptes';
+  if((CQ.sub === 'list' || CQ.sub === 'benef') && !cqC('voir')) CQ.sub = 'list';
   $('#view').innerHTML = '<h2>Chèques</h2><div id="cqbox"><div class="card mut">Chargement…</div></div>';
   cqWatch(); loadCheques();
 }
 async function loadCheques(){
   if(tab !== 'cheques') return;
-  const voir = cqC('voir'), compt = cqA('voir'), none = Promise.resolve({data:[]});
-  const [b, bf, ch, tt, al, fo] = await Promise.all([
+  const voir = cqC('voir'), none = Promise.resolve({data:[]});
+  const [b, bf, ch, tt, fo] = await Promise.all([
     db.from('cheque_banques').select('*').order('nom'),
     voir ? db.from('cheque_beneficiaires').select('*').order('nom') : none,
     voir ? db.from('cheques').select('*').order('date_cheque', {ascending:false}).order('id', {ascending:false}).limit(5000) : none,
     db.rpc('cheque_totaux'),
-    compt ? db.from('cheque_alimentations').select('*').order('date_op', {ascending:false}).order('id', {ascending:false}).limit(3000) : none,
     voir ? db.from('fournisseurs').select('nom').eq('actif', true) : none]);
   if(tab !== 'cheques') return;
-  const bad = b.error || bf.error || ch.error || al.error;
+  const bad = b.error || bf.error || ch.error;
   if(bad) return $('#cqbox').innerHTML = `<div class="card t-bad">Lecture impossible : ${esc(bad.message)}<br><small>Avez-vous bien lancé l’étape 17 dans Supabase ?</small></div>`;
-  CQ.banques = b.data || []; CQ.benef = bf.data || []; CQ.rows = ch.data || []; CQ.alims = al.data || [];
+  CQ.banques = b.data || []; CQ.benef = bf.data || []; CQ.rows = ch.data || [];
   CQ.tot = tt.data && tt.data.ok ? tt.data : null; CQ.fourn = fo.error ? [] : (fo.data || []).map(x => x.nom);
   CQ.loaded = true; cqDraw();
 }
 function cqDraw(){
   const box = $('#cqbox'); if(!box) return;
-  const tabs = [['list', 'Chèques', cqC('voir')], ['comptes', 'Comptes bancaires', cqA('voir')], ['benef', 'Bénéficiaires', cqC('voir')]].filter(t => t[2]);
+  const tabs = [['list', 'Chèques', cqC('voir')], ['benef', 'Bénéficiaires', cqC('voir')]].filter(t => t[2]);
   box.innerHTML = `<div class="acts" style="margin:.2rem 0 .4rem">${tabs.map(t => `<button data-cqs="${t[0]}" class="${CQ.sub === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>`
-    + (CQ.sub === 'comptes' ? cqComptesHtml() : CQ.sub === 'benef' ? cqBenefHtml() : cqListHtml());
+    + (CQ.sub === 'benef' ? cqBenefHtml() : cqListHtml());
   box.onclick = cqClick; box.onchange = cqChange; box.oninput = cqInput;
   if(CQ.sub === 'list') cqRes();
 }
@@ -8608,7 +8723,7 @@ const cqRpc = async (fn, args) => {
 };
 async function cqEdit(r){
   const act = CQ.banques.filter(b => b.actif || (r && b.id === r.banque_id));
-  if(!act.length) return toast('Aucune banque enregistrée. ' + (cqA('ajouter') ? 'Ajoutez-en une dans « Comptes bancaires ».' : 'Demandez au propriétaire d’en ajouter une.'));
+  if(!act.length) return toast('Aucune banque enregistrée. ' + (bdOn() ? 'Ajoutez-en une dans « Comptes bancaires ».' : 'Demandez au titulaire d’en ajouter une.'));
   const names = [...new Set([...CQ.benef.map(x => x.nom), ...CQ.fourn])].sort((a, b) => a.localeCompare(b, 'fr', {sensitivity:'base'}));
   const v = await askForm({title:r ? 'Modifier le chèque' : 'Nouveau chèque', ok:'Enregistrer', fields:[
     {k:'banque', label:'Banque', type:'select', req:true, value:r ? r.banque_id : (CQ.last && act.some(b => b.id === CQ.last) ? CQ.last : act[0].id), opts:act.map(b => [b.id, b.nom])},
@@ -8629,7 +8744,7 @@ async function cqEdit(r){
   toast(msg); loadCheques();
 }
 async function cqClick(e){
-  const s = e.target.closest('[data-cqs]'); if(s){CQ.sub = s.dataset.cqs; CQ.lim = 60; CQ.limA = 40; return cqDraw()}
+  const s = e.target.closest('[data-cqs]'); if(s){CQ.sub = s.dataset.cqs; CQ.lim = 60; return cqDraw()}
   const b = e.target.closest('[data-cq]'); if(!b) return;
   const a = b.dataset.cq, id = b.dataset.id ? cqN(b.dataset.id) : null, r = id ? CQ.rows.find(x => x.id === id) : null;
   if(a === 'more'){CQ.lim += 100; return cqRes()}
@@ -8671,27 +8786,6 @@ async function cqClick(e){
     if(await cqRpc('cheque_benef_delete', {p_id:id})){toast('Nom retiré de la liste.'); loadCheques()}
     return;
   }
-  // comptes bancaires
-  const bid = b.dataset.b ? cqN(b.dataset.b) : null;
-  if(a === 'bkadd') return cqBanque(null);
-  if(a === 'bkren') return cqBanque(CQ.banques.find(x => x.id === bid));
-  if(a === 'bkarch'){const k = CQ.banques.find(x => x.id === bid); if(k && await cqRpc('cheque_banque_save', {p_id:k.id, p_nom:k.nom, p_actif:!k.actif})){toast(k.actif ? 'Banque archivée.' : 'Banque réactivée.'); loadCheques()} return}
-  if(a === 'bkdel'){
-    const k = CQ.banques.find(x => x.id === bid); if(!k || !confirm(`Supprimer la banque « ${k.nom} » ? (Possible seulement si elle n’est liée à aucun chèque ni aucune alimentation.)`)) return;
-    if(await cqRpc('cheque_banque_delete', {p_id:k.id})){toast('Banque supprimée.'); loadCheques()}
-    return;
-  }
-  if(a === 'dep') return cqDepart(bid);
-  if(a === 'aladd') return cqAlimEdit(null, bid);
-  if(a === 'imp') return cqImportStart(bid);
-  if(a === 'almore'){CQ.limA += 60; return cqDraw()}
-  if(a === 'aledit' || a === 'aldel'){
-    const al = CQ.alims.find(x => x.id === id); if(!al) return;
-    if(al.source === 'depart') return a === 'aledit' ? cqDepart(al.banque_id) : cqDepart(al.banque_id);
-    if(a === 'aledit') return cqAlimEdit(al, al.banque_id);
-    if(!confirm(`Supprimer cette alimentation de ${fmoney(al.montant)} (${al.libelle || 'sans libellé'}) ?`)) return;
-    if(await cqRpc('cheque_alim_delete', {p_id:al.id})){toast('Alimentation supprimée.'); loadCheques()}
-  }
 }
 function cqChange(e){
   const f = e.target.closest('[data-f]'); if(!f) return;
@@ -8714,65 +8808,9 @@ function cqBenefHtml(){
         <div class="rr"><div class="acts">${u.n ? `<button data-cq="bfilter" data-n="${esc(x.nom)}">Voir ses chèques</button>` : ''}${mod ? `<button data-cq="bren" data-id="${x.id}" data-n="${esc(x.nom)}">Corriger</button><button class="danger" data-cq="bdel" data-id="${x.id}" data-n="${esc(x.nom)}" data-u="${u.n}">Retirer</button>` : ''}</div></div></div>`}).join('')
       : '<span class="mut">La liste est vide : elle se remplit au fil des chèques enregistrés.</span>'}</div>`;
 }
-/* --- Comptes bancaires --- */
-const cqSigned = n => (cqN(n) < 0 ? '−' : '+') + ' ' + fmoney(Math.abs(cqN(n))).replace(' DA', '') + ' DA';
-function cqComptesHtml(){
-  const t = CQ.tot, ab = CQ.ab, can_ = {add:cqA('ajouter'), mod:cqA('modifier'), del:cqA('supprimer')};
-  const dep = id => CQ.alims.find(x => x.banque_id === id && x.source === 'depart');
-  const banks = (t ? t.banques : CQ.banques.map(b => ({id:b.id, nom:b.nom, actif:b.actif}))).slice();
-  const cards = banks.map(b => {
-    const d = dep(b.id), s = t && t.solde_visible ? cqN(b.solde) : null, r = cqN(b.remis_total || 0), av = cqN(b.a_venir || 0);
-    const chip = b.etat === 'ok' ? '<span class="tag t-ok">Solde suffisant</span>' : b.etat === 'attente' ? '<span class="tag t-warn">Suffisant si les sommes attendues arrivent</span>' : b.etat === 'insuffisant' ? '<span class="tag t-bad">Solde insuffisant</span>' : '';
-    return `<div class="card"><div class="item"><div class="grow"><b>${esc(b.nom)}</b>${b.actif ? '' : ' <span class="tag t-gray">archivée</span>'}<br>
-      <small class="mut">${d ? `Solde de départ : ${fmoney(d.montant)} au ${esc(fday(d.date_op))}` : 'Solde de départ non défini : tout est compté.'}</small></div>${chip ? `<div>${chip}</div>` : ''}</div>
-      <div class="hsum"><div><small class="mut">Solde disponible</small><b class="${s !== null && s < 0 ? 't-bad' : ''}">${s === null ? '—' : fmoney(s)}</b></div>
-        <div><small class="mut">Chèques remis, non encaissés</small><b>${fmoney(r)}</b></div>
-        <div><small class="mut">Sommes attendues</small><b>${fmoney(av)}</b></div></div>
-      <div class="acts">${can_.mod ? `<button data-cq="dep" data-b="${b.id}">Solde de départ</button>` : ''}${can_.add && b.actif ? `<button data-cq="aladd" data-b="${b.id}">+ Alimentation</button><button data-cq="imp" data-b="${b.id}">Importer un fichier Excel</button>` : ''}
-        ${can_.mod ? `<button data-cq="bkren" data-b="${b.id}">Renommer</button><button data-cq="bkarch" data-b="${b.id}">${b.actif ? 'Archiver' : 'Réactiver'}</button>` : ''}${can_.del ? `<button class="danger" data-cq="bkdel" data-b="${b.id}">Supprimer</button>` : ''}</div></div>`;
-  }).join('');
-  const rows = CQ.alims.filter(x => !ab || String(x.banque_id) === ab), shown = rows.slice(0, CQ.limA);
-  return `<div class="card"><p class="mut" style="margin:0"><small><b>Solde disponible</b> = solde de départ + alimentations datées d’aujourd’hui ou avant − chèques encaissés, en comptant à partir de la date du solde de départ.
-      Une alimentation datée d’un jour à venir est une <b>somme attendue</b> : elle ne compte pas encore. Le solde est « suffisant » s’il couvre les chèques remis et pas encore encaissés.</small></p>
-    ${can_.add ? '<div class="row"><button class="pri" data-cq="bkadd">+ Ajouter une banque</button></div>' : ''}</div>`
-    + (cards || '<div class="card mut">Aucune banque : ajoutez-en une pour commencer.</div>')
-    + `<h3>Alimentations</h3><div class="card"><label>Banque<select data-f-ab="1" id="cqAb"><option value="">Toutes</option>${CQ.banques.map(b => `<option value="${b.id}"${String(b.id) === ab ? ' selected' : ''}>${esc(b.nom)}</option>`).join('')}</select></label>
-    ${shown.length ? shown.map(x => `<div class="rrow"><div class="rl"><b class="num ${cqN(x.montant) < 0 ? 't-bad' : 't-ok'}">${cqSigned(x.montant)}</b> · <span class="num">${esc(fday(x.date_op))}</span> · ${esc(cqBank(x.banque_id))}<br>
-        <small class="mut">${x.source === 'depart' ? 'Solde de départ' : esc(x.libelle || 'Sans libellé')}${x.source === 'excel' ? ' · Excel' + (x.fichier ? ' (' + esc(x.fichier) + ')' : '') : ''}${cqDateFut(x.date_op) ? ' · <span class="t-warn">attendue</span>' : ''} · par ${esc(x.auteur_nom || '?')}</small></div>
-        <div class="rr"><div class="acts">${can_.mod ? `<button data-cq="aledit" data-id="${x.id}">Modifier</button>` : ''}${can_.del && x.source !== 'depart' ? `<button class="danger" data-cq="aldel" data-id="${x.id}">Supprimer</button>` : ''}</div></div></div>`).join('')
-      : '<div class="mut" style="margin-top:.6rem">Aucune alimentation enregistrée.</div>'}
-    ${rows.length > shown.length ? `<div class="row"><button data-cq="almore">Afficher plus (${rows.length - shown.length} restantes)</button></div>` : ''}</div>`;
-}
-const cqDateFut = d => d > todayDZ();
-// le filtre « banque » des alimentations (select hors du bloc de filtres des chèques)
-document.addEventListener('change', e => {const s = e.target; if(s && s.id === 'cqAb' && tab === 'cheques'){CQ.ab = s.value; CQ.limA = 40; cqDraw()}});
-async function cqBanque(k){
-  const v = await askForm({title:k ? 'Renommer la banque' : 'Nouvelle banque', ok:'Enregistrer', fields:[{k:'n', label:'Nom de la banque', req:true, max:40, value:k ? k.nom : '', hint:'Par exemple BNA, BEA, CPA…'}]}); if(!v) return;
-  if(await cqRpc('cheque_banque_save', {p_id:k ? k.id : null, p_nom:v.n, p_actif:k ? k.actif : true})){toast(k ? 'Banque renommée.' : 'Banque ajoutée.'); loadCheques()}
-}
 // montant saisi en texte (le signe − est permis) : « 1 234,50 », « -500 »…
 const cqAmt = s => typeof s === 'number' ? achNum(s) : achNum(String(s ?? '').replace(/[−–]/g, '-').replace(/[^\d.,\-+\s]/g, ''));
-async function cqDepart(bid){
-  const k = CQ.banques.find(x => x.id === bid); if(!k) return;
-  const d = CQ.alims.find(x => x.banque_id === bid && x.source === 'depart');
-  const v = await askForm({title:'Solde de départ – ' + k.nom, ok:'Enregistrer', fields:[
-    {k:'m', label:'Solde de la banque (DA)', value:d ? String(d.montant) : '', hint:'Le solde réel du compte au jour choisi. Un signe − est possible (compte à découvert).'},
-    {k:'d', label:'À la date du', type:'date', req:true, value:d ? d.date_op : todayDZ(), hint:'Début de journée : les alimentations et les chèques encaissés à partir de ce jour sont ajoutés au solde. Ce qui est plus ancien est ignoré.'},
-    ...(d ? [{k:'rm', label:'Supprimer le solde de départ (tout sera compté)', type:'check'}] : [])],
-    check:x => (!x.rm && !Number.isFinite(cqAmt(x.m)) ? 'Montant invalide.' : null)}); if(!v) return;
-  if(await cqRpc('cheque_depart_set', {p_banque:bid, p_montant:v.rm ? null : cqAmt(v.m), p_date:v.rm ? null : v.d})){toast('Solde de départ enregistré.'); loadCheques()}
-}
-async function cqAlimEdit(al, bid){
-  const act = CQ.banques.filter(b => b.actif || (al && b.id === al.banque_id));
-  const v = await askForm({title:al ? 'Modifier l’alimentation' : 'Nouvelle alimentation', ok:'Enregistrer', fields:[
-    {k:'b', label:'Banque', type:'select', req:true, value:al ? al.banque_id : (bid || (act[0] && act[0].id)), opts:act.map(b => [b.id, b.nom])},
-    {k:'d', label:'Date', type:'date', req:true, value:al ? al.date_op : todayDZ(), hint:'Une date à venir = somme attendue : elle ne compte pas encore dans le solde.'},
-    {k:'m', label:'Montant (DA)', value:al ? String(al.montant) : '', hint:'Un signe − pour une sortie (frais, retrait).'},
-    {k:'l', label:'Libellé (facultatif)', max:200, value:al && al.libelle || '', hint:'Par exemple « Bordereau CNAS du 12/03 ».'}],
-    check:x => (!Number.isFinite(cqAmt(x.m)) || cqAmt(x.m) === 0 ? 'Montant invalide.' : null)}); if(!v) return;
-  if(await cqRpc('cheque_alim_save', {p_id:al ? al.id : null, p_banque:cqN(v.b), p_date:v.d, p_montant:cqAmt(v.m), p_libelle:v.l})){toast(al ? 'Alimentation modifiée.' : 'Alimentation enregistrée.'); loadCheques()}
-}
-/* --- Import d'un fichier Excel d'alimentations --- */
+/* --- Lecture d'un fichier Excel (reprises par l'import du volet « Comptes bancaires ») --- */
 const CQ_HEAD = /montant|net|total|somme|valeur|date|libell|caisse|organisme|assur|bordereau|d[ée]signation|r[ée]f/i;
 function cqHeadRow(rows){
   for(let i = 0; i < Math.min(rows.length, 25); i++){
@@ -8813,58 +8851,6 @@ function cqImpCalc(S){
   }
   return out;
 }
-function cqImportStart(bid){
-  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls,.csv,.tsv,.txt';
-  inp.onchange = async () => {
-    const f = inp.files[0]; if(!f) return;
-    let rows; try{toast('Lecture du fichier…'); rows = await achReadFile(f)}catch(_){return toast('Fichier illisible. Choisissez un fichier Excel (.xlsx, .xls) ou .csv.')}
-    rows = rows.filter(r => Array.isArray(r));
-    if(rows.length < 2) return toast('Ce fichier est vide ou ne contient pas de tableau.');
-    cqImportDialog(f.name, rows, bid);
-  };
-  inp.click();
-}
-function cqImportDialog(name, rows, bid){
-  const act = CQ.banques.filter(b => b.actif); if(!act.length) return toast('Aucune banque active.');
-  const hr = cqHeadRow(rows), g = cqGuess(rows[hr] || []);
-  const S = {rows, hr, mc:g.m, dc:g.d, lc:g.l, fb:todayDZ(), bank:act.some(b => b.id === bid) ? bid : act[0].id};
-  const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'cqov'; ov.style.alignItems = 'flex-start'; ov.style.overflow = 'auto';
-  document.body.appendChild(ov); $('#app').inert = true;
-  const close = () => {ov.remove(); $('#app').inert = false; document.removeEventListener('keydown', onk)}, onk = e => {if(e.key === 'Escape') close()};
-  document.addEventListener('keydown', onk);
-  const colOpts = cur => `<option value="-1">— aucune —</option>` + (rows[S.hr] || []).map((h, i) => `<option value="${i}"${cur === i ? ' selected' : ''}>${achLetter(i)} – ${esc(String(h).trim().slice(0, 40) || '(vide)')}</option>`).join('');
-  const draw = () => {
-    const c = cqImpCalc(S), ap = c.lignes.slice(0, 5);
-    ov.innerHTML = `<div class="card" style="max-width:640px;width:100%;margin:1rem auto"><h3 style="margin-top:0">Importer des alimentations</h3><small class="mut">Fichier : ${esc(name)}</small>
-      <label>Banque<select id="ci_b">${act.map(b => `<option value="${b.id}"${b.id === S.bank ? ' selected' : ''}>${esc(b.nom)}</option>`).join('')}</select></label>
-      <label>Les titres des colonnes sont à la ligne n°<input id="ci_h" type="number" min="1" max="${Math.min(rows.length, 200)}" value="${S.hr + 1}"></label>
-      <div class="row"><label>Colonne du montant<select id="ci_m">${colOpts(S.mc)}</select></label><label>Colonne de la date<select id="ci_d">${colOpts(S.dc)}</select></label><label>Colonne du libellé<select id="ci_l">${colOpts(S.lc)}</select></label></div>
-      <label>Date à utiliser quand la ligne n’a pas de date<input id="ci_f" type="date" value="${esc(S.fb)}"></label>
-      <div class="card" style="background:var(--bg)"><b>${c.lignes.length}</b> ${plural(c.lignes.length, 'ligne à importer', 'lignes à importer')} · total <b class="num">${fmoney(c.tot)}</b>
-        ${c.ign || c.totaux ? `<br><small class="mut">${c.ign ? `${c.ign} ${plural(c.ign, 'ligne ignorée', 'lignes ignorées')} (montant illisible ou date hors limites)` : ''}${c.ign && c.totaux ? ' · ' : ''}${c.totaux ? `${c.totaux} ${plural(c.totaux, 'ligne de total ignorée', 'lignes de total ignorées')}` : ''}</small>` : ''}
-        ${S.mc < 0 ? '<br><span class="t-bad">Choisissez la colonne du montant.</span>' : ''}
-        ${ap.length ? `<div style="margin-top:.4rem">${ap.map(x => `<div class="rrow" style="padding:.2rem 0"><div class="rl"><small>${esc(fday(x.d))} · ${esc(x.l || 'sans libellé')}</small></div><div class="rr num"><small>${fmoney(x.m)}</small></div></div>`).join('')}${c.lignes.length > ap.length ? '<small class="mut">… et les autres lignes.</small>' : ''}</div>` : ''}</div>
-      <small class="mut">Pas de souci si vous importez deux fois le même fichier : les lignes déjà importées sont ignorées.</small>
-      <div class="row"><button class="pri" id="ci_ok"${c.lignes.length ? '' : ' disabled'}>Importer ${c.lignes.length} ${plural(c.lignes.length, 'ligne', 'lignes')}</button><button id="ci_x">Annuler</button></div></div>`;
-    $('#ci_b').onchange = e => {S.bank = cqN(e.target.value)};
-    $('#ci_h').onchange = e => {const n = Math.max(1, Math.min(rows.length, cqN(e.target.value) || 1)); S.hr = n - 1; const g2 = cqGuess(rows[S.hr] || []); S.mc = g2.m; S.dc = g2.d; S.lc = g2.l; draw()};
-    $('#ci_m').onchange = e => {S.mc = cqN(e.target.value); draw()}; $('#ci_d').onchange = e => {S.dc = cqN(e.target.value); draw()}; $('#ci_l').onchange = e => {S.lc = cqN(e.target.value); draw()};
-    $('#ci_f').onchange = e => {if(e.target.value){S.fb = e.target.value; draw()}};
-    $('#ci_x').onclick = close;
-    $('#ci_ok').onclick = async () => {
-      const btn = $('#ci_ok'); btn.disabled = true; btn.textContent = 'Import en cours…';
-      let add = 0, ign = 0;
-      for(let i = 0; i < c.lignes.length; i += 2000){
-        const d = await cqRpc('cheque_alim_import', {p_banque:S.bank, p_fichier:name, p_lignes:c.lignes.slice(i, i + 2000)});
-        if(!d){btn.disabled = false; btn.textContent = 'Réessayer'; if(add) loadCheques(); return}
-        add += d.ajoutees; ign += d.ignorees;
-      }
-      close(); toast(`${add} ${plural(add, 'alimentation ajoutée', 'alimentations ajoutées')}${ign ? `, ${ign} déjà ${plural(ign, 'importée (ignorée)', 'importées (ignorées)')}` : ''}.`); loadCheques();
-    };
-  };
-  draw();
-}
-
 /* ---- Journal de caisse (étape 45) ---- */
 const caisseOn = () => CFG.caisse;
 const cxC = a => can('caisse', a);
