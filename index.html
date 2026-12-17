@@ -1788,14 +1788,14 @@ function subGo(id){
 }
 document.addEventListener('click', ev => {const b = ev.target.closest && ev.target.closest('#view > .subnav [data-st]'); if(b) subGo(b.dataset.st)});
 new MutationObserver(() => {if(me && $('#view') && tab) subnavEnsure()}).observe(document.getElementById('view'), {childList:true});
-/* ---- Chifa Officine : bordereaux CNAS + CVM (étape 41/52, propriétaire seulement) ---- */
+/* ---- Bordereaux Officine : bordereaux CNAS + CVM (étape 41/52, propriétaire seulement) ---- */
 let BD = {rows:[], news:[], info:null, comptes:[], enc:'', err:null, an:null, centre:'', statut:'', q:'', open:'', n:0, lim:100, tok:0, loaded:false, timer:null,
   sub:'chifa', cvm:[], cvmLoaded:false, cvmErr:null, cvmEdit:null};
 const BD_CENTRES_MANUELS = ['21400', '81400'];
 const BDMERR = {centre_non_concerne:'Cette option n’est disponible que pour les centres 21400 et 81400.', pas_cloture:'Ce bordereau n’est pas encore clôturé.', montant_invalide:'Indiquez un montant encaissé valide.', compte_invalide:'Choisissez un compte bancaire valide.', deja_encaisse:'Ce bordereau est déjà encaissé.', introuvable:'Ce bordereau n’existe plus.'};
 const bdCompteNom = id => ((BD.comptes || []).find(c => c.id === id) || {}).nom || '?';
 const bdOn = () => !!me && me.role === 'owner' && !isPoste();
-const bdLabel = () => 'Chifa Officine' + (BD.n ? ` (${BD.n})` : '');
+const bdLabel = () => 'Bordereaux Officine' + (BD.n ? ` (${BD.n})` : '');
 const BDST = {paye:['Payé', 't-ok'], attente:['Sans paiement enregistré', 't-warn'], ouvert:['Ouvert', 't-gray']};
 const BDNEWS = {nouveau:'Nouveau bordereau', clos:'Clôturé', depose:'Déposé', paiement:'Paiement reçu'};
 const bdSt = r => r.ouvert ? 'ouvert' : Number(r.mont_vir) > 0 ? 'paye' : 'attente';
@@ -1817,7 +1817,7 @@ function bdWatch(){
   bdRefreshNews(); BD.timer = setInterval(() => {if(!document.hidden) bdRefreshNews()}, 5 * 60000);
 }
 function viewBordereaux(){
-  $('#view').innerHTML = '<h2>Chifa Officine</h2><div id="bdBox"><div class="card mut">Chargement…</div></div>';
+  $('#view').innerHTML = '<h2>Bordereaux Officine</h2><div id="bdBox"><div class="card mut">Chargement…</div></div>';
   bdOpen();
 }
 function bdOpen(){
@@ -2618,7 +2618,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 52 (Chifa Officine renommé, encaissement manuel, CVM)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 52 (Bordereaux Officine, encaissement manuel, CVM)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
