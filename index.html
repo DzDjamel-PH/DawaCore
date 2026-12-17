@@ -1549,8 +1549,8 @@ const UI_LY = [['1', 'Pastilles', 'Tous les onglets en haut (l’ancienne dispos
   ['11', 'Mélange 3 + 5 + 8', 'Menu foncé, tuiles, colonne de droite'], ['12', 'Claire + comptoir', 'Barre claire ; gros boutons sur le poste comptoir']];
 const UI_PINS = [['auto', 'Automatique'], ['none', 'Aucun'], ['med', 'Cahier Médicaments'], ['para', 'Cahier Parapharmacie'], ['msg', 'Messagerie'], ['pres', 'Présents aujourd’hui'], ['notif', 'Notifications'], ['todo', 'À faire aujourd’hui']];
 const UI_PINT = {med:['💊', 'Médicaments', 'med'], para:['🧴', 'Parapharmacie', 'para'], msg:['💬', 'Messagerie', 'msg'], pres:['🟢', 'Présents aujourd’hui', 'pointage'], notif:['🔔', 'Notifications', null], todo:['✅', 'À faire aujourd’hui', 'accueil']};
-const NAVG = {med:'c', para:'c', histo:'c', achats:'c', inventaire:'c', psy:'c', surstock:'c', perem:'c', remises:'c', echanges:'c', msg:'e', pointage:'e', recap:'e', horaires:'e', hs:'e', demandes:'e', employes:'e', paie:'e', mapaie:'e', bordereaux:'g', caisse:'g', cheques:'g', comptes:'g', droits:'g', popup:'g', sauvegarde:'g', fichiers:'g', param:'g'};
-const NAVI = {accueil:'🏠', med:'💊', para:'🧴', histo:'🔎', achats:'📋', psy:'🔒', surstock:'📦', remises:'🏷', echanges:'🔄', msg:'💬', pointage:'⏱', recap:'📊', horaires:'🗓', hs:'➕', demandes:'📝', employes:'👤', paie:'💶', mapaie:'💶', cheques:'🧾', bordereaux:'🏦', comptes:'👥', droits:'🔑', popup:'📢', sauvegarde:'💾', fichiers:'🗂', param:'⚙', caisse:'💰', inventaire:'🧮', perem:'⏳'};
+const NAVG = {med:'c', para:'c', histo:'c', achats:'c', inventairepsy:'c', inventaire:'c', psy:'c', surstock:'c', perem:'c', remises:'c', echanges:'c', msg:'e', pointage:'e', recap:'e', horaires:'e', hs:'e', demandes:'e', employes:'e', paie:'e', mapaie:'e', bordereaux:'g', comptesb:'g', caisse:'g', cheques:'g', comptes:'g', droits:'g', popup:'g', sauvegarde:'g', fichiers:'g', param:'g'};
+const NAVI = {accueil:'🏠', med:'💊', para:'🧴', histo:'🔎', achats:'📋', psy:'🔒', surstock:'📦', remises:'🏷', echanges:'🔄', msg:'💬', pointage:'⏱', recap:'📊', horaires:'🗓', hs:'➕', demandes:'📝', employes:'👤', paie:'💶', mapaie:'💶', cheques:'🧾', bordereaux:'🏦', comptesb:'🏛', comptes:'👥', droits:'🔑', popup:'📢', sauvegarde:'💾', fichiers:'🗂', param:'⚙', caisse:'💰', inventaire:'🧮', inventairepsy:'🔐', perem:'⏳'};
 let UIP = null, UIT = {timer:null, tabs:[]};
 function uiLoad(){
   let p = null; try{p = JSON.parse(localStorage.getItem('ph_ui_' + me.id) || 'null')}catch(_){}
@@ -2379,7 +2379,7 @@ document.addEventListener('input', e => {
 
 function render(){
   const v=can('commandes','voir');
-  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['inventaire','Inventaire',can('inventaire','voir')&&invOn()&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['perem','Alerte péremption',can('perem','voir')&&peremOn()&&!isPoste()],['bordereaux',bdLabel(),bdOn()],['comptesb','Comptes bancaires',bdOn()],['caisse','Caisse',can('caisse','voir')&&caisseOn()&&!isPoste()],['cheques','Chèques',can('cheques','voir')&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['sauvegarde','Sauvegarde',can('sauvegarde','voir')&&!isPoste()],['fichiers','Fichiers',can('fichiers','voir')&&!isPoste()],['param','Paramètres',true]].filter(t=>t[2]);
+  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['inventairepsy','Inventaire Psychotropes',can('inventaire_psy','voir')&&!isPoste()],['inventaire','Inventaire Pharmacie',can('inventaire','voir')&&invOn()&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['perem','Alerte péremption',can('perem','voir')&&peremOn()&&!isPoste()],['bordereaux',bdLabel(),bdOn()],['comptesb','Comptes bancaires',bdOn()],['caisse','Caisse',can('caisse','voir')&&caisseOn()&&!isPoste()],['cheques','Chèques',can('cheques','voir')&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['sauvegarde','Sauvegarde',can('sauvegarde','voir')&&!isPoste()],['fichiers','Fichiers',can('fichiers','voir')&&!isPoste()],['param','Paramètres',true]].filter(t=>t[2]);
   UIT.all=all;
   if(tab!=='profil' && !all.some(t=>t[0]===tab)) tab=all[0]?.[0];
   const tabs=navGroup(all);
@@ -2413,7 +2413,8 @@ function render(){
   else if(tab==='cheques') viewCheques();
   else if(tab==='caisse') viewCaisse();
   else if(tab==='perem') viewPerem();
-  else if(tab==='inventaire') viewInventaire();
+  else if(tab==='inventairepsy') viewInventairePsy();
+  else if(tab==='inventaire') viewInventaireGen();
   else if(tab==='param') viewParam();
   else if(tab==='popup') viewPopup();
   else if(tab==='sauvegarde') viewSauvegarde();
@@ -3516,9 +3517,9 @@ async function viewSettings(){
     <div class="card"><h2>Alerte péremption</h2>
     <label class="fopt"><input type="checkbox" id="setPe"${CFG.perem ? ' checked' : ''}${dis}><span><b>Activer le volet « Alerte péremption »</b></span></label>
     <small class="mut">Stock par lot, rotation des ventes et risque de péremption (lot par lot, par ordre de péremption), regroupé par code de nomenclature pour les équivalents génériques. Réservé au propriétaire par défaut ; vous pouvez déléguer l’accès dans « Droits ». Désactivé, le volet disparaît pour tout le monde ; les données déjà importées sont conservées.</small></div>
-    <div class="card"><h2>Inventaire</h2>
-    <label class="fopt"><input type="checkbox" id="setInv"${CFG.inventaire ? ' checked' : ''}${dis}><span><b>Activer le volet « Inventaire »</b></span></label>
-    <small class="mut">Inventaire trimestriel des psychotropes (comptage par lot, à partir du 1ᵉʳ janvier 2027) et inventaire libre de la pharmacie générale (stock, ventes, achats, encaissements, remises), avec un rapport de type audit (écarts de stock et d’encaissement). Réservé au propriétaire par défaut ; vous pouvez déléguer l’accès dans « Droits ». Désactivé, le volet disparaît pour tout le monde ; les données déjà saisies sont conservées.</small></div>`;
+    <div class="card"><h2>Inventaire Pharmacie</h2>
+    <label class="fopt"><input type="checkbox" id="setInv"${CFG.inventaire ? ' checked' : ''}${dis}><span><b>Activer le volet « Inventaire Pharmacie »</b></span></label>
+    <small class="mut">Inventaire libre de la pharmacie générale (stock, ventes, achats, encaissements, remises), avec un rapport de type audit (écarts de stock et d’encaissement). Réservé au propriétaire par défaut ; vous pouvez déléguer l’accès dans « Droits ». Désactivé, le volet disparaît pour tout le monde ; les données déjà saisies sont conservées. <br>L’inventaire des psychotropes (comptage trimestriel et Audit) est désormais dans son propre volet « Inventaire Psychotropes », toujours actif, réservé au propriétaire par défaut (délégable dans « Droits »).</small></div>`;
   const done = async (er, msg, undo) => {
     if(er){toast(er.code === '42501' ? 'Action non autorisée avec votre compte.' : 'Enregistrement impossible : ' + er.message); if(undo) undo()}
     else toast(msg);
@@ -9358,9 +9359,10 @@ async function peRpc(fn, args){
   return data;
 }
 
-/* ---- Inventaire (étape 47) : psychotropes + pharmacie générale ---- */
+/* ---- Inventaire (étape 47, 54, 55) : psychotropes (comptage + audit) + pharmacie générale ---- */
 const invOn = () => CFG.inventaire;
 const invC = a => can('inventaire', a);
+const invPsyC = a => can('inventaire_psy', a);
 const fdt = s => s ? fday(String(s).slice(0, 10)) : '';
 const INV_CHAMPS = [
   ['stock_initial', 'Stock initial (valeur, DA)'],
@@ -9379,7 +9381,9 @@ const INV_ENC = [
 const INVERR = {
   pas_de_droit:'Action non autorisée avec votre compte.', introuvable:'Introuvable.', cloturee:'Cet inventaire est déjà clôturé.',
   periode_invalide:'Période invalide.', champ_invalide:'Champ inconnu.', source_invalide:'Source invalide.',
-  valeur_invalide:'Valeur invalide.', produit_invalide:'Nom de produit manquant.'
+  valeur_invalide:'Valeur invalide.', produit_invalide:'Nom de produit manquant.', code_barre_invalide:'Code-barre invalide (64 caractères maximum).',
+  lignes_invalides:'Fichier illisible ou colonnes mal choisies.', imports_incomplets:'Les 4 imports (stock de départ, stock final, achats, ventes) sont nécessaires avant de clôturer.',
+  note_invalide:'Motif trop long (300 caractères maximum).'
 };
 const invErr = data => INVERR[data && data.error] || 'Action impossible.';
 async function invRpc(fn, args, okMsg){
@@ -9406,112 +9410,136 @@ function invPsyBanniere(){
   if(diffJ < 0) return `L’inventaire trimestriel des psychotropes (depuis le ${fday(p.debut)}) est à faire.`;
   return null;
 }
-let INV = {sub:'psy', psy:{camp:null, lots:null, hist:null, selectedId:null, err:null, banniere:null}, gen:{camp:null, hist:null, selectedId:null, err:null}};
-function viewInventaire(){
-  $('#view').innerHTML = '<h2>Inventaire</h2><div id="invBox"><div class="card mut">Chargement…</div></div>';
-  invLoad();
+function invNormCodeBarre(v){
+  const s = String(v == null ? '' : v).trim(); if(!s) return '';
+  if(/^[0-9eE+\-.]+$/.test(s)){
+    const n = Number(s.replace(/\s+/g, ''));
+    if(Number.isFinite(n)) return String(Math.round(n));
+  }
+  return s.replace(/\s+/g, '');
 }
-async function invLoad(){
-  if(tab !== 'inventaire') return;
-  if(INV.sub === 'general') await invGenLoad(); else await invPsyLoad();
+
+/* ====================================================================
+   INVENTAIRE PSYCHOTROPES — écran dédié (comptage trimestriel/à la
+   demande + Audit). Réservé au propriétaire par défaut, délégable dans
+   « Droits », actif dès le départ (pas d’interrupteur Paramètres).
+   ==================================================================== */
+let INVPSY = {
+  sub:'compter',
+  camp:null, produits:null, hist:null, selectedId:null, err:null, banniere:null,
+  audits:null, auditDetail:null, auditErr:null
+};
+function viewInventairePsy(){
+  $('#view').innerHTML = '<h2>Inventaire Psychotropes</h2><div id="invpsyBox"><div class="card mut">Chargement…</div></div>';
+  invPsyLoadSub();
 }
-function invDraw(){
-  const box = $('#invBox'); if(!box) return;
-  const tabs = [['psy', 'Psychotropes'], ['general', 'Pharmacie générale']];
-  box.innerHTML = `<div class="acts" style="margin:.2rem 0 .4rem">${tabs.map(t => `<button data-invs="${t[0]}" class="${INV.sub === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>`
-    + (INV.sub === 'general' ? invGenHtml() : invPsyHtml());
-  box.onclick = invClick; box.onchange = invChange; box.onsubmit = invSubmit;
+function invPsyLoadSub(){
+  if(INVPSY.sub === 'audit') invAuditListLoad(); else invPsyLoad();
 }
-/* -- Psychotropes -- */
+function invPsyDraw(){
+  const box = $('#invpsyBox'); if(!box) return;
+  const tabs = [['compter', 'Inventaire'], ['audit', 'Audit']];
+  box.innerHTML = `<div class="acts" style="margin:.2rem 0 .4rem">${tabs.map(t => `<button data-invpsys="${t[0]}" class="${INVPSY.sub === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>`
+    + (INVPSY.sub === 'audit' ? invAuditHtml() : invPsyHtml());
+  box.onclick = invPsyClick; box.onchange = invPsyChange;
+}
+/* -- Sous-onglet « Inventaire » (comptage) -- */
 async function invPsyLoad(){
   const banniere = invPsyBanniere();
   const {data, error} = await db.rpc('inv_psy_ouvrir');
-  if(tab !== 'inventaire') return;
-  if(error || !data || !data.ok){INV.psy = {camp:null, hist:[], selectedId:null, lots:[], err:(error && error.message) || invErr(data), banniere}; invDraw(); return}
+  if(tab !== 'inventairepsy') return;
+  if(error || !data || !data.ok){INVPSY.camp = null; INVPSY.hist = []; INVPSY.selectedId = null; INVPSY.produits = []; INVPSY.err = (error && error.message) || invErr(data); INVPSY.banniere = banniere; invPsyDraw(); return}
   const trimestrielle = data.campagne;
   const h = await db.rpc('inv_campagnes_liste', {p_genre:'psy'});
-  if(tab !== 'inventaire') return;
-  INV.psy.hist = (h.data && h.data.ok) ? h.data.campagnes : [trimestrielle];
-  if(!INV.psy.selectedId || !INV.psy.hist.some(x => x.id === INV.psy.selectedId)) INV.psy.selectedId = trimestrielle.id;
-  INV.psy.err = null; INV.psy.banniere = banniere;
-  const r2 = await db.rpc('inv_psy_liste', {p_campagne_id:INV.psy.selectedId});
-  if(tab !== 'inventaire') return;
-  if(!r2.data || !r2.data.ok){INV.psy.camp = null; INV.psy.lots = []; INV.psy.err = invErr(r2.data); invDraw(); return}
-  INV.psy.camp = r2.data.campagne; INV.psy.lots = r2.data.lots || [];
-  invDraw();
+  if(tab !== 'inventairepsy') return;
+  INVPSY.hist = (h.data && h.data.ok) ? h.data.campagnes : [trimestrielle];
+  if(!INVPSY.selectedId || !INVPSY.hist.some(x => x.id === INVPSY.selectedId)) INVPSY.selectedId = trimestrielle.id;
+  INVPSY.err = null; INVPSY.banniere = banniere;
+  const r2 = await db.rpc('inv_psy_liste', {p_campagne_id:INVPSY.selectedId});
+  if(tab !== 'inventairepsy') return;
+  if(!r2.data || !r2.data.ok){INVPSY.camp = null; INVPSY.produits = []; INVPSY.err = invErr(r2.data); invPsyDraw(); return}
+  INVPSY.camp = r2.data.campagne; INVPSY.produits = r2.data.produits || [];
+  invPsyDraw();
 }
 function invPsyHtml(){
-  if(INV.psy.err) return `<div class="card t-bad">Lecture impossible : ${esc(INV.psy.err)}<br><small>Avez-vous bien lancé les étapes 47 et 49 dans Supabase ?</small></div>`;
-  const hist = INV.psy.hist || [];
-  const peut = {a:invC('ajouter'), v:invC('valider'), s:invC('supprimer')};
+  if(INVPSY.err) return `<div class="card t-bad">Lecture impossible : ${esc(INVPSY.err)}<br><small>Avez-vous bien lancé les étapes 47, 49 et 54 dans Supabase ?</small></div>`;
+  const hist = INVPSY.hist || [];
+  const peut = {a:invPsyC('ajouter'), v:invPsyC('valider'), s:invPsyC('supprimer')};
   const labelCamp = x => `${x.cadence === 'libre' ? 'À la demande' : 'Trimestriel'} — ${fday(x.periode_debut)}${x.periode_debut !== x.periode_fin ? ' – ' + fday(x.periode_fin) : ''} (${x.statut === 'cloture' ? 'clôturé' : 'ouvert'})`;
   const sel = `<div class="card"><div class="row" style="align-items:center">
-    ${hist.length ? `<select id="invPsySel">${hist.map(x => `<option value="${x.id}"${x.id === INV.psy.selectedId ? ' selected' : ''}>${esc(labelCamp(x))}</option>`).join('')}</select>` : ''}
-    ${(peut.s && INV.psy.selectedId) ? `<button type="button" data-inv="suppr-psy" data-id="${INV.psy.selectedId}">Supprimer</button>` : ''}
+    ${hist.length ? `<select id="invPsySel">${hist.map(x => `<option value="${x.id}"${x.id === INVPSY.selectedId ? ' selected' : ''}>${esc(labelCamp(x))}</option>`).join('')}</select>` : ''}
+    ${(peut.s && INVPSY.selectedId) ? `<button type="button" data-inv="suppr-psy" data-id="${INVPSY.selectedId}">Supprimer</button>` : ''}
     ${peut.a ? '<button type="button" data-inv="nouveau-psy-libre" style="margin-left:auto">Inventaire à la demande</button>' : ''}</div></div>`;
-  const c = INV.psy.camp; if(!c) return sel + '<div class="card mut">Chargement…</div>';
-  const lots = INV.psy.lots || [];
-  const nonComptes = lots.filter(l => l.stock_compte == null).length;
-  return (INV.psy.banniere ? `<div class="card t-warn">${esc(INV.psy.banniere)}</div>` : '')
-    + sel
+  const prodAdmin = peut.a ? `<div class="card"><button type="button" data-inv="produit-ajouter">+ Ajouter un produit à la liste</button>
+    <small class="mut">Cette liste est la même que celle utilisée pour générer les bons de commande psychotropes.</small></div>` : '';
+  const c = INVPSY.camp; if(!c) return (INVPSY.banniere ? `<div class="card t-warn">${esc(INVPSY.banniere)}</div>` : '') + sel + prodAdmin + '<div class="card mut">Chargement…</div>';
+  const produits = INVPSY.produits || [];
+  const nonComptes = produits.filter(p => p.stock_compte == null).length;
+  return (INVPSY.banniere ? `<div class="card t-warn">${esc(INVPSY.banniere)}</div>` : '')
+    + sel + prodAdmin
     + `<div class="card"><div class="item"><span>Type</span><b>${c.cadence === 'libre' ? 'À la demande' : 'Trimestriel (obligatoire)'}</b></div>
        <div class="item"><span>Période</span><b>${fday(c.periode_debut)}${c.periode_debut !== c.periode_fin ? ' — ' + fday(c.periode_fin) : ''}</b></div>
        <div class="item"><span>Statut</span><b class="tag ${c.statut === 'cloture' ? 't-ok' : 't-warn'}">${c.statut === 'cloture' ? 'Clôturé' : 'Ouvert'}</b></div>
        ${c.donnees && c.donnees.note ? `<div class="item"><span>Motif</span><b>${esc(c.donnees.note)}</b></div>` : ''}</div>`
-    + (lots.length ? lots.map(invPsyLotHtml).join('') : '<div class="card mut">Aucun produit psychotrope dans le dernier import de stock (volet « Alerte péremption »).</div>')
+    + (produits.length ? produits.map(invPsyProduitHtml).join('') : '<div class="card mut">Aucun produit psychotrope dans la liste. Ajoutez-en un ci-dessus.</div>')
     + (c.statut === 'ouvert'
         ? (peut.v ? `<div class="card"><button data-inv="cloturer-psy" class="pri">Clôturer l’inventaire</button>${nonComptes ? `<br><small class="mut">${nonComptes} produit(s) non compté(s) à ce stade.</small>` : ''}</div>` : '')
         : `<div class="card"><p>Clôturé le ${fdt(c.cloture_le)} par ${esc(c.cloture_par_nom || '')}.</p>${peut.v ? '<button type="button" data-inv="rouvrir-psy">Rouvrir</button>' : ''}</div>` + invPsyRapportHtml(c.rapport));
 }
-function invPsyLotHtml(l){
-  const ecart = (l.stock_compte != null && l.stock_theorique != null) ? (l.stock_compte - l.stock_theorique) : null;
-  const suspect = ecart != null && Math.abs(ecart) > Math.max(Number(l.stock_theorique || 0) * 0.1, 2);
-  const peut = INV.psy.camp.statut === 'ouvert' && invC('ajouter');
+function invPsyProduitHtml(p){
+  const ecart = (p.stock_compte != null && p.stock_theorique != null) ? (p.stock_compte - p.stock_theorique) : null;
+  // audit strict (produits sous controle) : tout ecart compte est signale, pas seulement les gros ecarts.
+  // un manquant (compte < theorique) est plus grave (fuite possible) qu'un excedent (plutot une erreur de saisie/comptage).
+  const suspect = ecart != null && Math.abs(ecart) > 0.009;
+  const tagEcart = !suspect ? '' : ecart < 0 ? ' <span class="tag t-bad">⚠ Manquant</span>' : ' <span class="tag t-warn">Excédent</span>';
+  const peut = INVPSY.camp.statut === 'ouvert' && invPsyC('ajouter');
+  const peutSuppr = invPsyC('supprimer');
   return `<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start">
-    <div><b>${esc(l.produit)}</b>${l.lot ? ` <small class="mut">lot ${esc(l.lot)}</small>` : ''}${l.bloque ? ' <span class="tag t-gray">Bloqué</span>' : ''}${suspect ? ' <span class="tag t-bad">À vérifier</span>' : ''}<br>
-    <small class="mut">Péremption ${l.per_mois && l.per_annee ? String(l.per_mois).padStart(2, '0') + '/' + l.per_annee : '—'} · Stock théorique ${fnum(l.stock_theorique)}${l.rotation_mensuelle != null ? ` · ~${fnum(l.rotation_mensuelle)}/mois` : ''}</small>
-    ${l.note ? `<br><small class="mut">${esc(l.note)}</small>` : ''}</div>
-    <div style="text-align:right">${l.stock_compte != null ? `<b class="num">${fnum(l.stock_compte)}</b><br><small class="mut">compté${ecart ? ` (écart ${ecart > 0 ? '+' : ''}${fnum(ecart)})` : ''}</small>` : '<span class="tag t-warn">Non compté</span>'}</div></div>
-    ${peut ? `<button type="button" data-inv="compter" data-p="${esc(l.produit)}" data-l="${esc(l.lot || '')}">${l.stock_compte != null ? 'Modifier le comptage' : 'Compter'}</button>` : ''}</div>`;
+    <div><b>${esc(p.produit)}</b>${tagEcart}<br>
+    <small class="mut">Code-barre : ${p.code_barre ? esc(p.code_barre) : '—'} ${peut ? `<button type="button" data-inv="produit-code" data-id="${p.id}">modifier</button>` : ''} · Stock théorique (dernier import) ${p.stock_theorique != null ? fnum(p.stock_theorique) : '—'}${p.rotation_mensuelle != null ? ` · ~${fnum(p.rotation_mensuelle)}/mois` : ''}</small>
+    ${p.note ? `<br><small class="mut">${esc(p.note)}</small>` : ''}</div>
+    <div style="text-align:right">${p.stock_compte != null ? `<b class="num">${fnum(p.stock_compte)}</b><br><small class="mut">compté${ecart ? ` (écart ${ecart > 0 ? '+' : ''}${fnum(ecart)})` : ''}</small>` : '<span class="tag t-warn">Non compté</span>'}</div></div>
+    <div class="acts" style="margin-top:.3rem">${peut ? `<button type="button" data-inv="compter" data-p="${esc(p.produit)}">${p.stock_compte != null ? 'Modifier le comptage' : 'Compter'}</button>` : ''}${peutSuppr ? `<button type="button" data-inv="produit-retirer" data-id="${p.id}">Retirer de la liste</button>` : ''}</div></div>`;
 }
 function invPsyRapportHtml(r){
   if(!r) return '';
+  const manquants = (r.anomalies || []).filter(a => a.ecart < 0).length;
   return `<div class="card"><h3 style="margin-top:0">Rapport d’inventaire</h3>
     <div class="item"><span>Produits</span><b>${r.nb_lots}</b></div>
     <div class="item"><span>Comptés</span><b>${r.nb_comptes}</b></div>
     <div class="item"><span>Non comptés</span><b class="${r.nb_non_comptes ? 't-warn' : ''}">${r.nb_non_comptes}</b></div>
-    <div class="item"><span>Anomalies (écart important)</span><b class="${r.nb_anomalies ? 't-bad' : ''}">${r.nb_anomalies}</b></div></div>`
-    + ((r.anomalies && r.anomalies.length) ? `<div class="card"><h4 style="margin:0 0 .4rem">À vérifier</h4>${r.anomalies.map(a => `<div class="rrow"><div class="rl">${esc(a.produit)}${a.lot ? ' · lot ' + esc(a.lot) : ''}</div><div class="rr">théorique ${fnum(a.stock_theorique)} → compté ${fnum(a.stock_compte)} <small class="mut">(écart ${a.ecart > 0 ? '+' : ''}${fnum(a.ecart)})</small></div></div>`).join('')}</div>` : '');
+    <div class="item"><span>Écarts signalés (tout écart compte)</span><b class="${r.nb_anomalies ? 't-bad' : 't-ok'}">${r.nb_anomalies}</b></div></div>`
+    + ((r.anomalies && r.anomalies.length) ? `<div class="card${manquants ? ' t-bad' : ''}"><h4 style="margin:0 0 .4rem">À vérifier</h4>${manquants ? '<p><b>⚠ Des manquants ont été détectés</b> (stock compté inférieur au stock théorique) — à vérifier en priorité pour ces produits sous contrôle.</p>' : ''}${r.anomalies.map(a => `<div class="rrow"><div class="rl">${esc(a.produit)}${a.ecart < 0 ? ' <span class="tag t-bad">⚠ Manquant</span>' : ' <span class="tag t-warn">Excédent</span>'}</div><div class="rr">théorique ${fnum(a.stock_theorique)} → compté ${fnum(a.stock_compte)} <small class="mut">(écart ${a.ecart > 0 ? '+' : ''}${fnum(a.ecart)})</small></div></div>`).join('')}</div>` : '');
 }
-async function invPsyCompterForm(produit, lot){
-  const l = (INV.psy.lots || []).find(x => x.produit === produit && (x.lot || '') === (lot || ''));
+async function invPsyCompterForm(produit){
+  const p = (INVPSY.produits || []).find(x => x.produit === produit);
   const v = await askForm({title:'Comptage : ' + produit, ok:'Enregistrer', fields:[
-    {k:'_i', type:'sep', label:lot ? ('Lot ' + lot) : '', hint:(l && l.stock_theorique != null) ? `Stock théorique (dernier import) : ${fnum(l.stock_theorique)}` : 'Aucun stock théorique connu pour ce produit.'},
-    {k:'stock', label:'Stock compté', type:'number', req:true, value:l ? l.stock_compte : null},
-    {k:'note', label:'Note (facultatif)', type:'textarea', value:l ? l.note : ''}]});
+    {k:'_i', type:'sep', label:'', hint:(p && p.stock_theorique != null) ? `Stock théorique (dernier import) : ${fnum(p.stock_theorique)}` : 'Aucun stock théorique connu pour ce produit.'},
+    {k:'stock', label:'Stock compté', type:'number', req:true, value:p ? p.stock_compte : null},
+    {k:'note', label:'Note (facultatif)', type:'textarea', value:p ? p.note : ''}]});
   if(!v) return;
-  const r = await invRpc('inv_psy_compter', {p_campagne_id:INV.psy.camp.id, p_produit:produit, p_lot:lot || '', p_stock_compte:v.stock, p_note:v.note}, 'Comptage enregistré.');
+  const r = await invRpc('inv_psy_compter', {p_campagne_id:INVPSY.camp.id, p_produit:produit, p_lot:'', p_stock_compte:v.stock, p_note:v.note}, 'Comptage enregistré.');
   if(r) invPsyLoad();
 }
 async function invPsyCloturer(){
-  const nonComptes = (INV.psy.lots || []).filter(l => l.stock_compte == null).length;
+  const nonComptes = (INVPSY.produits || []).filter(p => p.stock_compte == null).length;
   if(!confirm(`Clôturer l’inventaire des psychotropes${nonComptes ? ` avec ${nonComptes} produit(s) non compté(s)` : ''} ? Le rapport sera généré.`)) return;
-  const r = await invRpc('inv_psy_cloturer', {p_campagne_id:INV.psy.camp.id}, 'Inventaire clôturé.');
+  const r = await invRpc('inv_psy_cloturer', {p_campagne_id:INVPSY.camp.id}, 'Inventaire clôturé.');
   if(r) invPsyLoad();
 }
 async function invPsyRouvrir(){
   if(!confirm('Rouvrir cet inventaire ?')) return;
-  const r = await invRpc('inv_psy_rouvrir', {p_campagne_id:INV.psy.camp.id}, 'Inventaire rouvert.');
+  const r = await invRpc('inv_psy_rouvrir', {p_campagne_id:INVPSY.camp.id}, 'Inventaire rouvert.');
   if(r) invPsyLoad();
 }
 async function invPsySupprimer(id){
-  const c = (INV.psy.hist || []).find(x => x.id === id);
+  const c = (INVPSY.hist || []).find(x => x.id === id);
   const msg = (c && c.statut === 'cloture')
     ? 'Cet inventaire est clôturé et son rapport sera perdu. Supprimer quand même ?'
     : 'Supprimer cet inventaire ?';
   if(!confirm(msg)) return;
   const r = await invRpc('inv_campagne_supprimer', {p_campagne_id:id}, 'Inventaire supprimé.');
-  if(r){INV.psy.selectedId = null; invPsyLoad()}
+  if(r){INVPSY.selectedId = null; invPsyLoad()}
 }
 async function invPsyNouveauLibre(){
   const v = await askForm({title:'Inventaire psychotropes à la demande', ok:'Créer', fields:[
@@ -9519,35 +9547,274 @@ async function invPsyNouveauLibre(){
     {k:'note', label:'Motif (facultatif)', type:'textarea', hint:'Ex. : contrôle surprise, doute sur un produit…'}]});
   if(!v) return;
   const r = await invRpc('inv_psy_ouvrir_libre', {p_note:v.note}, 'Inventaire créé.');
-  if(r){INV.psy.selectedId = r.campagne.id; invPsyLoad()}
+  if(r){INVPSY.selectedId = r.campagne.id; invPsyLoad()}
 }
-/* -- Pharmacie générale -- */
+async function invPsyProduitAjouter(){
+  const v = await askForm({title:'Ajouter un produit psychotrope', ok:'Ajouter', fields:[
+    {k:'nom', label:'Nom du produit', type:'text', req:true, max:150},
+    {k:'code', label:'Code-barre (facultatif)', type:'text', max:64}]});
+  if(!v) return;
+  const r = await invRpc('inv_psy_produit_ajouter', {p_nom:v.nom, p_code_barre:v.code || null}, 'Produit ajouté à la liste.');
+  if(r) invPsyLoad();
+}
+async function invPsyProduitCode(id){
+  const p = (INVPSY.produits || []).find(x => x.id === id); if(!p) return;
+  const v = await askForm({title:'Code-barre : ' + p.produit, ok:'Enregistrer', fields:[
+    {k:'code', label:'Code-barre', type:'text', max:64, value:p.code_barre || ''}]});
+  if(!v) return;
+  const r = await invRpc('inv_psy_produit_code_barre', {p_id:id, p_code_barre:v.code || null}, 'Code-barre enregistré.');
+  if(r) invPsyLoad();
+}
+async function invPsyProduitRetirer(id){
+  const p = (INVPSY.produits || []).find(x => x.id === id); if(!p) return;
+  if(!confirm(`Retirer « ${p.produit} » de la liste des psychotropes ? Il disparaîtra aussi de la génération des bons de commande.`)) return;
+  const r = await invRpc('inv_psy_produit_retirer', {p_id:id}, 'Produit retiré de la liste.');
+  if(r) invPsyLoad();
+}
+
+/* -- Sous-onglet « Audit » -- */
+async function invAuditListLoad(){
+  const r = await db.rpc('inv_psy_audits_liste');
+  if(tab !== 'inventairepsy') return;
+  if(!r.data || !r.data.ok){INVPSY.audits = []; INVPSY.auditErr = (r.error && r.error.message) || invErr(r.data); invPsyDraw(); return}
+  INVPSY.auditErr = null; INVPSY.audits = r.data.audits;
+  if(INVPSY.auditDetail && !INVPSY.audits.some(a => a.id === INVPSY.auditDetail.id)) INVPSY.auditDetail = null;
+  invPsyDraw();
+}
+async function invAuditDetailLoad(id){
+  const r = await db.rpc('inv_psy_audit_detail', {p_audit_id:id});
+  if(tab !== 'inventairepsy') return;
+  if(!r.data || !r.data.ok){toast(invErr(r.data)); return}
+  INVPSY.auditDetail = r.data.audit;
+  invPsyDraw();
+}
+const INV_AUDIT_CHAMPS = [
+  ['stock_depart', 'Stock de départ (filtré psychotropes)'],
+  ['stock_final', 'Stock final (filtré psychotropes)'],
+  ['achats', 'Achats de la période (filtré psychotropes)'],
+  ['ventes', 'Ventes de la période (fichier complet, non filtré)']
+];
+function invAuditHtml(){
+  if(INVPSY.auditErr) return `<div class="card t-bad">Lecture impossible : ${esc(INVPSY.auditErr)}<br><small>Avez-vous bien lancé l’étape 55 dans Supabase ?</small></div>`;
+  const peut = {a:invPsyC('ajouter'), v:invPsyC('valider'), s:invPsyC('supprimer')};
+  const audits = INVPSY.audits || [];
+  const labelA = a => `${fday(a.periode_debut)}${a.periode_debut !== a.periode_fin ? ' – ' + fday(a.periode_fin) : ''} (${a.statut === 'cloture' ? 'clôturé' : 'ouvert'})`;
+  const d = INVPSY.auditDetail;
+  const liste = `<div class="card"><div class="row" style="align-items:center">
+    ${audits.length ? `<select id="invAuditSel">${audits.map(a => `<option value="${a.id}"${d && d.id === a.id ? ' selected' : ''}>${esc(labelA(a))}</option>`).join('')}</select>` : '<span class="mut">Aucun audit enregistré.</span>'}
+    ${peut.a ? '<button type="button" data-inv="audit-nouveau" style="margin-left:auto">+ Nouvel audit</button>' : ''}</div></div>`;
+  if(!d) return liste + (audits.length ? '<div class="card mut">Choisissez un audit ci-dessus.</div>' : '<div class="card mut">Donnez une période (stock de départ, stock final, achats, ventes détaillés) : l’audit compare, produit par produit (par code-barre), ce qui est théoriquement en stock avec ce qui est réellement compté.</div>');
+  const imp = c => d[c];
+  const nbLignes = c => imp(c) ? (imp(c).nb_lignes || (imp(c).lignes || []).length) : 0;
+  const tousImportes = INV_AUDIT_CHAMPS.every(([c]) => imp(c));
+  return liste
+    + `<div class="card"><div class="item"><span>Période</span><b>${fday(d.periode_debut)} — ${fday(d.periode_fin)}</b></div>
+       <div class="item"><span>Statut</span><b class="tag ${d.statut === 'cloture' ? 't-ok' : 't-warn'}">${d.statut === 'cloture' ? 'Clôturé' : 'Ouvert'}</b></div>
+       ${d.statut === 'cloture' ? `<div class="item"><span>Clôturé le</span><b>${fdt(d.cloture_le)} par ${esc(d.cloture_par_nom || '')}</b></div>` : ''}
+       ${(peut.s) ? `<button type="button" data-inv="audit-suppr" data-id="${d.id}">Supprimer cet audit</button>` : ''}</div>`
+    + (d.statut === 'ouvert' ? `<div class="card"><h3 style="margin-top:0">Fichiers détaillés (avec code-barre si possible)</h3>
+        ${INV_AUDIT_CHAMPS.map(([c, label]) => `<div class="row" style="align-items:center;margin:.3rem 0">
+          <span style="flex:1">${esc(label)}</span>
+          <span class="${imp(c) ? 't-ok' : 'mut'}">${imp(c) ? `${fnum(nbLignes(c))} produit(s) importé(s)` : 'Non importé'}</span>
+          ${peut.a ? `<button type="button" data-inv="audit-importer" data-champ="${c}" data-label="${esc(label)}">${imp(c) ? 'Remplacer' : 'Importer'}</button>` : ''}</div>`).join('')}
+        <small class="mut">Stock de départ, stock final et achats : fichiers déjà filtrés sur les psychotropes (comme pour les bons de commande), additionnés par code-barre (ou par nom à défaut). Ventes : donnez le fichier <b>complet et non filtré</b> de la période (toutes les ventes, pas seulement les psychotropes) — cela permet de voir, pour chaque vente de psychotrope, si d’autres produits ont été achetés en même temps, et de calculer les indicateurs par vendeur et par mode de paiement. Le rapprochement de stock ne retient ensuite, dans ce fichier, que les lignes correspondant à un psychotrope de votre liste.</small></div>`
+       + (peut.v ? `<div class="card"><button type="button" data-inv="audit-cloturer" class="pri"${tousImportes ? '' : ' disabled'}>Clôturer et générer le rapport</button>${!tousImportes ? '<br><small class="mut">Les 4 fichiers doivent être importés avant de clôturer.</small>' : ''}</div>` : '')
+      : (peut.v ? `<div class="card"><button type="button" data-inv="audit-rouvrir">Rouvrir</button></div>` : '') + invAuditRapportHtml(d.rapport));
+}
+function invAuditRapportHtml(r){
+  if(!r) return '';
+  const manquants = (r.lignes || []).filter(l => l.suspect && l.ecart < 0).length;
+  const tagEcart = l => !l.suspect ? '' : l.ecart < 0 ? ' <span class="tag t-bad">⚠ Manquant</span>' : ' <span class="tag t-warn">Excédent</span>';
+  const o = r.ordonnance || {};
+  const nbSeul = o.nb_tickets_seul || 0, nbAcc = o.nb_tickets_accompagne || 0;
+  return `<div class="card"><h3 style="margin-top:0">Rapport d’audit</h3>
+    <div class="item"><span>Produits</span><b>${r.nb_produits}</b></div>
+    <div class="item"><span>Écarts signalés (tout écart compte)</span><b class="${r.nb_anomalies ? 't-bad' : 't-ok'}">${r.nb_anomalies}</b></div>
+    ${manquants ? `<div class="item"><span>Dont manquants (stock inférieur à l’attendu)</span><b class="t-bad">${manquants}</b></div>` : ''}</div>`
+    + (manquants ? `<div class="card t-bad"><b>⚠ Des produits sous contrôle montrent un stock manquant.</b> Un manquant signifie qu’il est sorti plus de produit que ce que les ventes enregistrées expliquent (vente non enregistrée, erreur de livraison, perte ou vol). Vérifiez en priorité ces produits et confrontez-les au registre obligatoire des psychotropes.</div>` : '')
+    + `<div class="card"><h4 style="margin:0 0 .4rem">Détail par produit</h4>${(r.lignes || []).map(l => `<div class="rrow"><div class="rl">${esc(l.produit)}${l.code_barre ? ` <small class="mut">${esc(l.code_barre)}</small>` : ''}${tagEcart(l)}${l.stock_final_absent ? ' <span class="tag t-gray">Absent du stock final</span>' : ''}</div>
+       <div class="rr">départ ${fnum(l.stock_depart)} + achats ${fnum(l.achats)} − ventes ${fnum(l.ventes)} = théorique ${fnum(l.theorique)} → final ${fnum(l.stock_final)} <small class="mut">(écart ${l.ecart > 0 ? '+' : ''}${fnum(l.ecart)}${l.nb_tickets != null ? ` · ${fnum(l.nb_tickets)} ticket(s)` : ''})</small></div></div>`).join('')}</div>`
+    + ((r.vendeurs && r.vendeurs.length) ? `<div class="card"><h4 style="margin:0 0 .4rem">Par vendeur</h4>${r.vendeurs.map(v => `<div class="rrow"><div class="rl">${esc(v.utilisateur)}</div><div class="rr">${fnum(v.qte_totale)} unité(s) <small class="mut">· ${fnum(v.nb_tickets)} ticket(s) · ${fnum(v.nb_produits_distincts)} produit(s)</small></div></div>`).join('')}</div>` : '')
+    + ((r.paiements && r.paiements.length) ? `<div class="card"><h4 style="margin:0 0 .4rem">Par mode de paiement</h4>${r.paiements.map(p => `<div class="rrow"><div class="rl">${esc(String(p.canal).replace('Especes', 'Espèces'))}</div><div class="rr">${fnum(p.qte_totale)} unité(s) <small class="mut">· ${fnum(p.nb_tickets)} ticket(s)</small></div></div>`).join('')}</div>` : '')
+    + ((nbSeul || nbAcc) ? `<div class="card"><h4 style="margin:0 0 .4rem">Vendu seul ou avec d’autres produits</h4>
+        <div class="item"><span>Tickets avec uniquement le psychotrope</span><b>${fnum(nbSeul)}${o.valeur_moy_seul != null ? ` <small class="mut">(panier moyen ${fnum(o.valeur_moy_seul)})</small>` : ''}</b></div>
+        <div class="item"><span>Tickets avec d’autres produits</span><b>${fnum(nbAcc)}${o.valeur_moy_accompagne != null ? ` <small class="mut">(panier moyen ${fnum(o.valeur_moy_accompagne)})</small>` : ''}</b></div>
+        <small class="mut">Un panier plus large n’est pas une preuve d’ordonnance, mais un psychotrope vendu seul, de façon répétée, mérite une vérification.</small></div>` : '');
+}
+async function invAuditNouveau(){
+  const v = await askForm({title:'Nouvel audit — psychotropes', ok:'Créer', fields:[
+    {k:'debut', label:'Période : du', type:'date', req:true, value:addDays(todayDZ(), -90)},
+    {k:'fin', label:'au', type:'date', req:true, value:todayDZ()}]});
+  if(!v) return;
+  const r = await invRpc('inv_psy_audit_creer', {p_periode_debut:v.debut, p_periode_fin:v.fin}, 'Audit créé.');
+  if(r){await invAuditListLoad(); invAuditDetailLoad(r.audit.id)}
+}
+async function invAuditSupprimer(id){
+  if(!confirm('Supprimer cet audit ? Les fichiers importés et le rapport seront perdus.')) return;
+  const r = await invRpc('inv_psy_audit_supprimer', {p_audit_id:id}, 'Audit supprimé.');
+  if(r){INVPSY.auditDetail = null; invAuditListLoad()}
+}
+async function invAuditCloturer(){
+  if(!INVPSY.auditDetail) return;
+  if(!confirm('Clôturer cet audit et générer le rapport de rapprochement ?')) return;
+  const r = await invRpc('inv_psy_audit_cloturer', {p_audit_id:INVPSY.auditDetail.id}, 'Audit clôturé.');
+  if(r) invAuditDetailLoad(INVPSY.auditDetail.id);
+}
+async function invAuditRouvrir(){
+  if(!INVPSY.auditDetail) return;
+  if(!confirm('Rouvrir cet audit ?')) return;
+  const r = await invRpc('inv_psy_audit_rouvrir', {p_audit_id:INVPSY.auditDetail.id}, 'Audit rouvert.');
+  if(r) invAuditDetailLoad(INVPSY.auditDetail.id);
+}
+async function invAuditImporterFichier(champ, label){
+  if(!INVPSY.auditDetail) return;
+  const estVentes = champ === 'ventes';
+  const file = await achPickFile(); if(!file) return;
+  toast('Lecture du fichier…');
+  let rows;
+  try{rows = await achReadFile(file)}catch(_){return toast('Ce fichier ne peut pas être lu ici. Enregistrez-le au format CSV puis réessayez.')}
+  if(rows.filter(r => r.some(c => String(c).trim() !== '')).length < 2) return toast('Le fichier ne contient pas assez de lignes.');
+  const hr = achHeaderRow(rows), headRaw = rows[hr] || [], head = headRaw.map(h => achNorm(String(h)));
+  const ncol = Math.max(...rows.slice(0, 80).map(r => r.length), 1);
+  const guess = re => {const j = head.findIndex(h => re.test(h)); return j >= 0 ? String(j) : ''};
+  const colOpts = Array.from({length:ncol}, (_, i) => [String(i), `${achLetter(i)} — ${headRaw[i] ? String(headRaw[i]).slice(0, 40) : '(vide)'}`]);
+  const champsBase = [
+    {k:'_i', type:'sep', label:'Fichier : ' + file.name, hint:`${fnum(Math.max(rows.length - hr - 1, 0))} ligne(s) sous les titres.`},
+    {k:'prod', label:'Colonne Produit', type:'select', req:true, value:guess(/produit|designation|libell/), opts:[['', '— Choisir —'], ...colOpts]},
+    {k:'qte', label:'Colonne Quantité', type:'select', req:true, value:guess(/^(qte|quantite|stockactuel|stock)/), opts:[['', '— Choisir —'], ...colOpts]},
+    {k:'code', label:'Colonne Code-barre (si disponible)', type:'select', value:guess(/code\s*barre/), opts:[['', '(aucune)'], ...colOpts]}
+  ];
+  const champsVentes = [
+    {k:'tick', label:'Colonne N° de vente (ticket)', type:'select', value:guess(/^n\s*vente|^numero\s*vente/), opts:[['', '(aucune)'], ...colOpts]},
+    {k:'util', label:'Colonne Utilisateur (vendeur)', type:'select', value:guess(/utilisateur|vendeur/), opts:[['', '(aucune)'], ...colOpts]},
+    {k:'client', label:'Colonne Client (mode de paiement / nom du malade)', type:'select', value:guess(/^client/), opts:[['', '(aucune)'], ...colOpts]},
+    {k:'prix', label:'Colonne Prix de vente (pour la valeur du panier)', type:'select', value:guess(/prix\s*vente/), opts:[['', '(aucune)'], ...colOpts]}
+  ];
+  const champsAutres = [
+    {k:'nature', label:'Colonne Nature (pour filtrer sur « Psychotrope »)', type:'select', value:guess(/^nature/), opts:[['', '(aucune — toutes les lignes seront importées)'], ...colOpts]}
+  ];
+  const v = await askForm({title:'Importer : ' + label, ok:'Utiliser ces colonnes',
+    fields: champsBase.concat(estVentes ? champsVentes : champsAutres)});
+  if(!v || v.prod === '' || v.qte === '') return;
+  const cProd = Number(v.prod), cQte = Number(v.qte), cCode = v.code != null ? Number(v.code) : null;
+  let nbLignesLues = 0;
+
+  if(estVentes){
+    // Fichier COMPLET et non filtre : on garde chaque ligne brute (ticket,
+    // vendeur, mode de paiement, prix) pour l'etude par vendeur / par
+    // mode de paiement / vendu-seul-ou-accompagne. Le rapprochement de
+    // stock se fait cote serveur a partir de la liste officielle des
+    // psychotropes : aucun filtrage sur la Nature n'est fait ici.
+    const cTick = v.tick != null ? Number(v.tick) : null, cUtil = v.util != null ? Number(v.util) : null;
+    const cClient = v.client != null ? Number(v.client) : null, cPrix = v.prix != null ? Number(v.prix) : null;
+    const lignesBrutes = [];
+    for(let i = hr + 1; i < rows.length; i++){
+      const r = rows[i] || []; if(!r.some(c => String(c).trim() !== '')) continue;
+      const prod = String(r[cProd] == null ? '' : r[cProd]).trim().replace(/\s+/g, ' '); if(!prod) continue;
+      const qte = achNum(r[cQte]); if(!Number.isFinite(qte)) continue;
+      const code = cCode != null ? invNormCodeBarre(r[cCode]) : '';
+      const ligne = {produit:prod, code_barre:code || null, qte};
+      if(cTick != null){const t = String(r[cTick] == null ? '' : r[cTick]).trim(); if(t) ligne.n_vente = t}
+      if(cUtil != null){const u = String(r[cUtil] == null ? '' : r[cUtil]).trim(); if(u) ligne.utilisateur = u}
+      if(cClient != null){ligne.client = String(r[cClient] == null ? '' : r[cClient]).trim()}
+      if(cPrix != null){const p = achNum(r[cPrix]); if(Number.isFinite(p)) ligne.prix = p}
+      lignesBrutes.push(ligne);
+      nbLignesLues++;
+      if(lignesBrutes.length >= 50000) break;
+    }
+    if(!lignesBrutes.length) return toast('Aucune ligne exploitable trouvée dans ce fichier.');
+    if(!confirm(`${fnum(lignesBrutes.length)} ligne(s) de vente (fichier complet de la période) seront importées.\n\nImporter pour « ${label} » ?`)) return;
+    const r = await invRpc('inv_psy_audit_importer', {p_audit_id:INVPSY.auditDetail.id, p_champ:champ, p_lignes:lignesBrutes}, 'Fichier importé.');
+    if(r) invAuditDetailLoad(INVPSY.auditDetail.id);
+    return;
+  }
+
+  const cNat = v.nature != null ? Number(v.nature) : null;
+  const map = new Map();
+  for(let i = hr + 1; i < rows.length; i++){
+    const r = rows[i] || []; if(!r.some(c => String(c).trim() !== '')) continue;
+    if(cNat != null){const nat = String(r[cNat] == null ? '' : r[cNat]).trim(); if(!/^psychotrope$/i.test(nat)) continue}
+    const prod = String(r[cProd] == null ? '' : r[cProd]).trim().replace(/\s+/g, ' '); if(!prod) continue;
+    const qte = achNum(r[cQte]); if(!Number.isFinite(qte)) continue;
+    const code = cCode != null ? invNormCodeBarre(r[cCode]) : '';
+    nbLignesLues++;
+    const key = code || ('NOM:' + prod.toUpperCase());
+    const cur = map.get(key) || {produit:prod, code_barre:code || null, qte:0};
+    cur.qte += qte;
+    map.set(key, cur);
+  }
+  if(!map.size) return toast(cNat != null ? 'Aucune ligne « Psychotrope » trouvée dans ce fichier.' : 'Aucune ligne exploitable trouvée dans ce fichier.');
+  if(!confirm(`${fnum(map.size)} produit(s) psychotrope(s) obtenu(s) à partir de ${fnum(nbLignesLues)} ligne(s) du fichier.\n\nImporter pour « ${label} » ?`)) return;
+  const lignes = [...map.values()].slice(0, 5000);
+  const r = await invRpc('inv_psy_audit_importer', {p_audit_id:INVPSY.auditDetail.id, p_champ:champ, p_lignes:lignes}, 'Fichier importé.');
+  if(r) invAuditDetailLoad(INVPSY.auditDetail.id);
+}
+/* -- Événements communs à l’écran « Inventaire Psychotropes » -- */
+function invPsyClick(e){
+  const b = e.target.closest('[data-inv], [data-invpsys]'); if(!b) return;
+  const invs = b.dataset.invpsys;
+  if(invs){INVPSY.sub = invs; invPsyDraw(); invPsyLoadSub(); return}
+  const a = b.dataset.inv;
+  if(a === 'compter'){invPsyCompterForm(b.dataset.p); return}
+  if(a === 'cloturer-psy'){invPsyCloturer(); return}
+  if(a === 'rouvrir-psy'){invPsyRouvrir(); return}
+  if(a === 'nouveau-psy-libre'){invPsyNouveauLibre(); return}
+  if(a === 'suppr-psy'){invPsySupprimer(Number(b.dataset.id)); return}
+  if(a === 'produit-ajouter'){invPsyProduitAjouter(); return}
+  if(a === 'produit-code'){invPsyProduitCode(Number(b.dataset.id)); return}
+  if(a === 'produit-retirer'){invPsyProduitRetirer(Number(b.dataset.id)); return}
+  if(a === 'audit-nouveau'){invAuditNouveau(); return}
+  if(a === 'audit-suppr'){invAuditSupprimer(Number(b.dataset.id)); return}
+  if(a === 'audit-importer'){invAuditImporterFichier(b.dataset.champ, b.dataset.label); return}
+  if(a === 'audit-cloturer'){invAuditCloturer(); return}
+  if(a === 'audit-rouvrir'){invAuditRouvrir(); return}
+}
+function invPsyChange(e){
+  if(e.target.id === 'invPsySel'){INVPSY.selectedId = Number(e.target.value) || null; invPsyLoad()}
+  if(e.target.id === 'invAuditSel'){const id = Number(e.target.value) || null; if(id) invAuditDetailLoad(id)}
+}
+
+/* ====================================================================
+   INVENTAIRE PHARMACIE (générale) — écran inchangé (étape 47), toujours
+   gardé par le droit « inventaire » et l’interrupteur Paramètres.
+   ==================================================================== */
+let INV = {camp:null, hist:null, selectedId:null, err:null};
+function viewInventaireGen(){
+  $('#view').innerHTML = '<h2>Inventaire Pharmacie</h2><div id="invBox"><div class="card mut">Chargement…</div></div>';
+  invGenLoad();
+}
 async function invGenLoad(){
+  if(tab !== 'inventaire') return;
   const r = await db.rpc('inv_campagnes_liste', {p_genre:'general'});
   if(tab !== 'inventaire') return;
-  if(r.error || !r.data || !r.data.ok){INV.gen = {camp:null, hist:[], selectedId:null, err:(r.error && r.error.message) || invErr(r.data)}; invDraw(); return}
-  INV.gen.err = null; INV.gen.hist = r.data.campagnes;
-  if(!INV.gen.selectedId && INV.gen.hist.length){
-    const ouvert = INV.gen.hist.find(x => x.statut === 'ouvert');
-    INV.gen.selectedId = (ouvert || INV.gen.hist[0]).id;
+  if(r.error || !r.data || !r.data.ok){INV = {camp:null, hist:[], selectedId:null, err:(r.error && r.error.message) || invErr(r.data)}; invGenDraw(); return}
+  INV.err = null; INV.hist = r.data.campagnes;
+  if(!INV.selectedId && INV.hist.length){
+    const ouvert = INV.hist.find(x => x.statut === 'ouvert');
+    INV.selectedId = (ouvert || INV.hist[0]).id;
   }
-  if(INV.gen.selectedId && !INV.gen.hist.some(x => x.id === INV.gen.selectedId)) INV.gen.selectedId = INV.gen.hist[0] ? INV.gen.hist[0].id : null;
-  if(INV.gen.selectedId){
-    const d = await db.rpc('inv_general_detail', {p_campagne_id:INV.gen.selectedId});
+  if(INV.selectedId && !INV.hist.some(x => x.id === INV.selectedId)) INV.selectedId = INV.hist[0] ? INV.hist[0].id : null;
+  if(INV.selectedId){
+    const d = await db.rpc('inv_general_detail', {p_campagne_id:INV.selectedId});
     if(tab !== 'inventaire') return;
-    INV.gen.camp = (d.data && d.data.ok) ? d.data.campagne : null;
-  } else INV.gen.camp = null;
-  invDraw();
+    INV.camp = (d.data && d.data.ok) ? d.data.campagne : null;
+  } else INV.camp = null;
+  invGenDraw();
+}
+function invGenDraw(){
+  const box = $('#invBox'); if(!box) return;
+  box.innerHTML = invGenHtml();
+  box.onclick = invGenClick; box.onchange = invGenChange; box.onsubmit = invGenSubmit;
 }
 function invGenHtml(){
-  if(INV.gen.err) return `<div class="card t-bad">Lecture impossible : ${esc(INV.gen.err)}<br><small>Avez-vous bien lancé l’étape 47 dans Supabase ?</small></div>`;
-  const hist = INV.gen.hist || [];
+  if(INV.err) return `<div class="card t-bad">Lecture impossible : ${esc(INV.err)}<br><small>Avez-vous bien lancé l’étape 47 dans Supabase ?</small></div>`;
+  const hist = INV.hist || [];
   const peut = {a:invC('ajouter'), v:invC('valider'), s:invC('supprimer')};
   const sel = `<div class="card"><div class="row" style="align-items:center">
-    ${hist.length ? `<select id="invGenSel">${hist.map(c => `<option value="${c.id}"${c.id === INV.gen.selectedId ? ' selected' : ''}>${fday(c.periode_debut)} – ${fday(c.periode_fin)} (${c.statut === 'cloture' ? 'clôturé' : 'ouvert'})</option>`).join('')}</select>` : '<span class="mut">Aucun inventaire enregistré.</span>'}
-    ${(peut.s && INV.gen.selectedId) ? `<button type="button" data-inv="suppr-general" data-id="${INV.gen.selectedId}">Supprimer</button>` : ''}
+    ${hist.length ? `<select id="invGenSel">${hist.map(c => `<option value="${c.id}"${c.id === INV.selectedId ? ' selected' : ''}>${fday(c.periode_debut)} – ${fday(c.periode_fin)} (${c.statut === 'cloture' ? 'clôturé' : 'ouvert'})</option>`).join('')}</select>` : '<span class="mut">Aucun inventaire enregistré.</span>'}
+    ${(peut.s && INV.selectedId) ? `<button type="button" data-inv="suppr-general" data-id="${INV.selectedId}">Supprimer</button>` : ''}
     ${peut.a ? '<button type="button" data-inv="nouveau-general" style="margin-left:auto">Nouvel inventaire</button>' : ''}</div></div>`;
-  const c = INV.gen.camp;
+  const c = INV.camp;
   if(!c) return sel;
   const d = c.donnees || {};
   const srcLab = {manuel:'saisi', dawacore:'DawaCore', fichier:'fichier'};
@@ -9593,15 +9860,15 @@ async function invGenNouveau(){
     {k:'fin', label:'au', type:'date', req:true, value:todayDZ()}]});
   if(!v) return;
   const r = await invRpc('inv_general_creer', {p_periode_debut:v.debut, p_periode_fin:v.fin}, 'Inventaire créé.');
-  if(r){INV.gen.selectedId = r.id; invGenLoad()}
+  if(r){INV.selectedId = r.id; invGenLoad()}
 }
 async function invGenImporterDawacore(){
-  if(!INV.gen.camp) return;
-  const r = await invRpc('inv_general_importer_dawacore', {p_campagne_id:INV.gen.camp.id}, 'Données reprises depuis DawaCore.');
+  if(!INV.camp) return;
+  const r = await invRpc('inv_general_importer_dawacore', {p_campagne_id:INV.camp.id}, 'Données reprises depuis DawaCore.');
   if(r) invGenLoad();
 }
 async function invImporterFichier(champ, label){
-  if(!INV.gen.camp) return;
+  if(!INV.camp) return;
   const file = await achPickFile(); if(!file) return;
   toast('Lecture du fichier…');
   let rows;
@@ -9620,38 +9887,31 @@ async function invImporterFichier(champ, label){
     const n = achNum(r[col]); if(!Number.isNaN(n)) total += n;
   }
   total = Math.round(total * 100) / 100;
-  const r = await invRpc('inv_general_champ', {p_campagne_id:INV.gen.camp.id, p_champ:champ, p_valeur:total, p_source:'fichier'}, `Importé : ${fmoney(total)}.`);
+  const r = await invRpc('inv_general_champ', {p_campagne_id:INV.camp.id, p_champ:champ, p_valeur:total, p_source:'fichier'}, `Importé : ${fmoney(total)}.`);
   if(r) invGenLoad();
 }
 async function invGenCloturer(){
   if(!confirm('Clôturer cet inventaire et générer le rapport d’audit ?')) return;
-  const r = await invRpc('inv_general_cloturer', {p_campagne_id:INV.gen.camp.id}, 'Inventaire clôturé.');
+  const r = await invRpc('inv_general_cloturer', {p_campagne_id:INV.camp.id}, 'Inventaire clôturé.');
   if(r) invGenLoad();
 }
 async function invGenRouvrir(){
   if(!confirm('Rouvrir cet inventaire ?')) return;
-  const r = await invRpc('inv_general_rouvrir', {p_campagne_id:INV.gen.camp.id}, 'Inventaire rouvert.');
+  const r = await invRpc('inv_general_rouvrir', {p_campagne_id:INV.camp.id}, 'Inventaire rouvert.');
   if(r) invGenLoad();
 }
 async function invGenSupprimer(id){
-  const c = (INV.gen.hist || []).find(x => x.id === id);
+  const c = (INV.hist || []).find(x => x.id === id);
   const msg = (c && c.statut === 'cloture')
     ? 'Cet inventaire est clôturé et son rapport sera perdu. Supprimer quand même ?'
     : 'Supprimer cet inventaire ?';
   if(!confirm(msg)) return;
   const r = await invRpc('inv_campagne_supprimer', {p_campagne_id:id}, 'Inventaire supprimé.');
-  if(r){INV.gen.selectedId = null; invGenLoad()}
+  if(r){INV.selectedId = null; invGenLoad()}
 }
-/* -- Evenements communs -- */
-function invClick(e){
-  const b = e.target.closest('[data-inv], [data-invs]'); if(!b) return;
-  const invs = b.dataset.invs;
-  if(invs){INV.sub = invs; invDraw(); invLoad(); return}
+function invGenClick(e){
+  const b = e.target.closest('[data-inv]'); if(!b) return;
   const a = b.dataset.inv;
-  if(a === 'compter'){invPsyCompterForm(b.dataset.p, b.dataset.l); return}
-  if(a === 'cloturer-psy'){invPsyCloturer(); return}
-  if(a === 'rouvrir-psy'){invPsyRouvrir(); return}
-  if(a === 'nouveau-psy-libre'){invPsyNouveauLibre(); return}
   if(a === 'nouveau-general'){invGenNouveau(); return}
   if(a === 'dawacore'){invGenImporterDawacore(); return}
   if(a === 'fichier'){
@@ -9662,17 +9922,15 @@ function invClick(e){
   }
   if(a === 'cloturer-general'){invGenCloturer(); return}
   if(a === 'rouvrir-general'){invGenRouvrir(); return}
-  if(a === 'suppr-psy'){invPsySupprimer(Number(b.dataset.id)); return}
   if(a === 'suppr-general'){invGenSupprimer(Number(b.dataset.id)); return}
 }
-function invChange(e){
-  if(e.target.id === 'invGenSel'){INV.gen.selectedId = Number(e.target.value) || null; invGenLoad()}
-  if(e.target.id === 'invPsySel'){INV.psy.selectedId = Number(e.target.value) || null; invPsyLoad()}
+function invGenChange(e){
+  if(e.target.id === 'invGenSel'){INV.selectedId = Number(e.target.value) || null; invGenLoad()}
 }
-async function invSubmit(e){
+async function invGenSubmit(e){
   e.preventDefault();
-  if(e.target.id !== 'invGenForm' || !INV.gen.camp) return;
-  const camp = INV.gen.camp, d = camp.donnees || {};
+  if(e.target.id !== 'invGenForm' || !INV.camp) return;
+  const camp = INV.camp, d = camp.donnees || {};
   let unOk = false;
   for(const [k] of INV_CHAMPS.concat(INV_ENC)){
     const el = $('#invf_' + k); if(!el || el.value === '') continue;
