@@ -2401,7 +2401,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 47 (inventaire)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 49 (inventaire psychotropes à la demande)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -9125,7 +9125,7 @@ function invPsyBanniere(){
   if(diffJ < 0) return `L’inventaire trimestriel des psychotropes (depuis le ${fday(p.debut)}) est à faire.`;
   return null;
 }
-let INV = {sub:'psy', psy:{camp:null, lots:null, err:null, banniere:null}, gen:{camp:null, hist:null, selectedId:null, err:null}};
+let INV = {sub:'psy', psy:{camp:null, lots:null, hist:null, selectedId:null, err:null, banniere:null}, gen:{camp:null, hist:null, selectedId:null, err:null}};
 function viewInventaire(){
   $('#view').innerHTML = '<h2>Inventaire</h2><div id="invBox"><div class="card mut">Chargement…</div></div>';
   invLoad();
@@ -9146,22 +9146,36 @@ async function invPsyLoad(){
   const banniere = invPsyBanniere();
   const {data, error} = await db.rpc('inv_psy_ouvrir');
   if(tab !== 'inventaire') return;
-  if(error || !data || !data.ok){INV.psy = {camp:null, lots:[], err:(error && error.message) || invErr(data), banniere}; invDraw(); return}
-  INV.psy.camp = data.campagne; INV.psy.err = null; INV.psy.banniere = banniere;
-  const r2 = await db.rpc('inv_psy_liste', {p_campagne_id:INV.psy.camp.id});
+  if(error || !data || !data.ok){INV.psy = {camp:null, hist:[], selectedId:null, lots:[], err:(error && error.message) || invErr(data), banniere}; invDraw(); return}
+  const trimestrielle = data.campagne;
+  const h = await db.rpc('inv_campagnes_liste', {p_genre:'psy'});
   if(tab !== 'inventaire') return;
-  INV.psy.lots = (r2.data && r2.data.ok) ? r2.data.lots : [];
+  INV.psy.hist = (h.data && h.data.ok) ? h.data.campagnes : [trimestrielle];
+  if(!INV.psy.selectedId || !INV.psy.hist.some(x => x.id === INV.psy.selectedId)) INV.psy.selectedId = trimestrielle.id;
+  INV.psy.err = null; INV.psy.banniere = banniere;
+  const r2 = await db.rpc('inv_psy_liste', {p_campagne_id:INV.psy.selectedId});
+  if(tab !== 'inventaire') return;
+  if(!r2.data || !r2.data.ok){INV.psy.camp = null; INV.psy.lots = []; INV.psy.err = invErr(r2.data); invDraw(); return}
+  INV.psy.camp = r2.data.campagne; INV.psy.lots = r2.data.lots || [];
   invDraw();
 }
 function invPsyHtml(){
-  if(INV.psy.err) return `<div class="card t-bad">Lecture impossible : ${esc(INV.psy.err)}<br><small>Avez-vous bien lancé l’étape 47 dans Supabase ?</small></div>`;
-  const c = INV.psy.camp; if(!c) return '<div class="card mut">Chargement…</div>';
+  if(INV.psy.err) return `<div class="card t-bad">Lecture impossible : ${esc(INV.psy.err)}<br><small>Avez-vous bien lancé les étapes 47 et 49 dans Supabase ?</small></div>`;
+  const hist = INV.psy.hist || [];
   const peut = {a:invC('ajouter'), v:invC('valider')};
+  const labelCamp = x => `${x.cadence === 'libre' ? 'À la demande' : 'Trimestriel'} — ${fday(x.periode_debut)}${x.periode_debut !== x.periode_fin ? ' – ' + fday(x.periode_fin) : ''} (${x.statut === 'cloture' ? 'clôturé' : 'ouvert'})`;
+  const sel = `<div class="card"><div class="row" style="align-items:center">
+    ${hist.length ? `<select id="invPsySel">${hist.map(x => `<option value="${x.id}"${x.id === INV.psy.selectedId ? ' selected' : ''}>${esc(labelCamp(x))}</option>`).join('')}</select>` : ''}
+    ${peut.a ? '<button type="button" data-inv="nouveau-psy-libre" style="margin-left:auto">Inventaire à la demande</button>' : ''}</div></div>`;
+  const c = INV.psy.camp; if(!c) return sel + '<div class="card mut">Chargement…</div>';
   const lots = INV.psy.lots || [];
   const nonComptes = lots.filter(l => l.stock_compte == null).length;
   return (INV.psy.banniere ? `<div class="card t-warn">${esc(INV.psy.banniere)}</div>` : '')
-    + `<div class="card"><div class="item"><span>Période</span><b>${fday(c.periode_debut)} — ${fday(c.periode_fin)}</b></div>
-       <div class="item"><span>Statut</span><b class="tag ${c.statut === 'cloture' ? 't-ok' : 't-warn'}">${c.statut === 'cloture' ? 'Clôturé' : 'Ouvert'}</b></div></div>`
+    + sel
+    + `<div class="card"><div class="item"><span>Type</span><b>${c.cadence === 'libre' ? 'À la demande' : 'Trimestriel (obligatoire)'}</b></div>
+       <div class="item"><span>Période</span><b>${fday(c.periode_debut)}${c.periode_debut !== c.periode_fin ? ' — ' + fday(c.periode_fin) : ''}</b></div>
+       <div class="item"><span>Statut</span><b class="tag ${c.statut === 'cloture' ? 't-ok' : 't-warn'}">${c.statut === 'cloture' ? 'Clôturé' : 'Ouvert'}</b></div>
+       ${c.donnees && c.donnees.note ? `<div class="item"><span>Motif</span><b>${esc(c.donnees.note)}</b></div>` : ''}</div>`
     + (lots.length ? lots.map(invPsyLotHtml).join('') : '<div class="card mut">Aucun produit psychotrope dans le dernier import de stock (volet « Alerte péremption »).</div>')
     + (c.statut === 'ouvert'
         ? (peut.v ? `<div class="card"><button data-inv="cloturer-psy" class="pri">Clôturer l’inventaire</button>${nonComptes ? `<br><small class="mut">${nonComptes} produit(s) non compté(s) à ce stade.</small>` : ''}</div>` : '')
@@ -9207,6 +9221,14 @@ async function invPsyRouvrir(){
   if(!confirm('Rouvrir cet inventaire ?')) return;
   const r = await invRpc('inv_psy_rouvrir', {p_campagne_id:INV.psy.camp.id}, 'Inventaire rouvert.');
   if(r) invPsyLoad();
+}
+async function invPsyNouveauLibre(){
+  const v = await askForm({title:'Inventaire psychotropes à la demande', ok:'Créer', fields:[
+    {k:'_i', type:'sep', label:'', hint:'Un inventaire ponctuel, lancé quand vous le souhaitez, en plus de l’inventaire trimestriel obligatoire (qui continue normalement).'},
+    {k:'note', label:'Motif (facultatif)', type:'textarea', hint:'Ex. : contrôle surprise, doute sur un produit…'}]});
+  if(!v) return;
+  const r = await invRpc('inv_psy_ouvrir_libre', {p_note:v.note}, 'Inventaire créé.');
+  if(r){INV.psy.selectedId = r.campagne.id; invPsyLoad()}
 }
 /* -- Pharmacie générale -- */
 async function invGenLoad(){
@@ -9328,6 +9350,7 @@ function invClick(e){
   if(a === 'compter'){invPsyCompterForm(b.dataset.p, b.dataset.l); return}
   if(a === 'cloturer-psy'){invPsyCloturer(); return}
   if(a === 'rouvrir-psy'){invPsyRouvrir(); return}
+  if(a === 'nouveau-psy-libre'){invPsyNouveauLibre(); return}
   if(a === 'nouveau-general'){invGenNouveau(); return}
   if(a === 'dawacore'){invGenImporterDawacore(); return}
   if(a === 'fichier'){
@@ -9341,6 +9364,7 @@ function invClick(e){
 }
 function invChange(e){
   if(e.target.id === 'invGenSel'){INV.gen.selectedId = Number(e.target.value) || null; invGenLoad()}
+  if(e.target.id === 'invPsySel'){INV.psy.selectedId = Number(e.target.value) || null; invPsyLoad()}
 }
 async function invSubmit(e){
   e.preventDefault();
