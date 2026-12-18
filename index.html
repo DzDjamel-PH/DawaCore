@@ -2744,7 +2744,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 59 (Alerte péremption : rapport plus rapide et filtrable)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 60 (Alerte péremption : filtre par grossiste)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -9211,8 +9211,10 @@ const peEchC = () => can('echanges', 'ajouter');
 const PE_RISQUE = {expire:['Expiré', 't-bad'], risque_eleve:['Risque élevé (pas de vente)', 't-bad'], a_risque:['À risque', 't-warn'], ok:['OK', 't-ok'], sans_peremption:['Sans péremption suivie', 't-gray']};
 const PE_TRI = {prio:'Priorité (par défaut)', perem:'Péremption (plus proche)', stock:'Stock (plus élevé)', nom:'Nom (A→Z)'};
 const PEERR = {pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', donnees_invalides:'Fichier illisible ou vide : vérifiez les colonnes choisies.', dates_invalides:'Aucune date de vente exploitable dans ce fichier.'};
-let PE = {tout:false, data:null, loaded:false, erreur:null, ouvert:{}, f:{q:'', statut:'tous', four:'', lab:'', tri:'prio'}, lim:40};
+let PE = {tout:false, data:null, loaded:false, erreur:null, ouvert:{}, f:{q:'', statut:'tous', gros:'', lab:'', tri:'prio'}, lim:40, grossistes:null};
 const peNomAff = g => (g.nomenclature && g.nomenclature.dci) || (g.produits || []).join(' / ');
+const peNorm = s => String(s || '').trim().toUpperCase().replace(/\s+/g, ' ');
+const peGrosNom = id => {const g = (PE.grossistes || []).find(x => String(x.id) === String(id)); return g ? g.nom : ''};
 function peProchaine(g){
   const l = (g.lots || []).find(x => x.per_mois && x.per_annee);
   return l ? l.per_annee * 100 + l.per_mois : 999999;
@@ -9223,16 +9225,16 @@ function peCompte(groupes){
   return c;
 }
 function peListes(groupes){
-  const four = new Set(), lab = new Set();
-  groupes.forEach(g => (g.lots || []).forEach(l => {if(l.fournisseur) four.add(l.fournisseur); if(l.laboratoire) lab.add(l.laboratoire)}));
+  const lab = new Set();
+  groupes.forEach(g => (g.lots || []).forEach(l => {if(l.laboratoire) lab.add(l.laboratoire)}));
   const srt = s => [...s].sort((a, b) => a.localeCompare(b, 'fr', {sensitivity:'base'}));
-  return {four:srt(four), lab:srt(lab)};
+  return {lab:srt(lab)};
 }
 function peFiltres(groupes){
-  const f = PE.f, q = f.q.trim().toLowerCase();
+  const f = PE.f, q = f.q.trim().toLowerCase(), grosNom = f.gros ? peNorm(peGrosNom(f.gros)) : '';
   let out = groupes.filter(g => {
     if(f.statut !== 'tous' && g.statut !== f.statut) return false;
-    if(f.four && !(g.lots || []).some(l => l.fournisseur === f.four)) return false;
+    if(grosNom && !(g.lots || []).some(l => peNorm(l.fournisseur) === grosNom)) return false;
     if(f.lab && !(g.lots || []).some(l => l.laboratoire === f.lab)) return false;
     if(q && !(((g.produits || []).join(' ') + ' ' + (g.de || '') + ' ' + peNomAff(g)).toLowerCase().includes(q))) return false;
     return true;
@@ -9242,9 +9244,17 @@ function peFiltres(groupes){
   else if(f.tri === 'nom') out = out.slice().sort((a, b) => peNomAff(a).localeCompare(peNomAff(b), 'fr', {sensitivity:'base'}));
   return out;
 }
+async function peLoadGrossistes(){
+  if(PE.grossistes) return;
+  const {data} = await db.rpc('fournisseurs_grossistes_pour_perem');
+  if(tab !== 'perem') return;
+  PE.grossistes = (data && data.ok) ? data.fournisseurs : [];
+  if(PE.loaded) peDraw();
+}
 
 function viewPerem(){
   $('#view').innerHTML = '<h2>Alerte péremption</h2><div id="pebox"><div class="card mut">Chargement…</div></div>';
+  peLoadGrossistes();
   peLoad();
 }
 async function peLoad(){
@@ -9285,7 +9295,7 @@ function peDraw(){
     </div></div>
     <div class="card" id="peFilt"><div class="row">
       <label style="flex:2 1 11rem">Rechercher<input id="peFq" type="search" value="${esc(PE.f.q)}" placeholder="Produit, code D.E…" maxlength="60"></label>
-      ${listes.four.length > 1 ? `<label style="flex:1 1 9rem">Fournisseur<select id="peFfour"><option value="">Tous</option>${listes.four.map(v => opt(v, PE.f.four)).join('')}</select></label>` : ''}
+      ${(PE.grossistes || []).length > 1 ? `<label style="flex:1 1 9rem">Grossiste<select id="peFgros"><option value="">Tous</option>${PE.grossistes.map(g => `<option value="${g.id}"${String(PE.f.gros) === String(g.id) ? ' selected' : ''}>${esc(g.nom)}</option>`).join('')}</select></label>` : ''}
       ${listes.lab.length > 1 ? `<label style="flex:1 1 9rem">Laboratoire<select id="peFlab"><option value="">Tous</option>${listes.lab.map(v => opt(v, PE.f.lab)).join('')}</select></label>` : ''}
       <label style="flex:1 1 10rem">Trier par<select id="peFtri">${Object.entries(PE_TRI).map(([v, l]) => `<option value="${v}"${PE.f.tri === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
     </div>
@@ -9337,7 +9347,7 @@ async function peClick(e){
 }
 function peChange(e){
   if(e.target.id === 'peTout'){PE.tout = e.target.checked; return peLoad()}
-  if(e.target.id === 'peFfour'){PE.f.four = e.target.value; PE.lim = 40; return peDraw()}
+  if(e.target.id === 'peFgros'){PE.f.gros = e.target.value; PE.lim = 40; return peDraw()}
   if(e.target.id === 'peFlab'){PE.f.lab = e.target.value; PE.lim = 40; return peDraw()}
   if(e.target.id === 'peFtri'){PE.f.tri = e.target.value; return peDraw()}
 }
