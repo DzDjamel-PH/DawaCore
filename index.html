@@ -2744,7 +2744,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 56 (Grossiste lié, suppression inventaire/compte)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 57 (Import comptage inventaire psy, correctif suppression)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -9457,11 +9457,13 @@ const INVERR = {
   note_invalide:'Motif trop long (300 caractères maximum).'
 };
 const invErr = data => INVERR[data && data.error] || 'Action impossible.';
+const INV_RPC_ETAPE = {inv_campagne_supprimer:'51 (fichier etape51_inv_suppr_grossiste.sql)', inv_psy_importer_comptage:'57 (fichier etape57_inv_psy_import_comptage.sql)'};
 async function invRpc(fn, args, okMsg){
   const {data, error} = await db.rpc(fn, args || {});
   if(error){
-    const guard51 = fn === 'inv_campagne_supprimer' && /function|schema cache|does not exist/i.test(error.message || '');
-    toast(guard51 ? 'Lancez d’abord l’étape 51 dans Supabase (fichier etape51_inv_suppr_grossiste.sql).' : 'Action impossible : ' + error.message);
+    const etape = INV_RPC_ETAPE[fn];
+    const guard = etape && /function|schema cache|does not exist/i.test(error.message || '');
+    toast(guard ? `Lancez d’abord l’étape ${etape} dans Supabase.` : 'Action impossible : ' + error.message);
     return null;
   }
   if(!data || !data.ok){toast(invErr(data)); return null}
@@ -9550,12 +9552,15 @@ function invPsyHtml(){
   const c = INVPSY.camp; if(!c) return (INVPSY.banniere ? `<div class="card t-warn">${esc(INVPSY.banniere)}</div>` : '') + sel + prodAdmin + '<div class="card mut">Chargement…</div>';
   const produits = INVPSY.produits || [];
   const nonComptes = produits.filter(p => p.stock_compte == null).length;
+  const importCard = (peut.a && c.statut === 'ouvert') ? `<div class="card"><button type="button" data-inv="importer-comptage" class="pri">Importer le comptage (fichier stock avant / après)</button>
+    <small class="mut">Un fichier avec, par produit, le stock juste avant l’inventaire et le stock compté physiquement après. Les produits reconnus (code-barre ou nom) sont comptés automatiquement ; les autres lignes sont ignorées. Une correction au cas par cas reste possible ci-dessous.</small></div>` : '';
   return (INVPSY.banniere ? `<div class="card t-warn">${esc(INVPSY.banniere)}</div>` : '')
     + sel + prodAdmin
     + `<div class="card"><div class="item"><span>Type</span><b>${c.cadence === 'libre' ? 'À la demande' : 'Trimestriel (obligatoire)'}</b></div>
        <div class="item"><span>Période</span><b>${fday(c.periode_debut)}${c.periode_debut !== c.periode_fin ? ' — ' + fday(c.periode_fin) : ''}</b></div>
        <div class="item"><span>Statut</span><b class="tag ${c.statut === 'cloture' ? 't-ok' : 't-warn'}">${c.statut === 'cloture' ? 'Clôturé' : 'Ouvert'}</b></div>
        ${c.donnees && c.donnees.note ? `<div class="item"><span>Motif</span><b>${esc(c.donnees.note)}</b></div>` : ''}</div>`
+    + importCard
     + (produits.length ? produits.map(invPsyProduitHtml).join('') : '<div class="card mut">Aucun produit psychotrope dans la liste. Ajoutez-en un ci-dessus.</div>')
     + (c.statut === 'ouvert'
         ? (peut.v ? `<div class="card"><button data-inv="cloturer-psy" class="pri">Clôturer l’inventaire</button>${nonComptes ? `<br><small class="mut">${nonComptes} produit(s) non compté(s) à ce stade.</small>` : ''}</div>` : '')
@@ -9574,7 +9579,7 @@ function invPsyProduitHtml(p){
     <small class="mut">Code-barre : ${p.code_barre ? esc(p.code_barre) : '—'} ${peut ? `<button type="button" data-inv="produit-code" data-id="${p.id}">modifier</button>` : ''} · Stock théorique (dernier import) ${p.stock_theorique != null ? fnum(p.stock_theorique) : '—'}${p.rotation_mensuelle != null ? ` · ~${fnum(p.rotation_mensuelle)}/mois` : ''}</small>
     ${p.note ? `<br><small class="mut">${esc(p.note)}</small>` : ''}</div>
     <div style="text-align:right">${p.stock_compte != null ? `<b class="num">${fnum(p.stock_compte)}</b><br><small class="mut">compté${ecart ? ` (écart ${ecart > 0 ? '+' : ''}${fnum(ecart)})` : ''}</small>` : '<span class="tag t-warn">Non compté</span>'}</div></div>
-    <div class="acts" style="margin-top:.3rem">${peut ? `<button type="button" data-inv="compter" data-p="${esc(p.produit)}">${p.stock_compte != null ? 'Modifier le comptage' : 'Compter'}</button>` : ''}${peutSuppr ? `<button type="button" data-inv="produit-retirer" data-id="${p.id}">Retirer de la liste</button>` : ''}</div></div>`;
+    <div class="acts" style="margin-top:.3rem">${peut ? `<button type="button" data-inv="compter" data-p="${esc(p.produit)}">${p.stock_compte != null ? 'Corriger' : 'Compter'}</button>` : ''}${peutSuppr ? `<button type="button" data-inv="produit-retirer" data-id="${p.id}">Retirer de la liste</button>` : ''}</div></div>`;
 }
 function invPsyRapportHtml(r){
   if(!r) return '';
@@ -9609,9 +9614,13 @@ async function invPsyRouvrir(){
 }
 async function invPsySupprimer(id){
   const c = (INVPSY.hist || []).find(x => x.id === id);
-  const msg = (c && c.statut === 'cloture')
-    ? 'Cet inventaire est clôturé et son rapport sera perdu. Supprimer quand même ?'
-    : 'Supprimer cet inventaire ?';
+  const pAct = invPeriode();
+  const estPeriodeActuelle = c && c.cadence !== 'libre' && c.periode_debut === pAct.debut;
+  const msg = estPeriodeActuelle
+    ? 'Cet inventaire trimestriel est obligatoire : la suppression va aussitôt recréer un inventaire vide pour la période en cours (tous les comptages déjà faits seront perdus). Continuer ?'
+    : (c && c.statut === 'cloture')
+      ? 'Cet inventaire est clôturé et son rapport sera perdu. Supprimer quand même ?'
+      : 'Supprimer cet inventaire ?';
   if(!confirm(msg)) return;
   const r = await invRpc('inv_campagne_supprimer', {p_campagne_id:id}, 'Inventaire supprimé.');
   if(r){INVPSY.selectedId = null; invPsyLoad()}
@@ -9645,6 +9654,43 @@ async function invPsyProduitRetirer(id){
   if(!confirm(`Retirer « ${p.produit} » de la liste des psychotropes ? Il disparaîtra aussi de la génération des bons de commande.`)) return;
   const r = await invRpc('inv_psy_produit_retirer', {p_id:id}, 'Produit retiré de la liste.');
   if(r) invPsyLoad();
+}
+async function invPsyImporterComptage(){
+  if(!INVPSY.camp || INVPSY.camp.statut !== 'ouvert') return;
+  const file = await achPickFile(); if(!file) return;
+  toast('Lecture du fichier…');
+  let rows;
+  try{rows = await achReadFile(file)}catch(_){return toast('Ce fichier ne peut pas être lu ici. Enregistrez-le au format CSV puis réessayez.')}
+  if(rows.filter(r => r.some(c => String(c).trim() !== '')).length < 2) return toast('Le fichier ne contient pas assez de lignes.');
+  const hr = achHeaderRow(rows), headRaw = rows[hr] || [], head = headRaw.map(h => achNorm(String(h)));
+  const ncol = Math.max(...rows.slice(0, 80).map(r => r.length), 1);
+  const guess = re => {const j = head.findIndex(h => re.test(h)); return j >= 0 ? String(j) : ''};
+  const colOpts = Array.from({length:ncol}, (_, i) => [String(i), `${achLetter(i)} — ${headRaw[i] ? String(headRaw[i]).slice(0, 40) : '(vide)'}`]);
+  const v = await askForm({title:'Importer le comptage : ' + file.name, ok:'Utiliser ces colonnes', fields:[
+    {k:'_i', type:'sep', label:'', hint:`${fnum(Math.max(rows.length - hr - 1, 0))} ligne(s) sous les titres.`},
+    {k:'prod', label:'Colonne Produit', type:'select', req:true, value:guess(/produit|designation|libell/), opts:[['', '— Choisir —'], ...colOpts]},
+    {k:'code', label:'Colonne Code-barre (si disponible)', type:'select', value:guess(/code\s*barre/), opts:[['', '(aucune)'], ...colOpts]},
+    {k:'avant', label:'Colonne Stock avant inventaire', type:'select', req:true, value:guess(/avant/), opts:[['', '— Choisir —'], ...colOpts]},
+    {k:'apres', label:'Colonne Stock après inventaire (compté)', type:'select', req:true, value:guess(/apres|après|compte|compté/), opts:[['', '— Choisir —'], ...colOpts]}
+  ]});
+  if(!v || v.prod === '' || v.avant === '' || v.apres === '') return;
+  const cProd = Number(v.prod), cCode = v.code !== '' ? Number(v.code) : null, cAvant = Number(v.avant), cApres = Number(v.apres);
+  const lignes = [];
+  for(let i = hr + 1; i < rows.length; i++){
+    const r = rows[i] || []; if(!r.some(c => String(c).trim() !== '')) continue;
+    const prod = String(r[cProd] == null ? '' : r[cProd]).trim().replace(/\s+/g, ' '); if(!prod) continue;
+    const code = cCode != null ? invNormCodeBarre(r[cCode]) : '';
+    const avant = achNum(r[cAvant]), apres = achNum(r[cApres]);
+    if(!Number.isFinite(apres)) continue;
+    lignes.push({produit:prod, code_barre:code || null, avant:Number.isFinite(avant) ? avant : null, apres});
+    if(lignes.length >= 5000) break;
+  }
+  if(!lignes.length) return toast('Aucune ligne exploitable trouvée dans ce fichier.');
+  if(!confirm(`${fnum(lignes.length)} ligne(s) de comptage seront importées (les produits non reconnus seront ignorés).\n\nContinuer ?`)) return;
+  const r = await invRpc('inv_psy_importer_comptage', {p_campagne_id:INVPSY.camp.id, p_lignes:lignes}, null);
+  if(!r) return;
+  toast(`${fnum(r.nb_importes)} produit(s) importé(s)${r.nb_ignorees ? `, ${fnum(r.nb_ignorees)} ligne(s) ignorée(s) (produit non reconnu)` : ''}.`);
+  invPsyLoad();
 }
 
 /* -- Sous-onglet « Audit » -- */
@@ -9838,6 +9884,7 @@ function invPsyClick(e){
   if(a === 'produit-ajouter'){invPsyProduitAjouter(); return}
   if(a === 'produit-code'){invPsyProduitCode(Number(b.dataset.id)); return}
   if(a === 'produit-retirer'){invPsyProduitRetirer(Number(b.dataset.id)); return}
+  if(a === 'importer-comptage'){invPsyImporterComptage(); return}
   if(a === 'audit-nouveau'){invAuditNouveau(); return}
   if(a === 'audit-suppr'){invAuditSupprimer(Number(b.dataset.id)); return}
   if(a === 'audit-importer'){invAuditImporterFichier(b.dataset.champ, b.dataset.label); return}
