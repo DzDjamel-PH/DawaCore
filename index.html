@@ -2744,7 +2744,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 57 (Import comptage inventaire psy, correctif suppression)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 59 (Alerte péremption : rapport plus rapide et filtrable)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -9209,14 +9209,46 @@ const peremOn = () => CFG.perem;
 const peC = a => can('perem', a);
 const peEchC = () => can('echanges', 'ajouter');
 const PE_RISQUE = {expire:['Expiré', 't-bad'], risque_eleve:['Risque élevé (pas de vente)', 't-bad'], a_risque:['À risque', 't-warn'], ok:['OK', 't-ok'], sans_peremption:['Sans péremption suivie', 't-gray']};
+const PE_TRI = {prio:'Priorité (par défaut)', perem:'Péremption (plus proche)', stock:'Stock (plus élevé)', nom:'Nom (A→Z)'};
 const PEERR = {pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', donnees_invalides:'Fichier illisible ou vide : vérifiez les colonnes choisies.', dates_invalides:'Aucune date de vente exploitable dans ce fichier.'};
-let PE = {tout:false, data:null, loaded:false, erreur:null, ouvert:{}};
+let PE = {tout:false, data:null, loaded:false, erreur:null, ouvert:{}, f:{q:'', statut:'tous', four:'', lab:'', tri:'prio'}, lim:40};
+const peNomAff = g => (g.nomenclature && g.nomenclature.dci) || (g.produits || []).join(' / ');
+function peProchaine(g){
+  const l = (g.lots || []).find(x => x.per_mois && x.per_annee);
+  return l ? l.per_annee * 100 + l.per_mois : 999999;
+}
+function peCompte(groupes){
+  const c = {expire:0, risque_eleve:0, a_risque:0, ok:0};
+  groupes.forEach(g => {if(c[g.statut] != null) c[g.statut]++});
+  return c;
+}
+function peListes(groupes){
+  const four = new Set(), lab = new Set();
+  groupes.forEach(g => (g.lots || []).forEach(l => {if(l.fournisseur) four.add(l.fournisseur); if(l.laboratoire) lab.add(l.laboratoire)}));
+  const srt = s => [...s].sort((a, b) => a.localeCompare(b, 'fr', {sensitivity:'base'}));
+  return {four:srt(four), lab:srt(lab)};
+}
+function peFiltres(groupes){
+  const f = PE.f, q = f.q.trim().toLowerCase();
+  let out = groupes.filter(g => {
+    if(f.statut !== 'tous' && g.statut !== f.statut) return false;
+    if(f.four && !(g.lots || []).some(l => l.fournisseur === f.four)) return false;
+    if(f.lab && !(g.lots || []).some(l => l.laboratoire === f.lab)) return false;
+    if(q && !(((g.produits || []).join(' ') + ' ' + (g.de || '') + ' ' + peNomAff(g)).toLowerCase().includes(q))) return false;
+    return true;
+  });
+  if(f.tri === 'perem') out = out.slice().sort((a, b) => peProchaine(a) - peProchaine(b));
+  else if(f.tri === 'stock') out = out.slice().sort((a, b) => b.stock_total - a.stock_total);
+  else if(f.tri === 'nom') out = out.slice().sort((a, b) => peNomAff(a).localeCompare(peNomAff(b), 'fr', {sensitivity:'base'}));
+  return out;
+}
 
 function viewPerem(){
   $('#view').innerHTML = '<h2>Alerte péremption</h2><div id="pebox"><div class="card mut">Chargement…</div></div>';
   peLoad();
 }
 async function peLoad(){
+  PE.lim = 40;
   const {data, error} = await db.rpc('perem_risque_liste', {p_tout:PE.tout});
   if(tab !== 'perem') return;
   if(error){PE.erreur = error.message; PE.data = null}
@@ -9233,19 +9265,48 @@ function peDraw(){
   const maj = (imp, label) => imp
     ? `<small class="mut">${label} : ${fnum(imp.nb_lignes)} ligne(s), importé le ${esc(achWhen(imp.quand))}${imp.periode_debut ? ` (période du ${fday(imp.periode_debut)} au ${fday(imp.periode_fin)}, ${imp.nb_mois} mois)` : ''}</small>`
     : `<small class="mut">${label} : aucun import.</small>`;
-  box.innerHTML = `<div class="card">
+  let h = `<div class="card">
       ${peut ? `<div class="acts"><button type="button" data-pe="impstock">Importer le stock</button><button type="button" data-pe="impventes">Importer des ventes</button></div>` : ''}
-      ${maj(d && d.dernier_import_stock, 'Stock')}<br>${maj(d && d.dernier_import_ventes, 'Ventes')}</div>
-      <div class="card"><label class="fopt"><input type="checkbox" id="peTout"${PE.tout ? ' checked' : ''}><span>Voir tout le catalogue (pas seulement les risques)</span></label></div>
-      ${!groupes.length
-        ? `<div class="card mut">${d && d.dernier_import_stock ? 'Aucun risque détecté pour le moment.' : 'Importez d’abord votre stock (et vos ventes) pour voir apparaître les risques de péremption.'}</div>`
-        : groupes.map(peGroupeHtml).join('')}`;
+      ${maj(d && d.dernier_import_stock, 'Stock')}<br>${maj(d && d.dernier_import_ventes, 'Ventes')}</div>`;
+  if(!groupes.length){
+    h += `<div class="card mut">${d && d.dernier_import_stock ? 'Aucun risque détecté pour le moment.' : 'Importez d’abord votre stock (et vos ventes) pour voir apparaître les risques de péremption.'}</div>`;
+    box.innerHTML = h; box.onclick = peClick; box.onchange = peChange; return;
+  }
+  const total = groupes.length, cpt = peCompte(groupes), listes = peListes(groupes);
+  const chipCls = v => v === 'tous' ? 't-gray' : (PE_RISQUE[v] || ['', 't-gray'])[1];
+  const chip = (v, label, n) => `<button type="button" class="tag ${chipCls(v)}" style="${PE.f.statut === v ? 'font-weight:700;text-decoration:underline' : ''}" data-pe="fstat" data-v="${v}">${label} (${fnum(n)})</button>`;
+  const opt = (v, cur) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(v)}</option>`;
+  h += `<div class="card"><div class="chips">
+      ${chip('tous', 'Tous', total)}
+      ${cpt.expire ? chip('expire', 'Expiré', cpt.expire) : ''}
+      ${cpt.risque_eleve ? chip('risque_eleve', 'Risque élevé', cpt.risque_eleve) : ''}
+      ${cpt.a_risque ? chip('a_risque', 'À risque', cpt.a_risque) : ''}
+      ${cpt.ok ? chip('ok', 'OK', cpt.ok) : ''}
+    </div></div>
+    <div class="card" id="peFilt"><div class="row">
+      <label style="flex:2 1 11rem">Rechercher<input id="peFq" type="search" value="${esc(PE.f.q)}" placeholder="Produit, code D.E…" maxlength="60"></label>
+      ${listes.four.length > 1 ? `<label style="flex:1 1 9rem">Fournisseur<select id="peFfour"><option value="">Tous</option>${listes.four.map(v => opt(v, PE.f.four)).join('')}</select></label>` : ''}
+      ${listes.lab.length > 1 ? `<label style="flex:1 1 9rem">Laboratoire<select id="peFlab"><option value="">Tous</option>${listes.lab.map(v => opt(v, PE.f.lab)).join('')}</select></label>` : ''}
+      <label style="flex:1 1 10rem">Trier par<select id="peFtri">${Object.entries(PE_TRI).map(([v, l]) => `<option value="${v}"${PE.f.tri === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+    </div>
+    <label class="fopt"><input type="checkbox" id="peTout"${PE.tout ? ' checked' : ''}><span>Voir tout le catalogue (pas seulement les risques)</span></label></div>`;
+  const filtres = peFiltres(groupes);
+  if(!filtres.length){
+    h += `<div class="card mut">Aucun produit ne correspond à ces filtres.</div>`;
+  } else {
+    const montres = filtres.slice(0, PE.lim);
+    h += `<small class="mut" style="display:block;margin:.3rem 0">${fnum(filtres.length)} ${plural(filtres.length, 'produit', 'produits')}${filtres.length !== total ? ` sur ${fnum(total)}` : ''}</small>`;
+    h += montres.map(peGroupeHtml).join('');
+    if(filtres.length > montres.length) h += `<div class="card"><button type="button" data-pe="plus">Afficher plus (${fnum(filtres.length - montres.length)} restants)</button></div>`;
+  }
+  box.innerHTML = h;
   box.onclick = peClick; box.onchange = peChange;
+  const q = $('#peFq'); if(q) q.oninput = () => {clearTimeout(peDraw.t); peDraw.t = setTimeout(() => {PE.f.q = q.value; PE.lim = 40; const pos = q.selectionStart; peDraw(); const q2 = $('#peFq'); if(q2){q2.focus(); try{q2.setSelectionRange(pos, pos)}catch(_){}}}, 250)};
 }
 function peGroupeHtml(g){
   const st = PE_RISQUE[g.statut] || ['?', 't-gray'];
   const ouvert = !!PE.ouvert[g.grp];
-  const nom = (g.nomenclature && g.nomenclature.dci) || (g.produits || []).join(' / ');
+  const nom = peNomAff(g);
   return `<div class="card"><div class="rrow" data-pe="toggle" data-grp="${esc(g.grp)}" style="cursor:pointer">
     <div class="rl"><b>${esc(nom)}</b>${g.de ? ` <small class="mut">(${esc(g.de)})</small>` : ''}<br>
     <small class="mut">Stock total ${fnum(g.stock_total)} · rotation ${fnum(g.taux_mensuel)}/mois${(g.produits || []).length > 1 ? ` · ${(g.produits || []).length} produits équivalents` : ''}</small></div>
@@ -9266,6 +9327,8 @@ async function peClick(e){
   if(a === 'toggle'){const grp = b.dataset.grp; PE.ouvert[grp] = !PE.ouvert[grp]; return peDraw()}
   if(a === 'impstock') return peImport('stock');
   if(a === 'impventes') return peImport('ventes');
+  if(a === 'fstat'){PE.f.statut = b.dataset.v; PE.lim = 40; return peDraw()}
+  if(a === 'plus'){PE.lim += 40; return peDraw()}
   if(a === 'echange'){
     const g = (PE.data && PE.data.groupes || []).find(x => x.grp === b.dataset.grp);
     const l = g && (g.lots || []).find(x => String(x.id) === b.dataset.id);
@@ -9274,6 +9337,9 @@ async function peClick(e){
 }
 function peChange(e){
   if(e.target.id === 'peTout'){PE.tout = e.target.checked; return peLoad()}
+  if(e.target.id === 'peFfour'){PE.f.four = e.target.value; PE.lim = 40; return peDraw()}
+  if(e.target.id === 'peFlab'){PE.f.lab = e.target.value; PE.lim = 40; return peDraw()}
+  if(e.target.id === 'peFtri'){PE.f.tri = e.target.value; return peDraw()}
 }
 async function pePublierEchange(l){
   const per = (l.per_mois && l.per_annee) ? `${l.per_annee}-${String(l.per_mois).padStart(2, '0')}-01` : '';
