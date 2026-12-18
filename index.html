@@ -1074,7 +1074,7 @@ const CAHIERS = {
 };
 let me = null, perm = {}, tab = 'accueil', chan = null, mode = 'in';
 const sel = new Set();
-let editId = null, renId = null, pendingNames = 0, fRen = null, fourn = [];
+let editId = null, renId = null, pendingNames = 0, fRen = null, fourn = [], cptArchives = false;
 const can = (m, a) => !!perm[m + '/' + a];
 const show = id => ['auth','pending','mdpForce'].forEach(x => $('#'+x).hidden = x !== id) || ($('#app').hidden = id !== 'app');
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,4000)}
@@ -1288,7 +1288,7 @@ $('#go').onclick=async()=>{
   start();
 };
 ['#email','#pw','#fn'].forEach(s=>$(s).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#go').click()}}));
-const logout=async()=>{pendPoll(false);await db.auth.signOut();me=null;perm={};tab='accueil';H=null;sel.clear();editId=null;renId=null;fRen=null;pendingNames=0;CQ=cqFresh();DR=drFresh();ntStop();show('auth')};
+const logout=async()=>{pendPoll(false);await db.auth.signOut();me=null;perm={};tab='accueil';H=null;sel.clear();editId=null;renId=null;fRen=null;pendingNames=0;cptArchives=false;CQ=cqFresh();DR=drFresh();ntStop();show('auth')};
 $('#out').onclick=logout; $('#pOut').onclick=logout; $('#mfOut').onclick=logout; setTimeout(()=>pwEyes(document));
 // mot de passe provisoire donné par l'administrateur (étape 27) : la personne choisit le sien avant d'entrer
 $('#mff').onsubmit=async e=>{e.preventDefault();
@@ -1497,6 +1497,11 @@ async function start(manual){
   const {data:p,error}=await db.from('profiles').select('*').eq('id',session.user.id).single();
   if(error||!p){toast('Profil introuvable. Réessayez dans un instant.');return show('auth')}
   me=p; me.email=session.user.email; $('#who').textContent=p.full_name||session.user.email;
+  if(p.actif===false){
+    await db.auth.signOut();
+    toast('Ce compte a été désactivé par le propriétaire. Contactez-le pour plus d’informations.');
+    return show('auth');
+  }
   if(!p.approved){
     $('#pendName').textContent=p.full_name; pendPoll(true);
     if(manual) toast('Votre compte n’est pas encore validé par le propriétaire. Cet écran se met à jour tout seul dès qu’il l’aura validé.');
@@ -1541,6 +1546,7 @@ async function refreshMe(){   // le propriétaire a peut-être accepté un chang
   me.full_name=data.full_name; $('#who').textContent=me.full_name||me.email; return true;
 }
 const NAMEERR={invalide:'Le nom doit contenir entre 1 et 60 caractères.',identique:'C’est déjà votre nom.',non_autorise:'Action non autorisée avec votre compte.',pas_de_droit:'Votre compte n’a pas le droit de faire cette action.',introuvable:'Cette demande n’existe plus ou a été modifiée.'};
+const CPTERR={pas_de_droit:'Votre compte n’a pas le droit de faire cette action.',soi_meme:'Vous ne pouvez pas archiver votre propre compte.',proprietaire:'Le compte du propriétaire ne peut pas être archivé.'};
 const cleanName=s=>s.trim().replace(/\s+/g,' ');
 
 /* ---- Interface : dispositions et volets épinglés (étape 25) ---- */
@@ -2738,7 +2744,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 55 (Audit psychotropes strict)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 56 (Grossiste lié, suppression inventaire/compte)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -8380,7 +8386,10 @@ async function viewComptes(){
   const {data,error}=await db.from('profiles').select('*').order('created_at',{ascending:false});
   if(error) return $('#acc').innerHTML=`<div class="card t-bad">${esc(error.message)}</div>`;
   data.splice(0, data.length, ...data.filter(p => !p.sans_acces));   // employés sans accès : volet Employés
-  const edit=can('utilisateurs','modifier'), owner=me.role==='owner';
+  const edit=can('utilisateurs','modifier'), owner=me.role==='owner', supp=can('utilisateurs','supprimer');
+  const nbArchives=data.filter(p=>p.actif===false).length;
+  data.splice(0, data.length, ...data.filter(p=>cptArchives ? p.actif===false : p.actif!==false));
+  const toggleHtml=(edit||supp)?`<div class="card"><label style="display:flex;align-items:center;gap:.4rem"><input type="checkbox" id="cptArchToggle"${cptArchives?' checked':''}> Voir les comptes archivés (${nbArchives})</label></div>`:'';
   // demandes de changement de nom en attente (visibles par l'administrateur)
   let reqs=[];
   if(edit){const {data:rq}=await db.from('name_requests').select('*').eq('status','en_attente').order('created_at',{ascending:true}); reqs=rq||[]}
@@ -8391,18 +8400,22 @@ async function viewComptes(){
   const hasPinRole=p=>['owner','adjoint','employe'].includes(p.role);
   const reqHtml=reqs.length?`<div class="card station"><h2>Demandes de changement de nom (${reqs.length})</h2>${reqs.map(r=>`<div class="item" style="margin:.6rem 0"><div><b>${esc(r.old_name||'(sans nom)')}</b> → <b>${esc(r.new_name)}</b><br><small class="mut">Demandé le ${fdate(r.created_at)}</small></div>
     <div class="acts"><button class="pri" data-a="nok" data-u="${r.user_id}" data-n="${esc(r.new_name)}">Accepter</button><button data-a="nno" data-u="${r.user_id}" data-n="${esc(r.new_name)}">Refuser</button></div></div>`).join('')}</div>`:'';
-  $('#acc').innerHTML=reqHtml+data.map(p=>`<div class="card item"><div>${p.id===renId
+  $('#acc').innerHTML=toggleHtml+reqHtml+(data.length?data.map(p=>`<div class="card item"><div>${p.id===renId
     ?`<form class="rnf" data-id="${p.id}" style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center"><input class="rn-in" value="${esc(p.full_name||'')}" required aria-label="Nom du compte" style="flex:1 1 180px;width:auto"><button class="pri">Enregistrer</button><button type="button" data-a="rnx">Annuler</button></form>`
     :`<b>${esc(p.full_name||'(sans nom)')}</b>`}<br><small>${ROLES[p.role]} – créé le ${new Date(p.created_at).toLocaleDateString('fr-FR')}</small></div>
-   <div class="acts"><span class="tag ${p.approved?'t-ok':'t-warn'}">${p.approved?'Validé':'En attente'}</span>
+   <div class="acts">${cptArchives?'<span class="tag t-gray">Archivé</span>':`<span class="tag ${p.approved?'t-ok':'t-warn'}">${p.approved?'Validé':'En attente'}</span>`}
    ${pins&&hasPinRole(p)?`<span class="tag ${pins.has(p.id)?'t-ok':'t-gray'}">${pins.has(p.id)?'PIN défini':'Pas de PIN'}</span>`:''}
-   ${edit&&(p.role!=='owner'||owner)&&p.id!==renId?`<button data-a="rn" data-id="${p.id}">Modifier le nom</button>`:''}
+   ${edit&&!cptArchives&&(p.role!=='owner'||owner)&&p.id!==renId?`<button data-a="rn" data-id="${p.id}">Modifier le nom</button>`:''}
    ${owner&&p.mdp_provisoire?'<span class="tag t-warn">Mot de passe provisoire</span>':''}
-   ${owner&&p.role!=='owner'?`<button data-a="mdp" data-id="${p.id}" data-n="${esc(p.full_name||'')}" data-r="${p.role}">Réinitialiser le mot de passe</button>`:''}
-   ${pins&&pins.has(p.id)&&p.role!=='owner'?`<button data-a="rp" data-id="${p.id}" data-n="${esc(p.full_name||'')}">Réinitialiser le PIN</button>`:''}
-   ${edit&&p.role!=='owner'?`<button data-a="ap" data-id="${p.id}" data-v="${p.approved}">${p.approved?'Désactiver':'Valider le compte'}</button>`:''}
-   ${can('droits','voir')&&p.role!=='owner'&&p.role!=='poste'?`<button data-a="dr" data-id="${p.id}">Droits d’accès</button>`:''}
-   ${owner&&p.role!=='owner'?`<select data-a="rl" data-id="${p.id}" aria-label="Rôle">${['adjoint','employe','partenaire','poste'].map(r=>`<option value="${r}"${p.role===r?' selected':''}>${ROLES[r]}</option>`).join('')}</select>`:''}</div></div>`).join('');
+   ${owner&&!cptArchives&&p.role!=='owner'?`<button data-a="mdp" data-id="${p.id}" data-n="${esc(p.full_name||'')}" data-r="${p.role}">Réinitialiser le mot de passe</button>`:''}
+   ${pins&&!cptArchives&&pins.has(p.id)&&p.role!=='owner'?`<button data-a="rp" data-id="${p.id}" data-n="${esc(p.full_name||'')}">Réinitialiser le PIN</button>`:''}
+   ${edit&&!cptArchives&&p.role!=='owner'?`<button data-a="ap" data-id="${p.id}" data-v="${p.approved}">${p.approved?'Désactiver':'Valider le compte'}</button>`:''}
+   ${can('droits','voir')&&!cptArchives&&p.role!=='owner'&&p.role!=='poste'?`<button data-a="dr" data-id="${p.id}">Droits d’accès</button>`:''}
+   ${owner&&!cptArchives&&p.role!=='owner'?`<select data-a="rl" data-id="${p.id}" aria-label="Rôle">${['adjoint','employe','partenaire','poste'].map(r=>`<option value="${r}"${p.role===r?' selected':''}>${ROLES[r]}</option>`).join('')}</select>`:''}
+   ${supp&&!cptArchives&&p.role!=='owner'&&p.id!==me.id?`<button class="danger" data-a="rs" data-id="${p.id}" data-n="${esc(p.full_name||'')}">Supprimer le compte</button>`:''}
+   ${supp&&cptArchives?`<button data-a="ra" data-id="${p.id}" data-n="${esc(p.full_name||'')}">Réactiver le compte</button>`:''}</div></div>`).join('')
+    :`<p class="mut">${cptArchives?'Aucun compte archivé.':'Aucun compte.'}</p>`);
+  const cat=$('#cptArchToggle'); if(cat) cat.onchange=()=>{cptArchives=cat.checked; viewComptes()};
   const ri=$('#acc .rn-in'); if(ri){ri.focus();ri.select()}
   const rf=$('#acc .rnf');
   if(rf) rf.onsubmit=async e=>{e.preventDefault();
@@ -8430,6 +8443,15 @@ async function viewComptes(){
       if(!confirm(`Réinitialiser le code PIN de ${el.dataset.n||'cette personne'} ? Elle devra en choisir un nouveau dans « Mon profil ».`)) return;
       const {data:ok,error}=await db.rpc('reset_user_pin',{p_user:el.dataset.id});
       toast(error?error.message:ok?'Code PIN réinitialisé.':'Action refusée.'); return viewComptes();
+    }
+    if(a==='rs'){
+      if(!confirm(`Supprimer (archiver) le compte de ${el.dataset.n||'cette personne'} ? Elle ne pourra plus se connecter, mais son historique (pointage, paie, messages…) est conservé. Vous pourrez réactiver ce compte à tout moment.`)) return;
+      const {data:r,error}=await db.rpc('compte_archiver',{p_user:el.dataset.id});
+      toast(error?(/function|schema cache|does not exist/i.test(error.message||'')?'Lancez d’abord l’étape 56 dans Supabase (fichier etape56_grossiste_fk_et_comptes.sql).':error.message):(r&&r.ok)?'Compte archivé.':(CPTERR[r&&r.error]||'Action refusée.')); return viewComptes();
+    }
+    if(a==='ra'){
+      const {data:r,error}=await db.rpc('compte_desarchiver',{p_user:el.dataset.id});
+      toast(error?(/function|schema cache|does not exist/i.test(error.message||'')?'Lancez d’abord l’étape 56 dans Supabase (fichier etape56_grossiste_fk_et_comptes.sql).':error.message):(r&&r.ok)?'Compte réactivé.':(CPTERR[r&&r.error]||'Action refusée.')); return viewComptes();
     }
     const patch=a==='ap'?{approved:el.dataset.v!=='true'}:{role:el.value};
     const {data:upd,error}=await db.from('profiles').update(patch).eq('id',el.dataset.id).select('id');
@@ -8460,7 +8482,7 @@ const DR_M = {
   mes_fiches:{voir:'Voir ses propres fiches de paie publiées'},
   demandes:{voir:'Voir les demandes (congé, absence, documents)', ajouter:'Faire une demande', modifier:'Saisir ou modifier une demande pour quelqu’un', supprimer:'Supprimer une demande', valider:'Accepter ou refuser les demandes'},
   messagerie:{voir:'Lire les messages', ajouter:'Écrire des messages, créer des discussions', modifier:'Gérer les groupes', supprimer:'Supprimer des messages et des conversations'},
-  utilisateurs:{voir:'Voir la liste des comptes', modifier:'Valider les comptes, changer les noms'},
+  utilisateurs:{voir:'Voir la liste des comptes', modifier:'Valider les comptes, changer les noms', supprimer:'Supprimer (archiver) un compte'},
   droits:{voir:'Consulter les droits de tout le monde (sans pouvoir les changer)'},
   parametres:{voir:'Voir les paramètres', modifier:'Changer les paramètres de l’application'}
 };
@@ -8857,7 +8879,7 @@ const caisseOn = () => CFG.caisse;
 const cxC = a => can('caisse', a);
 const CX_MOTIFS = {achat_client:'Achat client (assurance)', achat_grossiste:'Achat grossiste', achat_pharmacie:'Achat pour la pharmacie', acompte_employe:'Acompte employé', autre:'Autre', versement_bancaire:'Versement vers un compte bancaire'};
 const CX_MOTIFS_SAISIE = Object.fromEntries(Object.entries(CX_MOTIFS).filter(([k]) => k !== 'versement_bancaire'));
-const CXERR = {pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', date_invalide:'Date invalide : pas dans le futur, pas trop ancienne.', donnees_invalides:'Montant invalide.', nom_requis:'Précisez le nom de l’employé pour un acompte.', precision_requise:'Précisez le motif pour « Autre ».', grossiste_requis:'Indiquez le nom du grossiste.', introuvable:'Cette ligne n’existe plus.', compte_invalide:'Choisissez un compte bancaire valide.'};
+const CXERR = {pas_de_droit:'Votre compte n’a pas le droit de faire cette action.', date_invalide:'Date invalide : pas dans le futur, pas trop ancienne.', donnees_invalides:'Montant invalide.', nom_requis:'Précisez le nom de l’employé pour un acompte.', precision_requise:'Précisez le motif pour « Autre ».', grossiste_requis:'Indiquez le nom du grossiste.', grossiste_invalide:'Ce grossiste n’existe plus ou a été archivé. Choisissez-en un autre.', introuvable:'Cette ligne n’existe plus.', compte_invalide:'Choisissez un compte bancaire valide.'};
 let CX = {sub:'recettes', jour:null, recette:null, sorties:[], loaded:false, editId:null, depDebut:null, depFin:null, depenses:[], depLoaded:false, editPaiement:null, recapMois:null, recapData:[], recapLoaded:false, erreur:null, comptes:null, vbJour:null, grossistes:null};
 function viewCaisse(){
   if(!CX.jour) CX.jour = todayDZ();
@@ -8882,12 +8904,19 @@ async function cxLoadRecap(){
   else {CX.erreur = null; CX.recapData = Array.isArray(data) ? data : []; CX.recapLoaded = true}
   cxDraw();
 }
+async function cxLoadGrossistes(){
+  if(CX.grossistes) return;
+  const fg = await db.rpc('fournisseurs_grossistes_pour_caisse');
+  if(tab !== 'caisse') return;
+  CX.grossistes = (fg.data && fg.data.ok) ? fg.data.fournisseurs : [];
+}
 async function cxLoadJour(){
   const {data, error} = await db.rpc('caisse_jour_detail', {p_jour:CX.jour});
   if(tab !== 'caisse') return;
   if(error){CX.erreur = error.message; CX.recette = null; CX.sorties = []; CX.loaded = false}
   else if(!data || !data.ok){CX.recette = null; CX.sorties = []; CX.loaded = false}
   else {CX.erreur = null; CX.recette = data.recette; CX.sorties = data.sorties || []; CX.loaded = true}
+  await cxLoadGrossistes();
   cxDraw();
 }
 async function cxLoadDep(){
@@ -8901,11 +8930,7 @@ async function cxLoadDep(){
     if(tab !== 'caisse') return;
     CX.comptes = (cb.data && cb.data.ok) ? cb.data.comptes.filter(c => c.actif) : [];
   }
-  if(!CX.grossistes){
-    const fg = await db.rpc('fournisseurs_grossistes_pour_caisse');
-    if(tab !== 'caisse') return;
-    CX.grossistes = (fg.data && fg.data.ok) ? fg.data.fournisseurs : [];
-  }
+  await cxLoadGrossistes();
   cxDraw();
 }
 function cxDraw(){
@@ -8956,12 +8981,20 @@ function cxSortieRow(s, peut){
 function cxSortieForm(){
   const e = CX.editId ? CX.sorties.find(x => x.id === CX.editId) : null;
   const motif = e ? e.motif : 'achat_grossiste';
+  const gros = motif === 'achat_grossiste';
+  if(e && e.fournisseur_id != null){CX.grossisteNomCache = CX.grossisteNomCache || {}; CX.grossisteNomCache[e.fournisseur_id] = e.beneficiaire}
   return `<form id="cxSorForm" class="card" style="margin-top:.6rem"><h4 style="margin:0 0 .4rem">${e ? 'Modifier la sortie' : 'Ajouter une sortie'}</h4>
     <div class="row">
     <label style="flex:1 1 9rem">Montant<input id="cxSMontant" type="number" min="0.01" step="0.01" inputmode="decimal" value="${e ? e.montant : ''}" required></label>
     <label style="flex:1 1 11rem">Motif<select id="cxSMotif">${Object.entries(CX_MOTIFS_SAISIE).map(([k, l]) => `<option value="${k}"${motif === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
-    <label>Bénéficiaire / nom<input id="cxSBenef" maxlength="120" value="${esc(e && e.beneficiaire || '')}">
-    <small class="mut">Obligatoire pour « Acompte employé » (nom de l’employé). Utile aussi pour noter le nom du grossiste.</small></label>
+    <div id="cxSGrosWrap"${gros ? '' : ' hidden'}>
+    <label>Grossiste<select id="cxSGrossiste">${cxGrossisteOptions(e && e.fournisseur_id)}</select></label>
+    <label id="cxSGrosNouveauWrap" style="display:none">Nom du nouveau grossiste<input id="cxSGrosNouveau" maxlength="60"></label>
+    </div>
+    <div id="cxSBenefWrap"${gros ? ' hidden' : ''}>
+    <label>Bénéficiaire / nom<input id="cxSBenef" maxlength="120" value="${esc(e && !gros && e.beneficiaire || '')}">
+    <small class="mut">Obligatoire pour « Acompte employé » (nom de l’employé).</small></label>
+    </div>
     <label>Note<input id="cxSNote" maxlength="300" value="${esc(e && e.note || '')}">
     <small class="mut">Obligatoire pour le motif « Autre » (précisez de quoi il s’agit).</small></label>
     <div class="row"><button class="pri" type="submit">${e ? 'Enregistrer' : 'Ajouter'}</button>${e ? '<button type="button" data-cx="sortie-annuler">Annuler</button>' : ''}</div></form>`;
@@ -9010,23 +9043,26 @@ function cxVersementForm(){
 function cxDepRow(d, peut){
   const motifLab = d.motif === 'paiement_grossiste' ? 'Paiement grossiste' : (CX_MOTIFS[d.motif] || d.motif);
   const reflet = d.source === 'sortie';
-  return `<div class="rrow"><div class="rl"><b>${esc(motifLab)}</b>${reflet ? ' <span class="tag t-gray">reflet du jour</span>' : ''}${d.beneficiaire ? ' · ' + esc(d.beneficiaire) : ''}<br>
+  const qui = d.fournisseur_nom || d.beneficiaire;
+  return `<div class="rrow"><div class="rl"><b>${esc(motifLab)}</b>${reflet ? ' <span class="tag t-gray">reflet du jour</span>' : ''}${qui ? ' · ' + esc(qui) : ''}<br>
     <small class="mut">${fday(d.jour)}${d.note ? ' · ' + esc(d.note) : ''}</small></div>
     <div class="rr"><b class="num">${fmoney(d.montant)}</b>
     ${(!reflet && peut.m) ? `<button type="button" data-cx="paiement-edit" data-id="${d.id}">Modifier</button>` : ''}
     ${(!reflet && peut.s) ? `<button type="button" data-cx="paiement-del" data-id="${d.id}">Supprimer</button>` : ''}</div></div>`;
 }
-function cxGrossisteOptions(selected){
-  const noms = (CX.grossistes || []).map(g => g.nom);
-  const extra = (selected && !noms.includes(selected)) ? [selected] : [];
-  const all = [...extra, ...noms];
+function cxGrossisteOptions(selectedId){
+  const list = CX.grossistes || [];
+  const has = selectedId != null && list.some(g => String(g.id) === String(selectedId));
+  const extraNom = (selectedId != null && !has) ? (CX.grossisteNomCache && CX.grossisteNomCache[selectedId]) : null;
   return `<option value="">— Choisir —</option>`
-    + all.map(n => `<option value="${esc(n)}"${n === selected ? ' selected' : ''}>${esc(n)}</option>`).join('')
+    + (extraNom ? `<option value="${esc(String(selectedId))}" selected>${esc(extraNom)} (archivé)</option>` : '')
+    + list.map(g => `<option value="${g.id}"${String(g.id) === String(selectedId) ? ' selected' : ''}>${esc(g.nom)}</option>`).join('')
     + `<option value="__nouveau__">+ Nouveau grossiste…</option>`;
 }
 function cxPaiementForm(){
   const e = CX.editPaiement;
-  const selected = (e && e.beneficiaire) || '';
+  if(e && e.fournisseur_id != null){CX.grossisteNomCache = CX.grossisteNomCache || {}; CX.grossisteNomCache[e.fournisseur_id] = e.fournisseur_nom || e.beneficiaire}
+  const selected = e ? e.fournisseur_id : null;
   return `<form id="cxPaiForm" class="card"><h4 style="margin:0 0 .4rem">${e ? 'Modifier le paiement' : 'Ajouter un paiement à un grossiste'}</h4>
     <div class="row">
     <label style="flex:1 1 9rem">Date<input type="date" id="cxPJour" value="${e ? e.jour : todayDZ()}" max="${todayDZ()}"></label>
@@ -9038,7 +9074,12 @@ function cxPaiementForm(){
 }
 const cxRpc = async (fn, args, okMsg) => {
   const {data, error} = await db.rpc(fn, args);
-  if(error){toast('Action impossible : ' + error.message); return false}
+  if(error){
+    const msg = /function|schema cache|does not exist|fournisseur_id/i.test(error.message || '')
+      ? 'Lancez d’abord l’étape 56 dans Supabase (fichier etape56_grossiste_fk_et_comptes.sql).'
+      : 'Action impossible : ' + error.message;
+    toast(msg); return false;
+  }
   if(!data || !data.ok){toast(CXERR[data && data.error] || 'Action refusée.'); return false}
   toast(okMsg); return true;
 };
@@ -9077,6 +9118,17 @@ function cxChange(e){
     const w = $('#cxPGrosNouveauWrap'); if(w) w.style.display = e.target.value === '__nouveau__' ? '' : 'none';
     return;
   }
+  if(e.target.id === 'cxSGrossiste'){
+    const w = $('#cxSGrosNouveauWrap'); if(w) w.style.display = e.target.value === '__nouveau__' ? '' : 'none';
+    return;
+  }
+  if(e.target.id === 'cxSMotif'){
+    const gros = e.target.value === 'achat_grossiste';
+    const gw = $('#cxSGrosWrap'), bw = $('#cxSBenefWrap');
+    if(gw) gw.hidden = !gros;
+    if(bw) bw.hidden = gros;
+    return;
+  }
 }
 async function cxSubmit(e){
   e.preventDefault();
@@ -9087,34 +9139,53 @@ async function cxSubmit(e){
     return;
   }
   if(e.target.id === 'cxSorForm'){
-    const montant = Number($('#cxSMontant').value || 0), motif = $('#cxSMotif').value, benef = $('#cxSBenef').value, note = $('#cxSNote').value;
+    const montant = Number($('#cxSMontant').value || 0), motif = $('#cxSMotif').value, note = $('#cxSNote').value;
+    let benef = null, fourId = null;
+    if(motif === 'achat_grossiste'){
+      const sel = $('#cxSGrossiste').value;
+      if(sel === '__nouveau__'){
+        const nouveau = ($('#cxSGrosNouveau').value || '').trim();
+        if(!nouveau) return toast('Indiquez le nom du nouveau grossiste.');
+        if(nouveau.length > 60) return toast('Le nom du grossiste est trop long (60 caractères max).');
+        const r = await db.rpc('add_fournisseur', {p_nom:nouveau, p_type:'grossiste'});
+        if(r.data && r.data.ok){fourId = r.data.id; CX.grossistes = null}
+        else return toast('Impossible d’ajouter ce grossiste.');
+      } else if(!sel){
+        return toast('Choisissez un grossiste.');
+      } else {
+        fourId = Number(sel);
+      }
+    } else {
+      benef = $('#cxSBenef').value;
+    }
     const fn = CX.editId ? 'caisse_sortie_modifier' : 'caisse_sortie_creer';
     const args = CX.editId
-      ? {p_id:CX.editId, p_montant:montant, p_motif:motif, p_beneficiaire:benef || null, p_note:note || null}
-      : {p_jour:CX.jour, p_montant:montant, p_motif:motif, p_beneficiaire:benef || null, p_note:note || null};
+      ? {p_id:CX.editId, p_montant:montant, p_motif:motif, p_beneficiaire:benef || null, p_note:note || null, p_fournisseur_id:fourId}
+      : {p_jour:CX.jour, p_montant:montant, p_motif:motif, p_beneficiaire:benef || null, p_note:note || null, p_fournisseur_id:fourId};
     const ok = await cxRpc(fn, args, CX.editId ? 'Sortie modifiée.' : 'Sortie ajoutée.');
     if(ok){CX.editId = null; cxLoadJour()}
     return;
   }
   if(e.target.id === 'cxPaiForm'){
     const jour = $('#cxPJour').value, montant = Number($('#cxPMontant').value || 0), note = $('#cxPNote').value;
-    let sel = $('#cxPGrossiste').value, gros = sel;
+    let sel = $('#cxPGrossiste').value, fourId = null;
     let okMsg = CX.editPaiement ? 'Paiement modifié.' : 'Paiement ajouté.';
     if(sel === '__nouveau__'){
       const nouveau = ($('#cxPGrosNouveau').value || '').trim();
       if(!nouveau) return toast('Indiquez le nom du nouveau grossiste.');
       if(nouveau.length > 60) return toast('Le nom du grossiste est trop long (60 caractères max).');
       const r = await db.rpc('add_fournisseur', {p_nom:nouveau, p_type:'grossiste'});
-      gros = nouveau;
-      if(r.data && r.data.ok){gros = r.data.nom; CX.grossistes = null}
-      else okMsg += ' (non ajouté à la liste des fournisseurs ; le paiement reste enregistré sous ce nom.)';
+      if(r.data && r.data.ok){fourId = r.data.id; CX.grossistes = null}
+      else return toast('Impossible d’ajouter ce grossiste.');
     } else if(!sel){
       return toast('Choisissez un grossiste.');
+    } else {
+      fourId = Number(sel);
     }
     const fn = CX.editPaiement ? 'caisse_paiement_modifier' : 'caisse_paiement_creer';
     const args = CX.editPaiement
-      ? {p_id:CX.editPaiement.id, p_montant:montant, p_grossiste:gros, p_note:note || null}
-      : {p_jour:jour, p_montant:montant, p_grossiste:gros, p_note:note || null};
+      ? {p_id:CX.editPaiement.id, p_montant:montant, p_note:note || null, p_fournisseur_id:fourId}
+      : {p_jour:jour, p_montant:montant, p_note:note || null, p_fournisseur_id:fourId};
     const ok = await cxRpc(fn, args, okMsg);
     if(ok){CX.editPaiement = null; cxLoadDep()}
     return;
@@ -9388,7 +9459,11 @@ const INVERR = {
 const invErr = data => INVERR[data && data.error] || 'Action impossible.';
 async function invRpc(fn, args, okMsg){
   const {data, error} = await db.rpc(fn, args || {});
-  if(error){toast('Action impossible : ' + error.message); return null}
+  if(error){
+    const guard51 = fn === 'inv_campagne_supprimer' && /function|schema cache|does not exist/i.test(error.message || '');
+    toast(guard51 ? 'Lancez d’abord l’étape 51 dans Supabase (fichier etape51_inv_suppr_grossiste.sql).' : 'Action impossible : ' + error.message);
+    return null;
+  }
   if(!data || !data.ok){toast(invErr(data)); return null}
   if(okMsg) toast(okMsg);
   return data;
