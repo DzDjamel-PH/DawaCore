@@ -2181,7 +2181,7 @@ function cbDraw(){
   box.innerHTML = `<div class="card">
     <small class="mut">Ces comptes servent à encaisser les bordereaux Chifa, les chèques, à recevoir les versements d’espèces et le TPE des recettes journalières, et à suivre vos autres mouvements (virement de la paie, frais, cotisations…). Ils sont réservés au titulaire.</small></div>`
     + (CB.comptes.length ? CB.comptes.map(c => `<div class="card">
-        <div class="item"><span>${esc(c.nom)}${c.actif ? '' : ' <small class="mut">(archivé)</small>'}${c.tpe_defaut ? ' <span class="tag t-ok">Compte TPE par défaut</span>' : ''}</span>
+        <div class="item"><span>${esc(c.nom)}${c.actif ? '' : ' <small class="mut">(archivé)</small>'}${c.tpe_defaut ? ' <span class="tag t-ok">Compte TPE par défaut</span>' : ''}${c.paie_defaut ? ' <span class="tag t-ok">Compte paie par défaut</span>' : ''}</span>
           <span><b>${fmoney(c.solde)}</b></span></div>
         <div class="hsum">
           <div><small class="mut">Chèques remis, non encaissés</small><b>${fmoney(c.cheques_remis_total)}${c.cheques_remis_nb ? ` (${c.cheques_remis_nb})` : ''}</b></div>
@@ -2193,6 +2193,7 @@ function cbDraw(){
           <button type="button" data-cb="editer:${c.id}">Modifier</button>
           <button type="button" data-cb="${c.actif ? 'archiver' : 'desarchiver'}:${c.id}">${c.actif ? 'Archiver' : 'Réactiver'}</button>
           <button type="button" data-cb="${c.tpe_defaut ? 'tpe-retirer' : 'tpe-definir:' + c.id}">${c.tpe_defaut ? 'Retirer le statut TPE' : 'Définir comme compte TPE'}</button>
+          <button type="button" data-cb="${c.paie_defaut ? 'paie-retirer' : 'paie-definir:' + c.id}">${c.paie_defaut ? 'Retirer le statut Paie' : 'Définir comme compte Paie'}</button>
           ${c.actif ? `<button type="button" data-cb="imp:${c.id}">Importer un fichier Excel</button>` : ''}
           <button type="button" data-cb="${CB.releveFor === c.id ? 'rel-fermer' : 'rel-ouvrir:' + c.id}">${CB.releveFor === c.id ? 'Masquer le relevé' : 'Voir le relevé'}</button>
         </div>
@@ -2245,6 +2246,12 @@ async function cbAction(raw){
     const {data, error} = await db.rpc('comptes_bancaires_definir_tpe', {p_compte_id: a === 'tpe-retirer' ? null : id});
     if(error || !data || !data.ok) return toast(error ? bdErr(error) : (CBERR[data && data.error] || 'Action impossible.'));
     toast('Compte TPE mis à jour.');
+    return viewComptesBancaires();
+  }
+  if(a === 'paie-definir' || a === 'paie-retirer'){
+    const {data, error} = await db.rpc('comptes_bancaires_definir_paie', {p_compte_id: a === 'paie-retirer' ? null : id});
+    if(error || !data || !data.ok) return toast(error ? bdErr(error) : (CBERR[data && data.error] || 'Action impossible.'));
+    toast('Compte paie mis à jour.');
     return viewComptesBancaires();
   }
   if(a === 'rel-ouvrir'){CB.releveFor = id; CB.releveData = null; CB.releveErr = null; cbDraw(); return cbLoadReleve(id)}
@@ -2744,7 +2751,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 60 (Alerte péremption : filtre par grossiste)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 61 (Comptes bancaires : compte par défaut pour la Paie)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
