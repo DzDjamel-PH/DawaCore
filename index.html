@@ -1745,7 +1745,7 @@ function uiSettingsDraw(){
 /* ---- Navigation : deux entrées « Pointage » et « Employés », chacune avec ses sous-onglets (étape 35) ---- */
 const SUBG = [
   {id:'p', kids:['pointage', 'recap', 'horaires', 'hs'], label:() => 'Pointage'},
-  {id:'e', kids:['employes', 'paie', 'mapaie', 'demandes'], label:() => empOn() ? 'Employés' : 'Mon espace'}];
+  {id:'e', kids:['employes', 'paie', 'primes', 'mapaie', 'demandes'], label:() => empOn() ? 'Employés' : 'Mon espace'}];
 const tabOk = k => !!(UIT.all && UIT.all.some(t => t[0] === k));
 function navGroup(all){
   const out = [], done = new Set();
@@ -2392,7 +2392,7 @@ document.addEventListener('input', e => {
 
 function render(){
   const v=can('commandes','voir');
-  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['inventairepsy','Inventaire Psychotropes',can('inventaire_psy','voir')&&!isPoste()],['inventaire','Inventaire Pharmacie',can('inventaire','voir')&&invOn()&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['perem','Alerte péremption',can('perem','voir')&&peremOn()&&!isPoste()],['bordereaux',bdLabel(),bdOn()],['comptesb','Comptes bancaires',bdOn()],['caisse','Caisse',can('caisse','voir')&&caisseOn()&&!isPoste()],['cheques','Chèques',can('cheques','voir')&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['sauvegarde','Sauvegarde',can('sauvegarde','voir')&&!isPoste()],['fichiers','Fichiers',can('fichiers','voir')&&!isPoste()],['param','Paramètres',true]].filter(t=>t[2]);
+  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['primes','Primes',pOn()],['mapaie','Ma paie',pMine()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['inventairepsy','Inventaire Psychotropes',can('inventaire_psy','voir')&&!isPoste()],['inventaire','Inventaire Pharmacie',can('inventaire','voir')&&invOn()&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['perem','Alerte péremption',can('perem','voir')&&peremOn()&&!isPoste()],['bordereaux',bdLabel(),bdOn()],['comptesb','Comptes bancaires',bdOn()],['caisse','Caisse',can('caisse','voir')&&caisseOn()&&!isPoste()],['cheques','Chèques',can('cheques','voir')&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['sauvegarde','Sauvegarde',can('sauvegarde','voir')&&!isPoste()],['fichiers','Fichiers',can('fichiers','voir')&&!isPoste()],['param','Paramètres',true]].filter(t=>t[2]);
   UIT.all=all;
   if(tab!=='profil' && !all.some(t=>t[0]===tab)) tab=all[0]?.[0];
   const tabs=navGroup(all);
@@ -2413,6 +2413,7 @@ function render(){
   else if(tab==='demandes') viewDemandes();
   else if(tab==='employes') viewEmployes();
   else if(tab==='paie') viewPaie();
+  else if(tab==='primes') viewPrimes();
   else if(tab==='mapaie') viewMyPay();
   else if(tab==='remises') viewRemises();
   else if(tab==='echanges') viewEchanges();
@@ -2751,7 +2752,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 61 (Comptes bancaires : compte par défaut pour la Paie)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 62 (Paie : gestionnaire de primes des employés)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -3476,7 +3477,7 @@ async function viewParam(){
       <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
       <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     </div>
-    ${adm ? '<h2 class="prmh">Réglages de la pharmacie</h2><div id="prmset"></div><div id="prmmed"></div><div id="prmzk"></div><div id="prmnt"></div><div id="prmsal"></div><div id="prm"></div>' : ''}`;
+    ${adm ? '<h2 class="prmh">Réglages de la pharmacie</h2><div id="prmset"></div><div id="prmmed"></div><div id="prmzk"></div><div id="prmnt"></div><div id="prmsal"></div><div id="prmprimes"></div><div id="prm"></div>' : ''}`;
   $('#view').querySelectorAll('[data-pgo]').forEach(b => b.onclick = () => {
     const id = b.dataset.pgo; sel.clear(); editId = null; renId = null; fRen = null; tab = 'profil'; render();
     setTimeout(() => {const f = $('#' + id); if(f){f.scrollIntoView({block:'start', behavior:'smooth'}); const i = f.querySelector('input'); if(i) i.focus({preventScroll:true})}}, 120);
@@ -3487,6 +3488,7 @@ async function viewParam(){
   viewZk();
   viewNotifSettings();
   viewSalaries();
+  viewPrimesTypes();
   await viewFourn();
 }
 // Réglages du pointage (étape 9) : interrupteur général, bloc « Présents aujourd'hui », tolérance des écarts
@@ -7331,7 +7333,10 @@ const PAERR = {
   heures_invalides:'Certaines heures supplémentaires ne peuvent pas être intégrées (non validées, déjà sur une autre fiche, ou d’un mois à venir).',
   deja_publiee:'Cette fiche est publiée : retirez-la d’abord de la vue de l’employé (« Dépublier »).', introuvable:'Cette fiche n’existe plus.',
   rien_a_publier:'Aucune fiche à publier.', valeur_invalide:'Valeur invalide.', abattement_incoherent:'L’abattement minimum ne peut pas dépasser l’abattement maximum.',
-  bareme_invalide:'Barème invalide : tranches croissantes, taux de 0 à 100 et dernière tranche sans limite.'};
+  bareme_invalide:'Barème invalide : tranches croissantes, taux de 0 à 100 et dernière tranche sans limite.',
+  nom_invalide:'Nom du type de prime invalide (1 à 80 caractères).', nom_deja_utilise:'Ce nom de type de prime est déjà utilisé.',
+  type_invalide:'Type de prime invalide ou introuvable : il a peut-être été archivé.', montant_invalide:'Montant de prime invalide.',
+  periode_invalide:'Période invalide : le dernier mois doit être après le premier.', aucun_employe:'Choisissez au moins un employé.'};
 const pOn = () => can('paie', 'voir') && !isPoste();
 const pMine = () => can('mes_fiches', 'voir') && !can('paie', 'voir') && !isPoste();
 const pYm = ym => ym + '-01';
@@ -7524,6 +7529,11 @@ async function paAction(a, id){
   if(a === 'bareme') return paBaremeEdit();
   if(a === 'entete') return paEnteteEdit();
   if(a === 'addg'){PA.edit.gains.push({label:'', montant:'', cotisable:true, imposable:true}); return drawPAEdit()}
+  if(a === 'addsug'){
+    const E = PA.edit, i = Number(id), s = E && E.suggestions && E.suggestions[i]; if(!s) return;
+    E.gains.push({label:s.label, montant:Number(s.montant), cotisable:s.cotisable !== false, imposable:s.imposable !== false});
+    E.suggestions.splice(i, 1); drawPAEdit(); return paPreview();
+  }
   if(a === 'recap') return paIntegrerRecap();
   if(a === 'addr'){PA.edit.retenues.push({label:'', montant:''}); return drawPAEdit()}
   if(a === 'delg'){PA.edit.gains.splice(Number(id), 1); drawPAEdit(); return paPreview()}
@@ -7603,8 +7613,17 @@ function paOpenEdit(f, uid){
   PA.edit = {mode:'fiche', id:f ? f.id : null, uid, name:m.full_name || '', ym:PA.ym,
     base:f ? Number(f.salaire_base) : (m.salaire_base != null ? Number(m.salaire_base) : ''), baseHint:f ? '' : (m.has_profil ? 'Repris du profil de paie.' : ''),
     gains:pCopy(f ? f.gains : m.primes), retenues:(f ? f.retenues : []).map(x => ({label:x.label, montant:Number(x.montant)})),
-    hsList:list, hs:new Set(f ? list.filter(x => x.fiche_id === f.id).map(x => x.id) : list.map(x => x.id))};
+    hsList:list, hs:new Set(f ? list.filter(x => x.fiche_id === f.id).map(x => x.id) : list.map(x => x.id)), suggestions:null};
   PA.view = 'edit'; drawPA(); window.scrollTo(0, 0);
+  paLoadSuggestions();
+}
+async function paLoadSuggestions(){
+  const E = PA.edit; if(!E || E.mode !== 'fiche') return;
+  const {data, error} = await db.rpc('primes_gains_pour_mois', {p_user:E.uid, p_mois:pYm(E.ym)});
+  if(PA.edit !== E) return;
+  const have = new Set(E.gains.map(x => String(x.label || '').trim().toLowerCase()));
+  E.suggestions = error || !Array.isArray(data) ? [] : data.filter(s => !have.has(String(s.label || '').trim().toLowerCase()));
+  drawPAEdit(); paPreview();
 }
 /* ----- Intégrer le récapitulatif de pointage à la fiche (sur demande de l'administrateur, étape 36) ----- */
 async function paIntegrerRecap(){
@@ -7665,6 +7684,10 @@ function drawPAEdit(){
   h += `<div class="fgrp">${prof ? 'Primes et indemnités habituelles' : 'Primes et indemnités du mois'}</div><div id="peG">${E.gains.map((x, i) => pLine('g', i, x, E.gains.length)).join('')}</div>
     <button data-pa="addg" id="peAddG">+ Ajouter une prime ou une indemnité</button>
     <small class="mut" style="display:block;margin:.3rem 0">Cotisable : la CNAS est retenue dessus. Imposable : elle entre dans le calcul de l’IRG. En cas de doute sur une indemnité, demandez à votre comptable.</small>`;
+  if(!prof && E.suggestions === null) h += '<p class="mut"><small>Vérification des primes du catalogue…</small></p>';
+  else if(!prof && E.suggestions && E.suggestions.length) h += `<div class="fgrp">Primes du catalogue disponibles</div>` + E.suggestions.map((s, i) =>
+    `<div class="rrow"><div class="rl">${esc(s.label)} <b class="num">${fmoney(s.montant)}</b></div><div class="rr"><div class="acts"><button data-pa="addsug" data-id="${i}">+ Ajouter</button></div></div></div>`).join('')
+    + '<small class="mut" style="display:block;margin:.2rem 0">Attribuées depuis l’onglet « Primes ». Rien n’est ajouté sans votre accord : cliquez pour les reprendre dans cette fiche, puis enregistrez.</small>';
   if(!prof){
     h += '<div class="fgrp">Heures supplémentaires validées</div>';
     if(E.hsList.length){
@@ -7864,6 +7887,112 @@ async function salEdit(s, pre){
 async function salEnteteEdit(){
   const d = await paEnteteForm(SAL.entete || {});
   if(d && d.ok) viewSalaries();
+}
+
+/* ----- Types de primes (catalogue, Paramètres, droit « Paie ») ----- */
+let PTY = {rows:[]};
+async function viewPrimesTypes(){
+  const box = $('#prmprimes'); if(!box) return;
+  if(!can('paie', 'voir')){box.innerHTML = ''; return}
+  const {data, error} = await db.rpc('primes_types_liste');
+  if(!$('#prmprimes')) return;
+  if(error) return box.innerHTML = '<div class="card mut"><b>Types de primes</b><br><small>Indisponible : lancez d’abord l’étape 62 dans Supabase.</small></div>';
+  PTY.rows = data || [];
+  drawPrimesTypes();
+}
+function drawPrimesTypes(){
+  const box = $('#prmprimes'); if(!box) return;
+  const mod = can('paie', 'modifier'), add = can('paie', 'ajouter');
+  const rows = [...PTY.rows].sort((a, b) => (b.actif - a.actif) || a.nom.localeCompare(b.nom, 'fr', {sensitivity:'base'}));
+  let h = `<div class="card" id="ptyList"><h2>Types de primes (${PTY.rows.filter(t => t.actif).length})</h2>
+    <p class="mut" style="margin:.1rem 0 .5rem"><small>Le catalogue utilisé dans l’onglet « Primes » pour attribuer une prime à un employé. Cotisable : la CNAS est retenue dessus. Imposable : elle entre dans le calcul de l’IRG.</small></p>`;
+  h += rows.length ? rows.map(t => `<div class="rrow" data-tid="${t.id}"><div class="rl"><b>${esc(t.nom)}</b>${!t.actif ? ' <span class="tag t-gray">Archivé</span>' : ''}
+      <br><small>${t.cotisable ? 'Cotisable' : 'Non cotisable'} · ${t.imposable ? 'Imposable' : 'Non imposable'}</small></div>
+      ${mod ? `<div class="rr"><div class="acts"><button data-pty="edit" data-id="${t.id}">Modifier</button></div></div>` : ''}</div>`).join('')
+    : '<span class="mut">Aucun type de prime pour l’instant.</span>';
+  h += add ? '<div class="row" style="margin-top:.6rem"><button class="pri" data-pty="add">+ Ajouter un type de prime</button></div>' : '';
+  box.innerHTML = h + '</div>';
+  box.onclick = e => {const b = e.target.closest('[data-pty]'); if(b) ptyAction(b.dataset.pty, b.dataset.id)};
+}
+async function ptyAction(a, id){
+  if(a === 'add') return ptyEdit(null);
+  const t = PTY.rows.find(x => String(x.id) === String(id)); if(!t) return viewPrimesTypes();
+  if(a === 'edit') return ptyEdit(t);
+}
+async function ptyEdit(t){
+  const v = await askForm({title:t ? 'Modifier le type de prime' : 'Nouveau type de prime', fields:[
+    {k:'nom', label:'Nom', max:80, req:true, value:t ? t.nom : '', hint:'Ex. Prime de rendement, Prime de ramadan, Indemnité de transport.'},
+    {k:'cotisable', type:'check', label:'Cotisable (la CNAS est retenue dessus)', value:t ? t.cotisable : true},
+    {k:'imposable', type:'check', label:'Imposable (entre dans le calcul de l’IRG)', value:t ? t.imposable : true},
+    {k:'actif', type:'check', label:'Actif (proposé pour une nouvelle attribution)', value:t ? t.actif : true}]});
+  if(!v) return;
+  const d = await paRpc('primes_types_save', {p_id:t ? t.id : null, p_nom:v.nom, p_cotisable:!!v.cotisable, p_imposable:!!v.imposable, p_actif:!!v.actif}, t ? 'Type de prime enregistré.' : 'Type de prime ajouté.');
+  if(d && d.ok) viewPrimesTypes();
+}
+
+/* ----- Primes des employés (ponctuelles ou récurrentes) ----- */
+let PR = {members:[], types:[], attrs:[], who:'all', loaded:false};
+function viewPrimes(){
+  $('#view').innerHTML = '<h2>Primes</h2><div id="prBox"><div class="card mut">Chargement…</div></div>';
+  loadPrimes();
+}
+async function loadPrimes(){
+  if(tab !== 'primes') return;
+  const [mem, ty, at] = await Promise.all([db.rpc('paie_members'), db.rpc('primes_types_liste'), db.rpc('primes_attributions_liste', {p_user:null})]);
+  if(tab !== 'primes') return;
+  if(mem.error || ty.error || at.error) return $('#view').innerHTML = `<h2>Primes</h2><div class="card t-bad">Lecture impossible : ${esc((mem.error || ty.error || at.error).message)}<br><small>Avez-vous bien lancé l’étape 62 dans Supabase ?</small></div>`;
+  PR.members = mem.data || []; PR.types = ty.data || []; PR.attrs = at.data || []; PR.loaded = true;
+  drawPrimes();
+}
+function drawPrimes(){
+  const box = $('#prBox'); if(!box) return;
+  const canAdd = can('paie', 'ajouter'), canDel = can('paie', 'supprimer');
+  const opts = [['all', 'Tous les employés'], ...[...PR.members].sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'fr', {sensitivity:'base'})).map(m => [m.id, m.full_name || '(sans nom)'])];
+  let h = `<div class="card"><label>Employé<select id="prWho">${opts.map(([k, l]) => `<option value="${k}"${PR.who === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+    <div class="row">${canAdd ? `<button class="pri" data-pr="add" id="prAdd"${PR.types.filter(t => t.actif).length ? '' : ' disabled'}>+ Attribuer une prime</button>` : ''}<button data-pr="types">Gérer les types de primes…</button></div>
+    ${canAdd && !PR.types.filter(t => t.actif).length ? '<p class="mut" style="margin-top:.4rem"><small>Créez d’abord un type de prime (bouton ci-dessus).</small></p>' : ''}</div>`;
+  const rows = PR.attrs.filter(a => PR.who === 'all' || a.user_id === PR.who).sort((a, b) => (b.actif - a.actif) || String(a.nom_employe || '').localeCompare(String(b.nom_employe || ''), 'fr', {sensitivity:'base'}) || (b.mois_debut || '').localeCompare(a.mois_debut || ''));
+  h += '<div class="card"><h2>Primes attribuées</h2>' + (rows.length ? rows.map(a => {
+    const per = a.recurrent ? `Récurrente depuis ${ptYmLabel(a.mois_debut.slice(0, 7))}${a.mois_fin ? ` jusqu’à ${ptYmLabel(a.mois_fin.slice(0, 7))}` : ' (sans fin prévue)'}` : `Ponctuelle · ${ptYmLabel(a.mois_debut.slice(0, 7))}`;
+    return `<div class="rrow" data-aid="${a.id}"><div class="rl"><b>${esc(a.nom_type)}</b> ${fmoney(a.montant)} ${!a.actif ? '<span class="tag t-gray">Annulée</span>' : ''}
+      <br><small>${esc(a.nom_employe || '(ancien membre)')} · ${per}</small>
+      ${a.note ? `<br><small class="mut">${esc(a.note)}</small>` : ''}</div>
+      ${a.actif && canDel ? `<div class="rr"><div class="acts"><button class="danger" data-pr="cancel" data-id="${a.id}">Annuler</button></div></div>` : ''}</div>`;
+  }).join('') : '<span class="mut">Aucune prime attribuée pour l’instant.</span>') + '</div>';
+  box.innerHTML = h;
+  $('#prWho').onchange = e => {PR.who = e.target.value; drawPrimes()};
+  box.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => primesAction(b.dataset.pr, b.dataset.id));
+}
+async function primesAction(a, id){
+  if(a === 'types'){sel.clear(); editId = null; renId = null; fRen = null; tab = 'param'; render();
+    setTimeout(() => {const f = $('#prmprimes'); if(f) f.scrollIntoView({block:'start', behavior:'smooth'})}, 150); return}
+  if(a === 'add') return primeEdit();
+  if(a === 'cancel'){
+    if(!confirm('Annuler cette prime ? Les fiches déjà publiées ne changent pas.')) return;
+    const d = await paRpc('primes_attribution_annuler', {p_id:Number(id)}, 'Prime annulée.'); loadPrimes();
+  }
+}
+async function primeEdit(){
+  const emp = [...PR.members].sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'fr', {sensitivity:'base'})).map(m => [m.id, m.full_name || '(sans nom)']);
+  const typ = PR.types.filter(t => t.actif).map(t => [t.id, t.nom]);
+  const cur = todayDZ().slice(0, 7);
+  const v = await askForm({title:'Attribuer une prime', ok:'Attribuer', fields:[
+    {k:'user', label:'Employé', type:'select', req:true, opts:emp},
+    {k:'type_id', label:'Type de prime', type:'select', req:true, opts:typ},
+    {k:'montant', label:'Montant (DA)', type:'number', req:true},
+    {k:'recurrent', type:'check', label:'Prime récurrente (se répète chaque mois)', value:false},
+    {k:'mois_debut', label:'Mois (premier mois si récurrente)', type:'month', req:true, value:cur},
+    {k:'mois_fin', label:'Dernier mois (si récurrente avec une fin prévue)', type:'month', hint:'Laissez vide : prime ponctuelle → un seul mois ; récurrente → sans fin pour l’instant.'},
+    {k:'note', label:'Note (optionnel)', max:200}],
+    check:v => v.mois_fin && v.mois_fin < v.mois_debut ? 'Le dernier mois doit être après le mois de début.' : ''});
+  if(!v) return;
+  const d = await paRpc('primes_attribution_creer', {p_user:v.user, p_type_id:Number(v.type_id), p_montant:Number(v.montant), p_recurrent:!!v.recurrent,
+    p_mois_debut:pYm(v.mois_debut), p_mois_fin:v.recurrent && v.mois_fin ? pYm(v.mois_fin) : null, p_note:v.note || null});
+  if(!d || !d.ok) return;   // paRpc a déjà affiché le message d'erreur
+  toast(d.info === 'des_fiches_deja_publiees' ? `Prime attribuée. ${d.deja_publiees_non_affectees} ${plural(d.deja_publiees_non_affectees, 'fiche déjà publiée', 'fiches déjà publiées')} pour cette période ne ${plural(d.deja_publiees_non_affectees, 'change', 'changent')} pas.`
+    : d.info === 'brouillon_existant' ? 'Prime attribuée. Un brouillon existe déjà pour ce mois : ajoutez-la depuis la fiche si besoin.'
+    : 'Prime attribuée.');
+  loadPrimes();
 }
 
 /* ----- La fiche de paie (propriétaire et employé) ----- */
