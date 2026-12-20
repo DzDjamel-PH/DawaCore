@@ -1766,10 +1766,13 @@ function subItems(){
     if(tabOk('recap')) L.push({id:'recap', label:'Récapitulatif', tab:'recap'});
     if(tabOk('horaires')) L.push({id:'horaires', label:'Horaires', tab:'horaires'});
     if(tabOk('hs')) L.push({id:'hs', label:'Heures supp.', tab:'hs'});
-  }else if(['employes', 'paie', 'mapaie', 'demandes'].includes(tab)){
+  }else if(['employes', 'paie', 'primes', 'motivation', 'mapaie', 'mamotivation', 'demandes'].includes(tab)){
     if(tabOk('employes')) L.push({id:'employes', label:'Équipe', tab:'employes'});
     if(tabOk('paie')) L.push({id:'paie', label:'Paie', tab:'paie'});
+    if(tabOk('primes')) L.push({id:'primes', label:'Primes', tab:'primes'});
+    if(tabOk('motivation')) L.push({id:'motivation', label:'Motivation', tab:'motivation'});
     if(tabOk('mapaie')) L.push({id:'mapaie', label:'Ma paie', tab:'mapaie'});
+    if(tabOk('mamotivation')) L.push({id:'mamotivation', label:'Ma motivation', tab:'mamotivation'});
     if(tabOk('demandes')) L.push({id:'demandes', label:empOn() ? 'Demandes' : 'Mes demandes', tab:'demandes'});
   }
   return L.length > 1 ? L : [];
