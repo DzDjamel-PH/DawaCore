@@ -224,6 +224,8 @@ h3{font-family:Georgia,"Times New Roman",serif;margin:.9rem 0 .3rem}
 .rp-gray{border-left-color:var(--gray)}.rp-gray .rpt{color:var(--mut)}
 .rpsum{display:inline-block;padding:.05rem .55rem;border-radius:99px;border:1.5px solid;font-size:.85rem;margin-left:.2rem}
 .rpsum.rp-ok{color:var(--ok);border-color:var(--ok)}.rpsum.rp-warn{color:var(--warn);border-color:var(--warn)}.rpsum.rp-bad{color:var(--bad);border-color:var(--bad)}.rpsum.rp-info{color:var(--info);border-color:var(--info)}.rpsum.rp-gray{color:var(--mut);border-color:var(--gray)}
+.mres{border-top:1px solid var(--line)}.mres>summary{cursor:pointer;display:flex;justify-content:space-between;gap:.8rem;align-items:center;min-height:44px}.mres>summary>:last-child:not(:first-child){text-align:right}
+.mevo{display:grid;grid-template-columns:6.6rem 1fr auto 3.2rem;gap:.6rem;align-items:center;padding:.25rem 0}.mevo small:last-child{text-align:right}.mevb{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.mevb i{display:block;height:100%;background:var(--ok);border-radius:4px}
 .echd{margin-top:.5rem}.echd>summary{cursor:pointer;padding:.2rem 0;overflow-wrap:anywhere}
 .ach{border-left:6px solid var(--pri)}.ach.old{opacity:.8}
 .achT{width:100%;border-collapse:collapse}.achT th{font-size:.8rem;color:var(--mut);text-align:right;font-weight:600;padding:.2rem .3rem}.achT th:first-child{text-align:left}
@@ -2759,7 +2761,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 63 (Motivation de l’équipe)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 64 (Motivation : résultats et évolution)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -8037,11 +8039,13 @@ const MOTERR = {
   personne_invalide:'Employé invalide.', quantite_invalide:'Quantité invalide.', objectif_cloture:'Cet objectif est déjà clôturé : impossible de modifier ses ventes.',
   deja_cloture:'Cet objectif est déjà clôturé.', repartition_requise:'Indiquez la répartition entre les employés avant de clôturer.',
   repartition_invalide:'Répartition invalide : vérifiez les employés et les montants (supérieurs à 0).', montant_invalide:'Montant invalide.',
-  introuvable_ou_reglee:'Introuvable, ou déjà réglée.', deja_reglee:'Cette prime est déjà réglée.', caisse_echec:'L’enregistrement dans la caisse a échoué.'};
+  introuvable_ou_reglee:'Introuvable, ou déjà réglée.', deja_reglee:'Cette prime est déjà réglée.', caisse_echec:'L’enregistrement dans la caisse a échoué.',
+  date_invalide:'Date invalide : entre le début de l’objectif et aujourd’hui.', date_ancienne:'Un résultat plus récent existe déjà : mettez la même date ou une date plus récente.'};
 const motDate = d => d ? cap(new Date(d + 'T00:00:00Z').toLocaleDateString('fr-FR', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'})) : '';
 const motPeriode = o => o.periode_fin ? `Du ${motDate(o.periode_debut)} au ${motDate(o.periode_fin)}` : `Depuis le ${motDate(o.periode_debut)}`;
 const MOT_STATUTS = {a_payer:'En attente de paiement', payee_caisse:'Payée en espèces', integree_paie:'Intégrée à la fiche de paie', annulee:'Annulée'};
-let MOT = {view:'list', objectifs:[], primes:[], members:[], detail:null, ventes:[], repart:null, loaded:false};
+const MOT_VIS = [['0', 'Chacun voit seulement son résultat'], ['1', 'Chacun voit les résultats de toute l’équipe']];
+let MOT = {view:'list', objectifs:[], primes:[], members:[], detail:null, resultats:[], repart:null, loaded:false};
 function viewMotivation(){
   MOT.view = 'list'; MOT.detail = null; MOT.repart = null;
   $('#view').innerHTML = '<h2>Motivation</h2><div id="motBox"><div class="card mut">Chargement…</div></div>';
@@ -8052,7 +8056,7 @@ async function loadMotivation(){
   const [ob, pr, mem] = await Promise.all([db.rpc('motiv_objectifs_liste'), db.rpc('motiv_primes_liste', {p_user:null}), db.rpc('paie_members')]);
   if(tab !== 'motivation') return;
   const bad = ob.error || pr.error || mem.error;
-  if(bad) return $('#view').innerHTML = `<h2>Motivation</h2><div class="card t-bad">Lecture impossible : ${esc(bad.message)}<br><small>Avez-vous bien lancé l’étape 63 dans Supabase ?</small></div>`;
+  if(bad) return $('#view').innerHTML = `<h2>Motivation</h2><div class="card t-bad">Lecture impossible : ${esc(bad.message)}<br><small>Avez-vous bien lancé les étapes 63 et 64 dans Supabase ?</small></div>`;
   MOT.objectifs = ob.data || []; MOT.primes = pr.data || []; MOT.members = mem.data || []; MOT.loaded = true;
   if(MOT.view === 'objectif' && MOT.detail) MOT.detail = MOT.objectifs.find(o => o.id === MOT.detail.id) || null;
   if(MOT.view === 'objectif' && !MOT.detail) MOT.view = 'list';
@@ -8075,11 +8079,11 @@ function drawMotivList(){
   const box = $('#motBox'); if(!box) return;
   const objs = [...MOT.objectifs];
   let h = `<div class="card"><h2>Objectifs de vente</h2>
-    <p class="mut" style="margin:.1rem 0 .5rem"><small>Un taux par unité vendue (ex. par boîte d’un labo donné), sur une période. Vous déclarez les quantités au fur et à mesure, puis vous clôturez pour calculer les primes.</small></p>`;
+    <p class="mut" style="margin:.1rem 0 .5rem"><small>Un taux par unité vendue (ex. par boîte d’un labo donné), sur une période. Vous recopiez les totaux de chacun depuis Easypharm quand vous voulez, puis vous clôturez pour calculer les primes.</small></p>`;
   h += objs.length ? objs.map(o => {
     const tag = o.statut === 'ouvert' ? '<span class="tag t-warn">Ouvert</span>' : o.statut === 'cloture' ? '<span class="tag t-ok">Clôturé</span>' : '<span class="tag t-gray">Annulé</span>';
-    return `<div class="rrow" data-oid="${o.id}"><div class="rl"><b>${esc(o.titre)}</b> ${tag}<br><small>${esc(o.cible || 'Sans cible précisée')} · ${fnum(o.taux_unite)} DA/unité · ${o.mode === 'equipe' ? 'Équipe' : 'Individuel'}${o.visible_equipe ? ' · Visible à l’équipe' : ''}</small>
-      <br><small>${motPeriode(o)} · ${fnum(o.quantite_totale)} unités déclarées${o.nb_participants ? ` (${o.nb_participants} ${plural(o.nb_participants, 'participant', 'participants')})` : ''}${o.primes_creees ? ` · ${o.primes_creees} ${plural(o.primes_creees, 'prime créée', 'primes créées')}` : ''}</small></div>
+    return `<div class="rrow" data-oid="${o.id}"><div class="rl"><b>${esc(o.titre)}</b> ${tag}<br><small>${esc(o.cible || 'Sans cible précisée')} · ${fnum(o.taux_unite)} DA/unité · ${o.mode === 'equipe' ? 'Équipe' : 'Individuel'}${o.visible_equipe ? ' · Résultats visibles par toute l’équipe' : ' · Chacun voit le sien'}</small>
+      <br><small>${motPeriode(o)} · ${fnum(o.quantite_totale)} unités vendues${o.nb_participants ? ` (${o.nb_participants} ${plural(o.nb_participants, 'participant', 'participants')})` : ''}${o.primes_creees ? ` · ${o.primes_creees} ${plural(o.primes_creees, 'prime créée', 'primes créées')}` : ''}</small></div>
       <div class="rr"><div class="acts"><button data-mot="obj" data-id="${o.id}">${o.statut === 'ouvert' ? 'Gérer' : 'Voir'}</button></div></div></div>`;
   }).join('') : '<span class="mut">Aucun objectif pour l’instant.</span>';
   h += '<div class="row" style="margin-top:.6rem"><button class="pri" data-mot="newobj">+ Nouvel objectif</button></div></div>';
@@ -8091,8 +8095,14 @@ function drawMotivList(){
     : '<span class="mut">Aucune prime pour l’instant.</span>';
   h += '<div class="row" style="margin-top:.6rem"><button class="pri" data-mot="newprime">+ Prime ponctuelle</button></div></div>';
 
-  box.innerHTML = h;
-  box.onclick = e => {const b = e.target.closest('[data-mot]'); if(b) motivAction(b.dataset.mot, b.dataset.id)};
+  box.innerHTML = h; motClics(box, motivAction);
+}
+// un seul gestionnaire de clic à la fois, remplacé à chaque écran
+function motClics(box, f){box.onclick = e => {const b = e.target.closest('[data-mot]'); if(b) f(b.dataset.mot, b.dataset.id)}}
+async function motResultats(){
+  const {data, error} = await db.rpc('motiv_objectif_resultats', {p_objectif_id:MOT.detail.id});
+  if(error) toast('Lecture impossible : ' + error.message);
+  MOT.resultats = error ? [] : (data || []);
 }
 async function motivAction(a, id){
   if(a === 'newobj') return objectifEdit(null);
@@ -8110,19 +8120,12 @@ async function motivAction(a, id){
   if(a === 'obj'){
     const o = MOT.objectifs.find(x => String(x.id) === String(id)); if(!o) return loadMotivation();
     MOT.detail = o; MOT.view = 'objectif';
-    const {data, error} = await db.rpc('motiv_objectif_ventes_liste', {p_objectif_id:o.id});
-    MOT.ventes = error ? [] : (data || []);
+    await motResultats();
     return drawMotivation();
   }
   if(a === 'back'){MOT.view = 'list'; MOT.detail = null; MOT.repart = null; return loadMotivation()}
   if(a === 'edit'){const o = MOT.objectifs.find(x => x.id === MOT.detail.id); return objectifEdit(o)}
-  if(a === 'declarer') return venteDeclarer(MOT.detail);
-  if(a === 'delvente'){
-    if(!confirm('Supprimer cette déclaration de vente ?')) return;
-    const d = await motRpc('motiv_objectif_vente_supprimer', {p_id:Number(id)}, 'Déclaration supprimée.');
-    if(d){const {data} = await db.rpc('motiv_objectif_ventes_liste', {p_objectif_id:MOT.detail.id}); MOT.ventes = data || []; loadMotivation()}
-    return;
-  }
+  if(a === 'releve') return resultatsSaisir(MOT.detail);
   if(a === 'annulerObj'){
     if(!confirm('Annuler cet objectif ? Aucune prime ne sera calculée.')) return;
     const d = await motRpc('motiv_objectif_annuler', {p_id:MOT.detail.id}, 'Objectif annulé.'); if(d){MOT.view = 'list'; MOT.detail = null; loadMotivation()}
@@ -8135,48 +8138,64 @@ async function objectifEdit(o){
     {k:'titre', label:'Titre', max:120, req:true, value:o ? o.titre : '', hint:'Ex. « Antibiotiques labo X — T4 2026 ».'},
     {k:'cible', label:'Produit ou laboratoire ciblé', max:160, value:o ? o.cible || '' : ''},
     {k:'taux_unite', label:'Taux par unité vendue (DA)', type:'number', req:true, value:o ? o.taux_unite : ''},
-    ...(o ? [] : [{k:'mode', type:'select', label:'Mode', opts:[['individuel', 'Individuel (chaque employé déclare ses ventes)'], ['equipe', 'Équipe (un total commun, réparti à la clôture)']], value:'individuel'}]),
-    {k:'visible_equipe', type:'check', label:'Visible à toute l’équipe (chacun voit la progression de ses collègues)', value:o ? o.visible_equipe : false},
+    ...(o ? [] : [{k:'mode', type:'select', label:'Mode', opts:[['individuel', 'Un résultat par employé'], ['equipe', 'Un seul total pour toute l’équipe, réparti à la clôture']], value:'individuel'}]),
+    {k:'visible_equipe', type:'select', label:'Qui voit quoi ?', opts:MOT_VIS, value:o && o.visible_equipe ? '1' : '0', hint:'Modifiable à tout moment.'},
     {k:'periode_debut', label:'Depuis le', type:'date', req:true, value:o ? o.periode_debut : todayDZ()},
     {k:'periode_fin', label:'Jusqu’au (optionnel)', type:'date', value:o ? o.periode_fin || '' : ''},
     {k:'note', label:'Note (optionnel)', max:300, value:o ? o.note || '' : ''}],
     check:v => v.periode_fin && v.periode_fin < v.periode_debut ? 'La date de fin doit être après la date de début.' : ''});
   if(!v) return;
   const d = o
-    ? await motRpc('motiv_objectif_modifier', {p_id:o.id, p_titre:v.titre, p_cible:v.cible || null, p_taux_unite:Number(v.taux_unite), p_visible_equipe:!!v.visible_equipe, p_periode_debut:v.periode_debut, p_periode_fin:v.periode_fin || null, p_note:v.note || null}, 'Objectif modifié.')
-    : await motRpc('motiv_objectif_creer', {p_titre:v.titre, p_cible:v.cible || null, p_taux_unite:Number(v.taux_unite), p_mode:v.mode, p_visible_equipe:!!v.visible_equipe, p_periode_debut:v.periode_debut, p_periode_fin:v.periode_fin || null, p_note:v.note || null}, o ? null : 'Objectif créé.');
+    ? await motRpc('motiv_objectif_modifier', {p_id:o.id, p_titre:v.titre, p_cible:v.cible || null, p_taux_unite:Number(v.taux_unite), p_visible_equipe:v.visible_equipe === '1', p_periode_debut:v.periode_debut, p_periode_fin:v.periode_fin || null, p_note:v.note || null}, 'Objectif modifié.')
+    : await motRpc('motiv_objectif_creer', {p_titre:v.titre, p_cible:v.cible || null, p_taux_unite:Number(v.taux_unite), p_mode:v.mode, p_visible_equipe:v.visible_equipe === '1', p_periode_debut:v.periode_debut, p_periode_fin:v.periode_fin || null, p_note:v.note || null}, o ? null : 'Objectif créé.');
   if(d && d.ok) loadMotivation();
+}
+// évolution date par date : total atteint et progression depuis la fois d'avant
+function motEvo(l){
+  if(!l || !l.length) return '<small class="mut">Aucun résultat pour l’instant.</small>';
+  const max = Math.max(...l.map(x => Number(x.t)), 1);
+  return l.map((x, i) => {const d = Number(x.t) - (i ? Number(l[i - 1].t) : 0); return `<div class="mevo"><small>${motDate(x.j)}</small><span class="mevb"><i style="width:${Math.max(1, Math.max(0, Number(x.t)) / max * 100)}%"></i></span><b>${fnum(x.t)}</b><small class="${d < 0 ? 't-bad' : 't-ok'}">${d > 0 ? '+' : ''}${fnum(d)}</small></div>`}).reverse().join('');
 }
 function drawMotivObjectif(){
   const box = $('#motBox'), o = MOT.detail; if(!box || !o) return;
   const ouvert = o.statut === 'ouvert';
   let h = `<div class="card"><div class="acts"><button data-mot="back">‹ Retour</button></div>
     <h3>${esc(o.titre)}</h3>
-    <p class="mut" style="margin:.1rem 0 .5rem"><small>${esc(o.cible || 'Sans cible précisée')} · ${fnum(o.taux_unite)} DA/unité · ${o.mode === 'equipe' ? 'Équipe' : 'Individuel'}${o.visible_equipe ? ' · Visible à l’équipe' : ' · Privé (chacun ne voit que sa propre progression)'}<br>${motPeriode(o)}${o.note ? '<br>' + esc(o.note) : ''}</small></p>
-    <div class="hsum"><div><small class="mut">Quantité déclarée</small><b>${fnum(o.quantite_totale)}</b></div><div><small class="mut">Montant estimé</small><b>${fmoney(o.quantite_totale * o.taux_unite)}</b></div></div>
-    ${ouvert ? `<div class="row" style="margin-top:.5rem"><button class="pri" data-mot="declarer">+ Déclarer une vente</button><button data-mot="edit">Modifier</button><button data-mot="cloturer">Clôturer et calculer les primes</button><button class="danger" data-mot="annulerObj">Annuler l’objectif</button></div>` : ''}
+    <p class="mut" style="margin:.1rem 0 .5rem"><small>${esc(o.cible || 'Sans cible précisée')} · ${fnum(o.taux_unite)} DA/unité · ${motPeriode(o)}${o.note ? '<br>' + esc(o.note) : ''}</small></p>
+    <div class="hsum"><div><small class="mut">Quantité vendue</small><b>${fnum(o.quantite_totale)}</b></div><div><small class="mut">Montant estimé</small><b>${fmoney(o.quantite_totale * o.taux_unite)}</b></div></div>
+    ${o.releve_le ? `<p class="mut" style="margin:.2rem 0"><small>Résultats mis à jour le ${motDate(o.releve_le)}</small></p>` : ''}
+    ${o.statut !== 'annule' ? `<label style="display:block;margin:.6rem 0">Qui voit quoi ?<select id="motVis">${MOT_VIS.map(([k, l]) => `<option value="${k}"${(o.visible_equipe ? '1' : '0') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+    ${ouvert ? `<div class="row" style="margin-top:.5rem"><button class="pri" data-mot="releve">Mettre à jour les résultats</button><button data-mot="edit">Modifier</button><button data-mot="cloturer">Clôturer et calculer les primes</button><button class="danger" data-mot="annulerObj">Annuler l’objectif</button></div>` : ''}
     </div>`;
-  h += '<div class="card"><h2>Ventes déclarées</h2>' + (MOT.ventes.length ? MOT.ventes.map(v =>
-    `<div class="rrow"><div class="rl">${esc(v.nom || 'Équipe (total commun)')} · <b>${fnum(v.quantite)}</b>${v.periode ? ' · ' + motDate(v.periode) : ''}${v.note ? `<br><small class="mut">${esc(v.note)}</small>` : ''}</div>
-      ${ouvert ? `<div class="rr"><div class="acts"><button class="danger" data-mot="delvente" data-id="${v.id}">✕</button></div></div>` : ''}</div>`).join('')
-    : '<span class="mut">Aucune vente déclarée pour l’instant.</span>') + '</div>';
-  box.innerHTML = h;
-  box.querySelectorAll('[data-mot]').forEach(b => b.onclick = () => motivAction(b.dataset.mot, b.dataset.id));
+  h += '<div class="card"><h2>Résultats</h2>' + (MOT.resultats.length ? MOT.resultats.map(x =>
+    `<details class="mres"><summary><span>${esc(x.user_id ? x.nom || '(ancien membre)' : 'Toute l’équipe')}</span><span><b>${fnum(x.total)}</b> <small class="mut">${fmoney(x.total * o.taux_unite)}</small></span></summary>${motEvo(x.evolution)}</details>`).join('') + '<p class="mut" style="margin:.5rem 0 0"><small>Touchez un nom pour voir son évolution.</small></p>'
+    : `<span class="mut">Aucun résultat pour l’instant.${ouvert ? ' Appuyez sur « Mettre à jour les résultats ».' : ''}</span>`) + '</div>';
+  box.innerHTML = h; motClics(box, motivAction);
+  const vis = $('#motVis');
+  if(vis) vis.onchange = async () => {
+    const d = await motRpc('motiv_objectif_visibilite', {p_id:o.id, p_visible:vis.value === '1'}, vis.value === '1' ? 'Toute l’équipe voit maintenant les résultats de chacun.' : 'Chacun voit maintenant seulement son résultat.');
+    if(!d || !d.ok) vis.value = o.visible_equipe ? '1' : '0'; else loadMotivation();
+  };
 }
-async function venteDeclarer(o){
-  const emp = MOT.members.map(m => [m.id, m.full_name || '(sans nom)']);
-  const v = await askForm({title:'Déclarer une vente · ' + o.titre, ok:'Déclarer', fields:[
-    ...(o.mode === 'individuel' ? [{k:'user', label:'Employé', type:'select', req:true, opts:emp}] : []),
-    {k:'quantite', label:'Quantité vendue', type:'number', req:true},
-    {k:'periode', label:'Date (optionnel)', type:'date', value:todayDZ()},
-    {k:'note', label:'Note (optionnel)', max:200}]});
+// Le titulaire recopie les totaux d'Easypharm : un champ par employé, déjà rempli avec le dernier total connu
+async function resultatsSaisir(o){
+  const act = {}; MOT.resultats.forEach(x => {act[x.user_id || ''] = Number(x.total)});
+  const gens = o.mode === 'equipe' ? [{id:'', full_name:'Total de l’équipe'}] : [...MOT.members].sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'fr', {sensitivity:'base'}));
+  const v = await askForm({title:'Résultats · ' + o.titre, fields:[
+    {k:'jour', label:'Résultats arrêtés au', type:'date', req:true, value:todayDZ()},
+    {k:'s', type:'sep', label:o.mode === 'equipe' ? 'Total vendu depuis le début' : 'Total vendu par chacun depuis le début', hint:`Recopiez le total d’Easypharm depuis le ${motDate(o.periode_debut)}. La progression est calculée toute seule. Laissez vide ou ne touchez pas s’il n’y a rien de nouveau.`},
+    ...gens.map((m, i) => ({k:'t' + i, label:m.full_name || '(sans nom)', type:'number', value:act[m.id] ?? ''}))],
+    check:v => gens.some((m, i) => v['t' + i] < 0) ? 'Un total ne peut pas être négatif.' : ''});
   if(!v) return;
-  const d = await motRpc('motiv_objectif_vente_declarer', {p_objectif_id:o.id, p_user:o.mode === 'individuel' ? v.user : null, p_quantite:Number(v.quantite), p_periode:v.periode || null, p_note:v.note || null}, 'Vente déclarée.');
-  if(d && d.ok){const {data} = await db.rpc('motiv_objectif_ventes_liste', {p_objectif_id:o.id}); MOT.ventes = data || []; loadMotivation()}
+  const lignes = gens.map((m, i) => ({user_id:m.id || null, total:v['t' + i]})).filter(x => x.total !== null && x.total !== (act[x.user_id || ''] ?? 0));
+  const baisse = lignes.filter(x => x.total < (act[x.user_id || ''] ?? 0)).map(x => (gens.find(m => (m.id || null) === x.user_id) || {}).full_name);
+  if(baisse.length && !confirm(`Total plus petit qu’avant pour : ${baisse.join(', ')}. C’est bien une correction ?`)) return;
+  const d = await motRpc('motiv_objectif_releve', {p_objectif_id:o.id, p_jour:v.jour, p_lignes:lignes}, lignes.length ? 'Résultats mis à jour.' : 'Aucun changement, date mise à jour.');
+  if(d && d.ok){await motResultats(); loadMotivation()}
 }
 async function objectifCloturerDemarrer(o){
   if(o.mode === 'individuel'){
-    if(!confirm(`Clôturer « ${o.titre} » ? Une prime sera créée pour chaque employé ayant déclaré des ventes (quantité × ${fnum(o.taux_unite)} DA).`)) return;
+    if(!confirm(`Clôturer « ${o.titre} » ? Une prime sera créée pour chaque employé qui a des ventes (total × ${fnum(o.taux_unite)} DA).`)) return;
     const d = await motRpc('motiv_objectif_cloturer', {p_id:o.id, p_repartition:null}, 'Objectif clôturé : primes calculées.');
     if(d && d.ok){MOT.view = 'list'; MOT.detail = null; loadMotivation()}
     return;
@@ -8198,7 +8217,7 @@ function drawMotivRepartir(){
     <p class="mut" style="margin:.4rem 0"><small>Total réparti : <b id="motRepSum">${fmoney(motRepSum(R))}</b></small></p>
     <div class="acts"><button class="pri" data-mot="confirmerCloture">Confirmer la clôture</button><button data-mot="backobj">Annuler</button></div></div>`;
   box.innerHTML = h;
-  box.querySelectorAll('[data-mot]').forEach(b => b.onclick = () => repartAction(b.dataset.mot));
+  motClics(box, repartAction);
   box.querySelectorAll('[data-rf="m"]').forEach(el => el.oninput = e => {
     const i = Number(e.target.dataset.ri), x = R.lines[i]; if(!x) return;
     x.montant = e.target.value;
@@ -8254,21 +8273,18 @@ async function loadMaMotivation(){
 }
 function drawMaMotivation(){
   const box = $('#mymBox'); if(!box) return;
-  let h = `<div class="card"><h2>Objectifs en cours</h2>`;
+  let h = `<div class="card"><h2>Objectifs de vente</h2>`;
   const objs = MYMOT.objectifs;
   h += objs.length ? objs.map(o => {
     const tag = o.statut === 'ouvert' ? '<span class="tag t-warn">Ouvert</span>' : '<span class="tag t-ok">Clôturé</span>';
-    let body = `<small>${esc(o.cible || 'Sans cible précisée')} · ${fnum(o.taux_unite)} DA/unité · ${motPeriode(o)}</small>`;
-    if(o.mode === 'individuel'){
-      body += `<br><small>Ma quantité déclarée : <b>${fnum(o.ma_quantite)}</b>${o.statut === 'ouvert' ? ` (≈ ${fmoney(o.mon_montant_estime)})` : ''}</small>`;
-    }else{
-      body += `<br><small>Total déclaré pour l’équipe : <b>${fnum(o.quantite_equipe)}</b></small>`;
-    }
-    if(o.mon_prime) body += `<br><small class="t-info">Ma prime : ${fmoney(o.mon_prime.montant)} · ${MOT_STATUTS[o.mon_prime.statut] || o.mon_prime.statut}</small>`;
-    if(o.equipe){
-      body += '<br><small class="mut">Équipe :</small>' + o.equipe.map(e => `<br><small>${esc(e.nom)} : ${fnum(e.quantite != null ? e.quantite : 0)}${e.prime_montant != null ? ` · ${fmoney(e.prime_montant)} (${MOT_STATUTS[e.prime_statut] || e.prime_statut})` : ''}</small>`).join('');
-    }
-    return `<div class="rrow"><div class="rl"><b>${esc(o.titre)}</b> ${tag}<br>${body}</div></div>`;
+    let body = `<small class="mut">${esc(o.cible || 'Sans cible précisée')} · ${fnum(o.taux_unite)} DA/unité · ${motPeriode(o)}</small>`;
+    body += o.mode === 'individuel' ? `<p style="margin:.4rem 0">Mon total : <b>${fnum(o.ma_quantite)}</b>${o.statut === 'ouvert' ? ` <small class="mut">≈ ${fmoney(o.mon_montant_estime)}</small>` : ''}</p>`
+      : `<p style="margin:.4rem 0">Total de l’équipe : <b>${fnum(o.quantite_equipe)}</b></p>`;
+    if(o.releve_le) body += `<small class="mut">Mis à jour le ${motDate(o.releve_le)}</small>`;
+    if(o.mon_prime) body += `<p style="margin:.4rem 0" class="t-info">Ma prime : ${fmoney(o.mon_prime.montant)} · ${MOT_STATUTS[o.mon_prime.statut] || o.mon_prime.statut}</p>`;
+    body += `<details class="mres"${o.statut === 'ouvert' ? ' open' : ''}><summary><span>${o.mode === 'individuel' ? 'Mon évolution' : 'Évolution de l’équipe'}</span></summary>${motEvo(o.mon_evolution)}</details>`;
+    if(o.equipe) body += '<div class="fgrp">Toute l’équipe</div>' + o.equipe.map(e => `<details class="mres"><summary><span>${esc(e.nom)}${e.moi ? ' (moi)' : ''}</span><span>${e.quantite != null ? `<b>${fnum(e.quantite)}</b>` : ''}${e.prime_montant != null ? ` <small class="mut">${fmoney(e.prime_montant)} · ${MOT_STATUTS[e.prime_statut] || e.prime_statut}</small>` : ''}</span></summary>${e.quantite != null ? motEvo(e.evolution) : ''}</details>`).join('');
+    return `<div class="rrow"><div class="rl" style="flex:1 1 100%"><b>${esc(o.titre)}</b> ${tag}<br>${body}</div></div>`;
   }).join('') : '<span class="mut">Aucun objectif pour l’instant.</span>';
   h += '</div><div class="card"><h2>Mes primes</h2>';
   h += MYMOT.primes.length ? MYMOT.primes.map(p => `<div class="rrow"><div class="rl"><b>${esc(p.titre)}</b> ${fmoney(p.montant)}<br><small class="${p.statut === 'a_payer' ? 't-warn' : 't-ok'}">${MOT_STATUTS[p.statut] || p.statut}</small></div></div>`).join('')
