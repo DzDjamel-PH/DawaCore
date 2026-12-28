@@ -89,13 +89,35 @@ textarea{resize:vertical;min-height:4.5rem}
 .pxd{display:inline-block;width:.6rem;height:.6rem;border-radius:50%;border:2px solid var(--ok);margin-left:.45rem;vertical-align:.02em}.pxd.on{background:var(--ok)}
 .pxal{color:var(--warn);font-weight:700;margin-left:.35rem}
 .pxs{display:block;font-size:.78rem;font-weight:400;line-height:1.2;color:var(--mut)}.pxs.w{color:var(--warn)}.pxs.k{color:var(--ok)}
-.pxsec{display:inline-flex;margin-bottom:.7rem}
+.pxsec{display:inline-flex;margin-bottom:.7rem;max-width:100%}
+.pxp{display:grid;grid-template-columns:minmax(15rem,19rem) minmax(0,1fr);gap:1.4rem;margin-top:.8rem;align-items:start}
+.pxl{display:flex;flex-direction:column;gap:.25rem}
+.pxl button{display:flex;justify-content:space-between;align-items:center;gap:.7rem;text-align:left;width:100%;min-height:3.6rem;padding:.45rem .8rem;border:1px solid transparent;border-radius:12px;background:none}
+.pxl button:hover{border-color:var(--line)}.pxl button.on{background:color-mix(in srgb,var(--pri) 16%,transparent);border-color:var(--pri);color:var(--txt)}
+.pxl button>span:first-child{min-width:0;overflow-wrap:anywhere}.pxl .num{font-weight:700;white-space:nowrap}
+.pxf{border-left:1px solid var(--line);padding-left:1.4rem;min-width:0}.pxf h3{margin:0;font-size:1.6rem}
+.pxf h4,.fin h4{margin:1.2rem 0 .2rem;font:600 1rem inherit;color:var(--pri)}
+.pxf .tete{display:flex;justify-content:space-between;align-items:flex-start;gap:.4rem 1rem;flex-wrap:wrap}.pxf .tete>div+div b.num{font-size:1.6rem;line-height:1.2}.pxfil>summary{cursor:pointer;padding:.5rem 0;color:var(--pri)}
+.pxn{display:flex;justify-content:space-between;align-items:center;gap:.2rem 1rem;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:.5rem .1rem;min-height:3rem}
+button.pxn:hover{background:color-mix(in srgb,var(--pri) 8%,transparent)}.pxn>span:first-child{min-width:0;overflow-wrap:anywhere}.pxn .num{font-weight:700;white-space:nowrap}
+.pxf .pxst i{height:2.6rem}.pxbk{display:none}
+.pxq{display:grid;grid-template-columns:repeat(auto-fit,minmax(5.5rem,1fr));gap:.5rem}
+.pxq button,.pxch button{border:1px solid var(--line);background:var(--bg);color:var(--txt);border-radius:10px;text-align:left}
+.pxq button{padding:.6rem .7rem;min-height:4.4rem;line-height:1.25}.pxq b,.pxq small{display:block}.pxq small{color:var(--mut)}
+.pxq button.on,.pxch button.on{color:var(--txt);border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri);background:color-mix(in srgb,var(--pri) 18%,var(--bg))}
+.pxch{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0}.pxch button{padding:.45rem .8rem;min-height:2.75rem}
+#hovFields details{margin:.8rem 0 0}#hovFields summary{cursor:pointer;padding:.6rem 0;color:var(--pri)}
+.fin{margin-top:.6rem}.fint{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin:.8rem 0 0}
+.fint button{display:flex;align-items:center;gap:.7rem;text-align:left;min-height:4.4rem;padding:.6rem .8rem;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--txt)}
+.fint button.on{background:color-mix(in srgb,var(--pri) 16%,var(--card));color:var(--txt);border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}.fint small{display:block;color:var(--mut)}.fint small.w{color:var(--warn)}.fint small.k{color:var(--ok)}
+.fint i{flex:none;width:2.1rem;height:2.1rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700;border:2px solid var(--line)}
+.fint .on i{border-color:var(--pri)}.fint .ok i{border-color:var(--ok);color:var(--ok)}
 .fpv{border-top:1px solid var(--line);padding:.6rem 0}.fpv ul{margin:.2rem 0;padding:0;list-style:none}.fpv .item{align-items:baseline}
 .pxlg{display:flex;flex-wrap:wrap;gap:.2rem 1rem;color:var(--mut);font-size:.85rem;margin:.3rem 0}.pxlg .pxd{margin:0 .3rem 0 0}.pxlg .pxal{margin:0 .3rem 0 0}
 .pxcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:.7rem;margin-top:.7rem}
 .pxc{border:1px solid var(--line);border-radius:12px;padding:.7rem .9rem}.pxc .item{align-items:baseline}
 .pxc>button{display:flex;justify-content:space-between;align-items:center;gap:.6rem;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:.55rem 0;min-height:2.75rem}.pxc>button:hover{text-decoration:underline}
-@media(max-width:760px){.pxti{grid-template-columns:repeat(2,minmax(0,1fr))}.pxst button{font-size:.68rem}.pxt .vide{color:var(--mut)}}
+@media(max-width:760px){.pxp{grid-template-columns:minmax(0,1fr)}.pxf{border:0;padding:0}.pxp.det .pxl,.pxp:not(.det) .pxf{display:none}.pxbk{display:inline-block;margin-bottom:.6rem}.pxti.pers{display:none}.pxsec{display:flex}.pxsec button{flex:1 1 auto;padding:.5rem .4rem}.fint{grid-template-columns:repeat(2,minmax(0,1fr))}.pxti{grid-template-columns:repeat(2,minmax(0,1fr))}.pxst button{font-size:.68rem}.pxt .vide{color:var(--mut)}}
 .prmh{margin:1.1rem 0 .4rem;font-size:1.05rem;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
 .pwbox>input{padding-right:2.9rem}
 .pweye{position:absolute;right:.2rem;top:0;bottom:0;margin:auto 0;height:2.2rem;min-height:0;padding:0 .55rem;border:0;background:none;color:var(--mut);font-size:1.05rem;line-height:1;display:flex;align-items:center}
@@ -2802,7 +2824,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 69 (Primes et motivation réunies)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 70 (Vue par employé, création simple, Terminer le mois)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -8075,7 +8097,7 @@ async function ptyEdit(t){
 }
 
 /* ----- Primes des employés (ponctuelles ou récurrentes) ----- */
-let PR = {members:[], types:[], attrs:[], who:'all', type:'all', etat:'all', ym:null, vue:'mois', mode:null, tri:'nom', fic:{ym:null, rows:[]}, ed:null, tout:[], sec:'bord', loaded:false};
+let PR = {members:[], types:[], attrs:[], who:'all', type:'all', etat:'all', ym:null, vue:'mois', mode:null, tri:'nom', fic:{ym:null, rows:[]}, ed:null, tout:[], sec:'bord', sel:null, det:false, etp:null, act:false, loaded:false};
 function viewPrimes(){
   MOT.view = 'list'; MOT.detail = null; MOT.repart = null;
   $('#view').innerHTML = '<h2>Primes et motivation</h2><div id="prSec"></div><div id="prBox"><div class="card mut">Chargement…</div></div><div id="motBox"></div>';
@@ -8112,7 +8134,7 @@ const pxBase = () => PR.tout.filter(a => a.actif === (PR.etat !== 'ann') && eqHa
 const pxMoisDe = ym => ptYmLabel(ym).toLowerCase();
 // les fiches de paie du mois affiché : pour signaler une prime qui n'y est pas
 async function pxFiches(){
-  const ym = PR.ym, {data, error} = await db.from('paie_fiches').select('id,user_id,mois,statut,gains').eq('mois', pYm(ym));
+  const ym = PR.ym, {data, error} = await db.from('paie_fiches').select('id,user_id,mois,statut,gains,net').eq('mois', pYm(ym));
   if(PR.ym === ym) PR.fic = {ym, rows:error ? [] : data || []};
 }
 const pxFiche = u => PR.fic.ym === PR.ym ? PR.fic.rows.find(f => f.user_id === u) : null;
@@ -8161,13 +8183,40 @@ function pxTable(D){
     <tbody>${D.gens.map(u => `<tr data-u="${esc(u)}"><th scope="row"><button data-px="who" data-u="${esc(u)}" title="Voir seulement cette personne">${esc(pxNom(u))}</button><br>${PR.etat === 'payer' ? '' : pxFtag(u)}</th>${D.cols.map(c => cel(u, c)).join('')}<td class="st">${D.tot.get(u) ? fnum(D.tot.get(u)) : '<span class="mut">0</span>'}</td></tr>`).join('')}</tbody>
     <tfoot><tr><th scope="row">Total (DA)</th>${D.cols.map(c => `<td class="st">${fnum(pxSum(D.L.filter(a => a.col === c.col)))}</td>`).join('')}<td class="st">${fnum(pxSum(D.L))}</td></tr></tfoot></table></div>`;
 }
-function pxCartes(D){
-  const add = can('paie', 'ajouter') && !['ann', 'payer', 'verif'].includes(PR.etat) && PR.types.some(t => t.actif);
-  return `<div class="pxcs">${D.gens.map(u => {
-    const l = D.L.filter(a => a.user_id === u).sort((a, b) => b.s.localeCompare(a.s) || a.nom_type.localeCompare(b.nom_type, 'fr'));
-    return `<div class="pxc" data-u="${esc(u)}"><div class="item"><b>${esc(pxNom(u))}</b><b class="num">${fmoney(D.tot.get(u))}</b></div>${PR.etat === 'payer' ? '' : pxFtag(u)}
-      ${l.map(a => {const o = pxOu(a, D.abs); return `<button data-px="cell" data-k="${a.k}" aria-label="${esc(`${a.nom_type} : ${fmoney(a.montant)}, ${pxEtatTxt(a, D.abs)}`)}"><span>${esc(a.nom_type)}${a.recurrent ? ' <small class="mut">↻</small>' : ''}${a.s === 'm' || o[0] ? `<span class="pxs ${o[1]}">${a.s === 'm' ? 'Motivation' + (o[0] ? ' · ' : '') : ''}${o[0]}</span>` : ''}</span><span class="num">${fnum(a.montant)}${pxDot(a)}</span></button>`}).join('')}
-      ${add && PR.members.some(m => m.id === u) ? `<button data-px="plus" data-u="${esc(u)}" class="mut">+ Ajouter une prime</button>` : ''}</div>`}).join('')}</div>`;
+// où en est une personne ce mois-ci : [texte, couleur]
+function pxBilan(u, D){
+  const l = PR.tout.filter(a => a.user_id === u && a.actif), mois = l.filter(a => pxIn(a, PR.ym)), h = mois.filter(a => D.abs.has(a.k)).length, m = l.filter(a => a.statut === 'a_payer' && a.mois_debut.slice(0, 7) <= PR.ym), f = pxFiche(u);
+  const t = [h ? `${h} ${plural(h, 'prime', 'primes')} hors fiche` : '', m.length ? `${fnum(pxSum(m))} DA à payer` : ''].filter(Boolean).join(' · ');
+  if(t) return [t, 'w'];
+  if(!mois.length) return ['Aucune prime', ''];
+  if(!mois.some(a => a.s === 'p') || f && f.statut === 'publiee') return ['Tout est réglé', 'k'];
+  return [f ? 'Sur la fiche, à publier' : 'Pas encore de fiche de paie', ''];
+}
+// Vue par employé (étape 70) : l'équipe à gauche, une seule personne en grand à droite
+function pxPers(D){
+  if(!D.gens.includes(PR.sel)){PR.sel = D.gens.find(u => pxBilan(u, D)[1] === 'w') || D.gens.find(u => D.tot.get(u)) || D.gens[0]; PR.det = D.gens.length === 1}
+  return `<div class="pxp${PR.det ? ' det' : ''}"><div class="pxl" role="group" aria-label="Choisir un employé">${D.gens.map(u => {const b = pxBilan(u, D);
+    return `<button data-px="pers" data-u="${esc(u)}" class="${u === PR.sel ? 'on' : ''}" aria-pressed="${u === PR.sel}"><span><b>${esc(pxNom(u))}</b><span class="pxs ${b[1]}">${b[0]}</span></span><span class="num">${fnum(D.tot.get(u))}</span></button>`}).join('')}</div>${pxDetail(PR.sel, D)}</div>`;
+}
+function pxDetail(u, D){
+  const f = pxFiche(u), cur = todayDZ().slice(0, 7), mod = can('paie', 'modifier'), add = can('paie', 'ajouter') && PR.members.some(m => m.id === u), y = PR.ym.slice(0, 4);
+  const L = D.L.filter(a => a.user_id === u), sal = L.filter(a => a.s === 'p' || a.statut === 'integree_paie'), esp = L.filter(a => a.s === 'm' && a.statut !== 'integree_paie');
+  // une motivation d'un autre mois, pas encore payée, reste visible ici
+  const vieux = PR.etat === 'all' ? D.base.filter(a => a.user_id === u && a.statut === 'a_payer' && a.mois_debut.slice(0, 7) < PR.ym) : [];
+  const hors = mod && PR.ym <= cur ? L.filter(a => a.s === 'p' && a.actif && (!f || D.abs.has(a.k))) : [], due = [...esp, ...vieux].filter(a => a.statut === 'a_payer'), np = L.filter(a => a.actif && !a.publiee && (a.s === 'm' || can('paie', 'valider')));
+  const li = a => {const o = pxOu(a, D.abs), t = [a.recurrent ? 'Chaque mois' : '', a.mois_debut.slice(0, 7) !== PR.ym && !a.recurrent ? ptYmLabel(a.mois_debut.slice(0, 7)) : ''].filter(Boolean).join(' · ');
+    return `<button class="pxn" data-px="cell" data-k="${a.k}" aria-label="${esc(`${a.nom_type} : ${fmoney(a.montant)}, ${pxEtatTxt(a, D.abs)}`)}"><span>${esc(a.nom_type)}${o[0] ? `<span class="pxs ${o[1]}">${o[0]}${t ? ' · ' + t : ''}</span>` : t ? `<span class="pxs">${t}</span>` : ''}</span><span class="num">${fnum(a.montant)}${pxDot(a)}</span></button>`};
+  const fic = !f ? 'Pas encore de fiche de paie' : `Fiche de paie ${f.statut === 'publiee' ? 'publiée' : 'en brouillon'}${f.net === null || f.net === undefined ? '' : `, net : <b class="num">${fmoney(f.net)}</b>`}`;
+  const mine = D.base.filter(a => a.user_id === u), ms = PXM.map((_, i) => `${y}-${String(i + 1).padStart(2, '0')}`), v = ms.map(m => pxSum(mine.filter(a => pxIn(a, m)))), mx = Math.max(...v, 1);
+  return `<section class="pxf" aria-label="${esc(pxNom(u))}">${D.gens.length > 1 ? '<button class="pxbk" data-px="retour">‹ Toute l’équipe</button>' : ''}
+    <div class="tete"><div><h3>${esc(pxNom(u))}</h3><small class="mut">${fic}</small></div><div style="text-align:right"><b class="num">${fmoney(D.tot.get(u) || 0)}</b><br><small class="mut">${esc(ptYmLabel(PR.ym))}</small></div></div>
+    <h4>Avec le salaire</h4>${sal.map(li).join('') || '<div class="pxn mut">Aucune prime.</div>'}
+    ${hors.length ? `<div class="acts" style="margin-top:.4rem"><button class="pri" data-px="persfiche">${f ? 'Mettre sur sa fiche de paie' : 'Créer sa fiche de paie'} (${fnum(pxSum(hors))} DA)</button></div>` : ''}
+    ${motivOn() ? `<h4>En espèces</h4>${[...esp, ...vieux].map(li).join('') || '<div class="pxn mut">Aucune motivation.</div>'}
+    ${due.length ? `<div class="acts" style="margin-top:.4rem"><button class="pri" data-px="perspayer">Payer ${fnum(pxSum(due))} DA</button>${mod ? '<button data-px="persmot">Plutôt sur sa fiche</button>' : ''}</div>` : ''}` : ''}
+    <div class="acts" style="margin-top:1.2rem;border-top:1px solid var(--line);padding-top:.8rem">${add || motivOn() ? '<button data-px="plus" data-u="' + esc(u) + '">+ Ajouter pour cette personne</button>' : ''}${np.length ? `<button data-px="perspub">Lui montrer (${np.length})</button>` : ''}</div>
+    <h4>Son année ${y} : <span class="num">${fmoney(v.reduce((a, b) => a + b, 0))}</span></h4>
+    <div class="pxst" role="group" aria-label="Choisir le mois">${ms.map((m, i) => `<button data-px="mois" data-m="${m}" class="${m === PR.ym ? 'on' : ''}" title="${esc(ptYmLabel(m))} : ${fmoney(v[i])}" aria-label="${esc(ptYmLabel(m))} : ${fmoney(v[i])}"><i style="--h:${v[i] ? Math.max(6, Math.round(100 * v[i] / mx)) : 0}%"></i>${PXM[i]}</button>`).join('')}</div></section>`;
 }
 // Vue d'une année : les employés, ou les types de primes quand une seule personne est choisie
 function pxAnnee(base){
@@ -8192,10 +8241,12 @@ function pxSource(){
 }
 function drawPrimes(){
   const box = $('#prBox'), mb = $('#motBox'); if(!box) return;
-  const mot = motivOn(), ouverts = MOT.objectifs.filter(o => o.statut === 'ouvert').length; if(!mot) PR.sec = 'bord';
-  $('#prSec').innerHTML = mot ? `<div class="pxsg pxsec" role="group" aria-label="Partie">${[['bord', 'Tableau de bord'], ['obj', `Objectifs de vente${ouverts ? ` (${ouverts})` : ''}`]].map(([k, l]) => `<button data-sec="${k}" class="${PR.sec === k ? 'on' : ''}" aria-pressed="${PR.sec === k}">${l}</button>`).join('')}</div>` : '';
-  $('#prSec').querySelectorAll('[data-sec]').forEach(b => b.onclick = () => {PR.sec = b.dataset.sec; PR.ed = null; MOT.view = 'list'; MOT.detail = MOT.repart = null; drawPrimes()});
+  const mot = motivOn(), ouverts = MOT.objectifs.filter(o => o.statut === 'ouvert').length, secs = [['bord', 'Tableau de bord'], ...(can('paie', 'modifier') ? [['fin', 'Terminer le mois']] : []), ...(mot ? [['obj', `Objectifs de vente${ouverts ? ` (${ouverts})` : ''}`]] : [])];
+  if(!secs.some(x => x[0] === PR.sec)) PR.sec = 'bord';
+  $('#prSec').innerHTML = secs.length > 1 ? `<div class="pxsg pxsec" role="group" aria-label="Partie">${secs.map(([k, l]) => `<button data-sec="${k}" class="${PR.sec === k ? 'on' : ''}" aria-pressed="${PR.sec === k}">${l}</button>`).join('')}</div>` : '';
+  $('#prSec').querySelectorAll('[data-sec]').forEach(b => b.onclick = () => {PR.sec = b.dataset.sec; PR.ed = null; PR.etp = null; MOT.view = 'list'; MOT.detail = MOT.repart = null; drawPrimes()});
   if(PR.sec === 'obj'){box.innerHTML = ''; return drawMotivation()}
+  if(PR.sec === 'fin'){mb.innerHTML = ''; PR.who = PR.type = PR.etat = 'all'; PR.vue = 'mois'; return drawFin()}
   mb.innerHTML = '';
   const inp = $('#pxIn'), saisie = inp ? inp.value : '', old = box.querySelector('.pxw'), sx = old ? old.scrollLeft : 0;
   const canAdd = can('paie', 'ajouter'), canPub = can('paie', 'valider'), canMod = can('paie', 'modifier'), mem = eqTri(PR.members), actifs = PR.types.filter(t => t.actif).length;
@@ -8206,7 +8257,7 @@ function drawPrimes(){
   if(!oT.some(o => o[0] === PR.type)) PR.type = 'all';
   const oE = [['all', 'Tout afficher'], ['verif', 'Hors fiche de paie'], ...(mot ? [['payer', 'Motivation à payer']] : []), ['npub', 'Non publiées'], ['pub', 'Publiées'], ['sans', 'Employés sans prime'], ...(PR.tout.some(a => !a.actif) ? [['ann', 'Annulées']] : [])];
   if(!oE.some(o => o[0] === PR.etat)) PR.etat = 'all';
-  if(!PR.mode) PR.mode = innerWidth < 760 ? 'cartes' : 'tableau';
+  if(!PR.mode){try{PR.mode = localStorage.getItem('dc_primes_vue')}catch(e){} if(!['pers', 'tableau'].includes(PR.mode)) PR.mode = 'pers'}
   const D = pxData(), y = PR.ym.slice(0, 4), an = PR.vue === 'an', ms = PXM.map((_, i) => `${y}-${String(i + 1).padStart(2, '0')}`), tm = ms.map(m => pxSum(D.base.filter(a => pxIn(a, m)))), mx = Math.max(...tm, 1);
   const tot = pxSum(D.all), tmo = pxSum(D.all.filter(a => a.s === 'm')), pm = pxPlus(PR.ym, -1), prev = pxSum(D.base.filter(a => pxIn(a, pm))), dif = tot - prev, npub = D.all.filter(a => a.actif && !a.publiee), abs = D.all.filter(a => D.abs.has(a.k)), sans = D.mem.filter(u => !D.av.has(u)).length;
   const ap = PR.tout.filter(a => a.statut === 'a_payer' && eqHas(PR.who, a.user_id) && pxTy(a));   // tous les mois : une motivation en attente ne doit pas se perdre
@@ -8214,27 +8265,28 @@ function drawPrimes(){
   const nf = PR.fic.ym === PR.ym ? PR.fic.rows.length : 0, tuile = (e, v, t, dis) => `<button data-px="etat" data-e="${e}" class="${e !== 'all' && PR.etat === e ? 'on' : ''}" aria-pressed="${PR.etat === e}"${dis ? ' disabled' : ''}><b>${v}</b><small>${t}</small></button>`;
   let h = `<div class="card"><div class="pxyr"><button data-px="an-1" aria-label="Année précédente">‹</button><b>${y}</b><button data-px="an+1" aria-label="Année suivante">›</button>${PR.ym !== todayDZ().slice(0, 7) ? '<button data-px="auj">Ce mois-ci</button>' : ''}<span class="mut">Année : <b class="num">${fmoney(tm.reduce((a, b) => a + b, 0))}</b></span></div>
     <div class="pxst" role="group" aria-label="Choisir le mois">${ms.map((m, i) => `<button data-px="mois" data-m="${m}" class="${!an && m === PR.ym ? 'on' : ''}" aria-pressed="${!an && m === PR.ym}" title="${esc(ptYmLabel(m))} : ${fmoney(tm[i])}" aria-label="${esc(ptYmLabel(m))} : ${fmoney(tm[i])}"><i style="--h:${tm[i] ? Math.max(5, Math.round(100 * tm[i] / mx)) : 0}%"></i>${PXM[i]}</button>`).join('')}</div>
-    <div class="row"><label>Employé<select id="prWho">${eqSel(oW, PR.who)}</select></label><label>Prime<select id="prTy">${eqSel(oT, PR.type)}</select></label><label>État<select id="prEt">${eqSel(oE, PR.etat)}</select></label></div>
-    <div class="row">${canAdd ? `<button class="pri" data-pr="add" id="prAdd"${actifs ? '' : ' disabled'}>+ Prime de paie</button>` : ''}${mot ? '<button class="pri" data-px="newmot">+ Prime de motivation</button>' : ''}${src ? `<button data-px="copie">Reprendre les primes de ${esc(pxMoisDe(src.ym))} (${src.rows.length})</button>` : ''}<button data-pr="types">Gérer les types de primes…</button>${filtre ? '<button data-px="raz">Effacer les filtres</button>' : ''}</div>
-    ${canAdd && !actifs ? '<p class="mut" style="margin-top:.4rem"><small>Aucun type de prime actif : créez-en un, ou réactivez-en un, avec « Gérer les types de primes ».</small></p>' : ''}</div>`;
-  if(!an) h += `<div class="pxti">${tuile('all', fmoney(tot), (tmo && PR.type === 'all' ? `Total du mois, dont ${fnum(tmo)} DA de motivation` : 'Total du mois') + (!prev ? '' : dif ? ` · ${dif > 0 ? '+' : '−'}${fnum(Math.abs(dif))} DA par rapport à ${esc(pxMoisDe(pm))}` : ` · comme en ${esc(pxMoisDe(pm))}`))}
+    <details class="pxfil"${PR.mode !== 'pers' || an || filtre || PR.fil ? ' open' : ''}><summary>Filtrer</summary><div class="row"><label>Employé<select id="prWho">${eqSel(oW, PR.who)}</select></label><label>Prime<select id="prTy">${eqSel(oT, PR.type)}</select></label><label>État<select id="prEt">${eqSel(oE, PR.etat)}</select></label></div></details>
+    <div class="row">${canAdd || mot ? `<button class="pri" data-px="creer">+ Ajouter une prime${mot ? ' ou une motivation' : ''}</button>` : ''}${src ? `<button data-px="copie">Reprendre les primes de ${esc(pxMoisDe(src.ym))} (${src.rows.length})</button>` : ''}<button data-pr="types">Gérer les types de primes…</button>${filtre ? '<button data-px="raz">Effacer les filtres</button>' : ''}</div>
+    </div>`;
+  if(!an) h += `<div class="pxti${PR.mode === 'pers' ? ' pers' : ''}">${tuile('all', fmoney(tot), (tmo && PR.type === 'all' ? `Total du mois, dont ${fnum(tmo)} DA de motivation` : 'Total du mois') + (!prev ? '' : dif ? ` · ${dif > 0 ? '+' : '−'}${fnum(Math.abs(dif))} DA par rapport à ${esc(pxMoisDe(pm))}` : ` · comme en ${esc(pxMoisDe(pm))}`))}
     ${tuile('verif', nf ? abs.length : '—', !nf ? 'Pas encore de fiche de paie ce mois' : abs.length ? plural(abs.length, 'prime hors fiche de paie', 'primes hors fiche de paie') : 'Tout est sur les fiches déjà faites', !abs.length && PR.etat !== 'verif')}
     ${mot ? tuile('payer', ap.length ? fmoney(pxSum(ap)) : 0, ap.length ? `${ap.length} ${plural(ap.length, 'motivation', 'motivations')} à payer, tous les mois` : 'motivation à payer', !ap.length && PR.etat !== 'payer') : tuile('sans', `${D.mem.length - sans} / ${D.mem.length}`, sans ? `employés primés, ${sans} sans prime` : 'employés primés', !sans && PR.etat !== 'sans')}
     ${tuile('npub', npub.length, plural(npub.length, 'prime non publiée', 'primes non publiées'), !npub.length && PR.etat !== 'npub')}</div>`;
   const pubOk = a => a.actif && (a.s === 'm' || canPub), vp = D.L.filter(a => pubOk(a) && !a.publiee), vd = D.L.filter(a => pubOk(a) && a.publiee), vf = canMod ? D.L.filter(a => D.abs.has(a.k)) : [], ve = D.L.filter(a => a.statut === 'a_payer'), t = an ? `Année ${y}` : PR.etat === 'payer' ? 'Motivation à payer' : ptYmLabel(PR.ym);
-  h += `<div class="card"><div class="pxhd"><h2>${esc(t)}</h2><div class="pxsg" role="group" aria-label="Présentation">${[['tableau', 'Tableau'], ['cartes', 'Cartes'], ['an', 'Année']].map(([k, l]) => {const on = k === 'an' ? an : !an && PR.mode === k; return `<button data-px="vue" data-v="${k}" class="${on ? 'on' : ''}" aria-pressed="${on}">${l}</button>`}).join('')}</div></div>`;
+  h += `<div class="card"><div class="pxhd"><h2>${esc(t)}</h2><div class="pxsg" role="group" aria-label="Présentation">${[['pers', 'Par employé'], ['tableau', 'Tableau'], ['an', 'Année']].map(([k, l]) => {const on = k === 'an' ? an : !an && PR.mode === k; return `<button data-px="vue" data-v="${k}" class="${on ? 'on' : ''}" aria-pressed="${on}">${l}</button>`}).join('')}</div></div>`;
   if(an) h += pxAnnee(D.base) + '<p class="mut"><small>Touchez un montant pour ouvrir son mois. Plus la case est colorée, plus le montant est élevé.</small></p>';
   else {
     const b = [vf.length ? `<button class="pri" data-px="fiches">Mettre sur ${vf.length > 1 ? `les fiches de paie (${vf.length})` : 'la fiche de paie'}</button>` : '', ve.length ? `<button class="pri" data-px="payall">Payer ${PR.who === 'all' && ve.length > 1 ? 'tout le monde ' : ''}en espèces (${ve.length}, ${fnum(pxSum(ve))} DA)</button>` : '',
       vp.length ? `<button${vf.length || ve.length ? '' : ' class="pri"'} data-px="pubs">Publier (${vp.length})</button>` : '', vd.length ? `<button data-px="unpubs">Ne plus publier (${vd.length})</button>` : ''].join('');
-    if(b) h += `<div class="acts" style="margin-top:.6rem">${b}</div>`;
-    h += !D.gens.length ? `<p class="mut">${PR.etat === 'sans' ? 'Tout le monde a une prime ce mois-ci.' : 'Rien à afficher pour ce choix.'}</p>` : PR.mode === 'cartes' ? pxCartes(D) : pxTable(D);
+    if(b && PR.mode !== 'pers') h += `<div class="acts" style="margin-top:.6rem">${b}</div>`;
+    h += !D.gens.length ? `<p class="mut">${PR.etat === 'sans' ? 'Tout le monde a une prime ce mois-ci.' : 'Rien à afficher pour ce choix.'}</p>` : PR.mode === 'pers' ? pxPers(D) : pxTable(D);
     h += `<div class="pxlg"><span><span class="pxd on"></span>Publiée (visible par l’employé)</span><span><span class="pxd"></span>Non publiée</span>${D.L.some(a => a.recurrent) ? '<span>↻ Chaque mois</span>' : ''}</div>
       <p class="mut" style="margin:.2rem 0 0"><small>Touchez un montant pour le mettre sur la fiche de paie, le payer, le corriger, le publier ou le supprimer.${canAdd && PR.mode === 'tableau' && actifs ? ' Case vide : tapez un montant puis Entrée, la case du dessous s’ouvre. Titre d’une colonne : donner cette prime à plusieurs personnes.' : ''}</small></p>`;
-    if(!eqIs(PR.who)) h += `<h3 style="margin:1rem 0 0">${esc(pxNom(PR.who))} en ${y}</h3>` + pxAnnee(D.base);
+    if(!eqIs(PR.who) && PR.mode !== 'pers') h += `<h3 style="margin:1rem 0 0">${esc(pxNom(PR.who))} en ${y}</h3>` + pxAnnee(D.base);
   }
   PR.dessin = true; box.innerHTML = h + '</div>'; PR.dessin = false;   // enlever la case en cours de saisie ne doit pas la fermer
   const w = box.querySelector('.pxw'); if(w) w.scrollLeft = sx;
+  const fil = box.querySelector('.pxfil'); fil.ontoggle = () => {PR.fil = fil.open && PR.mode === 'pers' && PR.vue !== 'an'};
   $('#prWho').onchange = e => {PR.who = e.target.value; drawPrimes()};
   $('#prTy').onchange = e => {PR.type = e.target.value; drawPrimes()};
   $('#prEt').onchange = e => {PR.etat = e.target.value; if(PR.etat !== 'all' && PR.vue === 'an' && !['pub', 'npub', 'ann'].includes(PR.etat)) PR.vue = 'mois'; drawPrimes()};
@@ -8250,27 +8302,42 @@ async function pxAction(a, d, b){
   if(a === 'mois'){PR.vue = 'mois'; return pxMois(d.m)}
   if(a === 'an-1' || a === 'an+1') return pxMois(pxPlus(PR.ym, a === 'an-1' ? -12 : 12));
   if(a === 'auj'){PR.vue = 'mois'; return pxMois(todayDZ().slice(0, 7))}
-  if(a === 'vue'){if(d.v === 'an'){PR.vue = 'an'; if(['sans', 'verif', 'payer'].includes(PR.etat)) PR.etat = 'all'} else {PR.vue = 'mois'; PR.mode = d.v} PR.ed = null; return drawPrimes()}
+  if(a === 'vue'){if(d.v === 'an'){PR.vue = 'an'; if(['sans', 'verif', 'payer'].includes(PR.etat)) PR.etat = 'all'} else {PR.vue = 'mois'; PR.mode = d.v; try{localStorage.setItem('dc_primes_vue', d.v)}catch(e){}} PR.ed = null; return drawPrimes()}
   if(a === 'etat'){PR.etat = PR.etat === d.e ? 'all' : d.e; PR.ed = null; return drawPrimes()}
   if(a === 'raz'){PR.who = PR.type = PR.etat = 'all'; return drawPrimes()}
   if(a === 'tri'){PR.tri = PR.tri === 'total' ? 'nom' : 'total'; return drawPrimes()}
-  if(a === 'who'){PR.who = d.u; return drawPrimes()}
+  if(a === 'who'){if(PR.vue === 'an') PR.who = d.u; else {PR.sel = d.u; PR.det = true; PR.mode = 'pers'} return drawPrimes()}
+  if(a === 'pers' || a === 'retour'){
+    if(a === 'pers') PR.sel = d.u; PR.det = a === 'pers'; drawPrimes();
+    const z = a === 'retour' || innerWidth <= 760 ? $('.pxp') : [...document.querySelectorAll('.pxl button')].find(x => x.dataset.u === d.u);
+    if(z){if(innerWidth <= 760) z.scrollIntoView({block:'start'}); else z.focus()} return}
+  if(a.startsWith('pers')){
+    const D = pxData(), u = PR.sel, l = D.L.filter(x => x.user_id === u), du = D.base.filter(x => x.user_id === u && x.statut === 'a_payer' && x.mois_debut.slice(0, 7) <= PR.ym);
+    if(a === 'persfiche') return pxVersFiche(l.filter(x => x.s === 'p' && x.actif && (!pxFiche(u) || D.abs.has(x.k))));
+    if(a === 'perspayer') return motPayerTous(du);
+    if(a === 'persmot') return pxVersFiche(du);
+    if(a === 'perspub') return pxPublier(l, true);
+  }
   if(a === 'new') return pxSaisir(d.u, d.t, '');
   if(a === 'cell') return pxCase(d.k.split(' '));
-  if(a === 'newmot'){MOT.who = PR.who; return primeMotivEdit()}
+  if(a === 'creer') return pxCreer({ids:PR.who === 'all' ? [] : pxData().mem});
   if(a === 'payall') return motPayerTous(pxData().L.filter(x => x.statut === 'a_payer'));
   if(a === 'fiches'){const D = pxData(); return pxVersFiche(D.L.filter(x => D.abs.has(x.k)))}
-  if(a === 'plus') return primeEdit({ids:[d.u]});
-  if(a === 'col'){const t = Number(d.t), D = pxData(); return primeEdit({type:t, ids:PR.who === 'all' ? [] : D.mem.filter(u => !D.all.some(x => x.user_id === u && x.s === 'p' && x.type_id === t))})}
+  if(a === 'plus') return pxCreer({ids:[d.u]});
+  if(a === 'col'){const t = Number(d.t), D = pxData(); return pxCreer({quoi:'p', type:t, ids:PR.who === 'all' ? [] : D.mem.filter(u => !D.all.some(x => x.user_id === u && x.s === 'p' && x.type_id === t))})}
   if(a === 'copie') return pxReprendre();
   if(a === 'pubs' || a === 'unpubs'){
-    const on = a === 'pubs', l = pxData().L.filter(x => x.actif && x.publiee !== on && (x.s === 'm' || can('paie', 'valider'))), n = l.length; if(!n) return;
-    if(!confirm(on ? `Publier ${n} ${plural(n, 'prime', 'primes')} ? Chaque employé verra la sienne.` : `Retirer ${n} ${plural(n, 'prime', 'primes')} de la vue des employés ?`)) return;
-    const ip = l.filter(x => x.s === 'p').map(x => x.id), im = l.filter(x => x.s === 'm').map(x => x.id);
-    const d1 = ip.length ? await paRpc('primes_attributions_publier', {p_ids:ip, p_publier:on}) : {ok:true}, d2 = im.length ? await motRpc('motiv_primes_publier', {p_ids:im, p_publier:on}) : {ok:true};
-    if(d1 && d1.ok && d2 && d2.ok) toast(on ? 'Primes publiées.' : 'Primes retirées de la vue des employés.');
-    return loadPrimes();
+    return pxPublier(pxData().L, a === 'pubs');
   }
+}
+async function pxPublier(L, on){
+  const l = L.filter(x => x.actif && x.publiee !== on && (x.s === 'm' || can('paie', 'valider'))), n = l.length; if(!n) return;
+  const seul = new Set(l.map(x => x.user_id)).size === 1 ? pxNom(l[0].user_id) : '';
+  if(!confirm(on ? `Publier ${n} ${plural(n, 'prime', 'primes')} ? ${seul ? seul + ' les verra dans son espace.' : 'Chaque employé verra la sienne.'}` : `Retirer ${n} ${plural(n, 'prime', 'primes')} de la vue des employés ?`)) return;
+  const ip = l.filter(x => x.s === 'p').map(x => x.id), im = l.filter(x => x.s === 'm').map(x => x.id);
+  const d1 = ip.length ? await paRpc('primes_attributions_publier', {p_ids:ip, p_publier:on}) : {ok:true}, d2 = im.length ? await motRpc('motiv_primes_publier', {p_ids:im, p_publier:on}) : {ok:true};
+  if(d1 && d1.ok && d2 && d2.ok) toast(on ? 'Primes publiées.' : 'Primes retirées de la vue des employés.');
+  return loadPrimes();
 }
 // Saisie directe dans une case vide
 function pxSaisir(u, t, val){
@@ -8327,7 +8394,7 @@ async function pxCase(ks){
     check:v => l.some((a, i) => ('m' + i) in v && !(v['m' + i] > 0)) ? 'Le montant doit être plus grand que 0.' : ''});
   if(suite){
     const {a, x} = suite, mp = x.s === 'm' ? MOT.primes.find(z => z.id === x.id) : null;
-    if(a === 'encore') return primeEdit({ids:[x.user_id], type:x.type_id});
+    if(a === 'encore') return pxCreer({quoi:'p', ids:[x.user_id], type:x.type_id});
     if(a === 'fiche' || a === 'horsfiche') return pxVersFiche([x], a === 'horsfiche');
     if(a === 'annpay'){
       if(confirm(`Annuler le paiement de « ${x.titre} » (${fmoney(x.montant)}) à ${pxNom(x.user_id)} ?\nSa sortie de caisse sera supprimée : l’argent revient dans la caisse. La prime redevient « À payer ».`)) await motRpc('motiv_prime_annuler_paiement', {p_id:x.id}, 'Paiement annulé : la prime est de nouveau à payer.');
@@ -8425,7 +8492,6 @@ async function primesAction(a, id){
       if(tab !== 'param' || ++n > 40) return clearInterval(w);
       if($('#ptyList') && $('#prm .card') && $('#salList')){clearInterval(w); setTimeout(() => {const f = $('#prmprimes'); if(f) f.scrollIntoView({block:'start'})}, 200)}
     }, 150); return}
-  if(a === 'add') return primeEdit();
   const x = PR.attrs.find(z => String(z.id) === String(id)); if(!x) return loadPrimes();
   if(a === 'edit') return primeModifier(x);
   if(a === 'pub' || a === 'unpub'){
@@ -8444,25 +8510,136 @@ const primeChamps = (typ, x, ty) => [
     {k:'mois_fin', label:'Dernier mois (si récurrente avec une fin prévue)', type:'month', value:x && x.recurrent && x.mois_fin ? x.mois_fin.slice(0, 7) : '', hint:'Laissez vide : prime ponctuelle → un seul mois ; récurrente → sans fin pour l’instant.'},
     {k:'note', label:'Note (optionnel, non visible par l’employé)', max:200, value:x ? x.note || '' : ''}];
 const primeMoisOk = v => v.recurrent && v.mois_fin && v.mois_fin < v.mois_debut ? 'Le dernier mois doit être après le mois de début.' : '';
-async function primeEdit(o){   // o = {ids, type} : personnes et type déjà choisis
-  o = o || {};
-  if(!o.type && PR.type.startsWith('t:')) o.type = Number(PR.type.slice(2));
-  const mem = eqTri(PR.members), typ = PR.types.filter(t => t.actif).map(t => [t.id, t.nom]);
-  const v = await askForm({title:'Attribuer une prime', ok:'Attribuer', fields:[
-    ...whoFields(mem, o.ids || (PR.who === 'all' ? [] : mem.filter(m => eqHas(PR.who, m.id)).map(m => m.id))),
-    {k:'_p', type:'sep', label:'La prime'}, ...primeChamps(typ, null, o.type),
-    ...(can('paie', 'valider') ? [{k:'pub', type:'check', label:'Publier tout de suite (visible dans « Ma paie »)', value:false}] : [])],
-    init:box => whoInit(box, mem, 'Attribuer'),
-    check:v => whoIds(mem, v).length ? primeMoisOk(v) : 'Choisissez au moins une personne.'});
+/* Une seule fenêtre pour créer une prime de paie ou une motivation (étape 70). o = {quoi, ids, type} : ce qui est déjà choisi */
+async function pxCreer(o){
+  o = {...(o || {})};
+  const okP = can('paie', 'ajouter'), okM = motivOn(), mem = eqTri(PR.members), cur = todayDZ().slice(0, 7), norm = t => cleanName(String(t || '')).toLowerCase();
+  if(!okP && !okM) return;
+  let q = o.quoi || (okP ? 'p' : 'm'), typ = o.type || null, obj = false;
+  if(q === 'p' && !typ && PR.type.startsWith('t:') && PR.types.some(t => t.actif && 't:' + t.id === PR.type)) typ = Number(PR.type.slice(2));
+  const types = PR.types.filter(t => t.actif).sort((a, b) => a.nom.localeCompare(b.nom, 'fr', {sensitivity:'base'})), neuf = okP && can('paie', 'modifier');
+  const titres = [...new Map([...MOT.primes].filter(m => m.statut !== 'annulee').sort((a, b) => b.id - a.id).map(m => [norm(m.titre), m.titre])).values()].slice(0, 8);
+  const v = await askForm({title:'Ajouter une prime', ok:'Ajouter', fields:[
+    {k:'_q', type:'html', html:`<div class="pxq" role="group" aria-label="Que voulez-vous créer ?">${[okP ? ['p', 'Prime de paie', 'Avec le salaire'] : 0, okM ? ['m', 'Motivation', 'En espèces'] : 0, okM ? ['o', 'Objectif de vente', 'Par boîte vendue'] : 0].filter(Boolean).map(([k, t, h]) => `<button type="button" data-q="${k}"><b>${t}</b><small>${h}</small></button>`).join('')}</div>`},
+    {k:'_m', type:'sep', label:'Pour quelle raison ?'}, {k:'_mo', type:'html', html:'<div class="pxch" id="crMo" role="group" aria-label="Raison"></div>'},
+    {k:'titre', label:'Nom', max:80, list:titres}, {k:'cot', type:'check', label:'Cotisable (la CNAS est retenue dessus)', value:true}, {k:'imp', type:'check', label:'Imposable (elle compte pour l’IRG)', value:true},
+    {k:'_c', type:'sep', label:'Combien ?'}, {k:'montant', label:'Montant par personne (DA)', type:'number', req:true}, {k:'_mm', type:'html', html:'<div class="pxch" id="crMm" role="group" aria-label="Montants déjà utilisés"></div>'},
+    ...whoFields(mem, o.ids || []),
+    {k:'pub', type:'check', label:'Montrer tout de suite à l’employé', value:false},
+    {k:'mois', label:'Mois', type:'month', value:PR.ym}, {k:'rec', type:'check', label:'Se répète chaque mois', value:false},
+    {k:'fin', label:'Dernier mois (vide : sans fin)', type:'month'}, {k:'note', label:'Note pour vous (l’employé ne la voit pas)', max:200}],
+    init:box => {
+      const g = k => box.querySelector('#hf_' + k), bl = k => g(k).closest('label'), d = document.createElement('details'), mo = box.querySelector('#crMo'), mm = box.querySelector('#crMm'), nx = document.createElement('p');
+      d.innerHTML = '<summary>Autre mois, répétition, note</summary>'; ['mois', 'rec', 'fin', 'note'].forEach(k => d.append(bl(k))); bl('pub').after(d); bl('pub').style.setProperty('margin-top', '1rem', 'important'); nx.className = 'mut'; box.querySelector('#hf__q').after(nx);
+      const pastille = (z, l, on, clic) => {z.innerHTML = l.map(([k, t]) => `<button type="button" data-c="${esc(k)}" class="${on(k) ? 'on' : ''}" aria-pressed="${on(k)}">${esc(t)}</button>`).join(''); z.querySelectorAll('button').forEach(b => b.onclick = () => clic(b.dataset.c))};
+      const montants = () => {
+        const l = PR.tout.filter(a => a.actif && (q === 'p' ? a.s === 'p' && a.type_id === typ : a.s === 'm' && g('titre').value && norm(a.titre) === norm(g('titre').value))).sort((a, b) => b.mois_debut.localeCompare(a.mois_debut) || b.id - a.id);
+        pastille(mm, [...new Set(l.map(a => Number(a.montant)))].slice(0, 5).map(n => [String(n), fnum(n) + ' DA']), k => g('montant').value !== '' && Number(g('montant').value) === Number(k), k => {g('montant').value = k; montants()}); mm.hidden = !mm.children.length};
+      const voir = () => {
+        box.querySelectorAll('[data-q]').forEach(b => {const on = b.dataset.q === q; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on)});
+        const nv = q === 'p' && typ === 'neuf';
+        if(q === 'p') pastille(mo, [...types.map(t => [String(t.id), t.nom]), ...(neuf ? [['neuf', '+ Autre raison']] : [])], k => String(typ) === k, k => {typ = k === 'neuf' ? k : Number(k); voir(); g(k === 'neuf' ? 'titre' : 'montant').focus()});
+        else pastille(mo, titres.map(t => [t, t]), k => norm(g('titre').value) === norm(k), k => {g('titre').value = k; voir(); g('montant').focus()});
+        mo.hidden = !mo.children.length; bl('titre').hidden = q === 'p' && !nv; bl('titre').firstChild.textContent = q === 'p' ? 'Nom de la prime' : titres.length ? 'Ou un autre nom' : 'Nom, par exemple « Labo X, décembre »';
+        ['cot', 'imp'].forEach(k => bl(k).style.setProperty('display', nv ? 'flex' : 'none', 'important'));
+        ['mois', 'fin'].forEach(k => bl(k).hidden = q !== 'p' || k === 'fin' && !g('rec').checked); bl('rec').style.setProperty('display', q === 'p' ? 'flex' : 'none', 'important'); d.querySelector('summary').textContent = q === 'p' ? 'Autre mois, répétition, note' : 'Ajouter une note';
+        nx.textContent = q === 'm' && PR.ym !== cur ? `Une motivation compte pour le mois où vous la créez : ${pxMoisDe(cur)}.` : q === 'm' ? 'Payée par la caisse. Vous pourrez aussi la mettre sur la fiche de paie.' : q === 'p' && g('mois').value ? `Pour ${pxMoisDe(g('mois').value)}.` : ''; montants();
+      };
+      box.querySelectorAll('[data-q]').forEach(b => b.onclick = () => {if(b.dataset.q === 'o'){obj = true; return $('#hovX').click()} if(q !== b.dataset.q) g('titre').value = ''; q = b.dataset.q; voir()});
+      g('titre').addEventListener('input', () => {if(q === 'm'){mo.querySelectorAll('button').forEach(b => {const on = norm(b.dataset.c) === norm(g('titre').value); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on)})} montants()});
+      g('montant').addEventListener('input', montants); ['rec', 'mois'].forEach(k => g(k).addEventListener('change', voir));
+      whoInit(box, mem, 'Ajouter'); voir();
+    },
+    check:v => q === 'p' && !typ ? 'Choisissez la raison de la prime.' : (q === 'm' || typ === 'neuf') && !v.titre ? 'Donnez un nom à cette prime.' : !(v.montant > 0) ? 'Le montant doit être plus grand que 0.' : !whoIds(mem, v).length ? 'Choisissez au moins une personne.'
+      : q === 'p' && !v.mois ? 'Choisissez le mois.' : q === 'p' && v.rec && v.fin && v.fin < v.mois ? 'Le dernier mois doit être après le premier.' : ''});
+  if(obj){PR.sec = 'obj'; MOT.view = 'list'; drawPrimes(); return objectifEdit(null)}
   if(!v) return;
-  const d = await paRpc('primes_attributions_creer_lot', {p_users:whoIds(mem, v), p_type_id:Number(v.type_id), p_montant:Number(v.montant), p_recurrent:!!v.recurrent,
-    p_mois_debut:pYm(v.mois_debut), p_mois_fin:v.recurrent && v.mois_fin ? pYm(v.mois_fin) : null, p_note:v.note || null, p_publier:!!v.pub});
-  if(!d || !d.ok) return;   // paRpc a déjà affiché le message d'erreur
-  toast((d.n > 1 ? `Prime attribuée à ${d.n} personnes.` : 'Prime attribuée.')
-    + (d.fiches_publiees ? ` ${d.fiches_publiees} ${plural(d.fiches_publiees, 'personne a', 'personnes ont')} déjà une fiche publiée pour cette période : elle ne change pas.` : '')
-    + (d.brouillons ? ` ${d.brouillons} ${plural(d.brouillons, 'brouillon existe', 'brouillons existent')} déjà : ajoutez-y la prime depuis la fiche.` : ''));
-  if(PR.vue === 'mois' && !v.recurrent) PR.ym = v.mois_debut;   // on montre le mois de la prime ajoutée
+  const ids = whoIds(mem, v), n = ids.length, qui = n > 1 ? `${n} personnes` : pxNom(ids[0]); let d;
+  if(q === 'm'){
+    d = await motRpc('motiv_primes_creer_lot', {p_users:ids, p_montant:Number(v.montant), p_titre:v.titre, p_note:v.note || null, p_publier:!!v.pub}, `Motivation ajoutée pour ${qui}.`);
+    if(d && d.ok) PR.ym = cur;
+  }else{
+    if(typ === 'neuf'){   // même nom déjà connu : on le reprend, et on le réactive s'il était archivé
+      const x = PR.types.find(t => norm(t.nom) === norm(v.titre));
+      if(x && x.actif) typ = x.id;
+      else {const t = await paRpc('primes_types_save', {p_id:x ? x.id : null, p_nom:x ? x.nom : v.titre, p_cotisable:!!v.cot, p_imposable:!!v.imp, p_actif:true}); if(!t || !t.ok) return; typ = t.id}
+    }
+    d = await paRpc('primes_attributions_creer_lot', {p_users:ids, p_type_id:Number(typ), p_montant:Number(v.montant), p_recurrent:!!v.rec, p_mois_debut:pYm(v.mois), p_mois_fin:v.rec && v.fin ? pYm(v.fin) : null, p_note:v.note || null, p_publier:!!v.pub && can('paie', 'valider')});
+    if(d && d.ok){const k = d.fiches_publiees + d.brouillons; toast(`Prime ajoutée pour ${qui}.` + (k ? ` ${k} ${plural(k, 'fiche de paie existe', 'fiches de paie existent')} déjà : pensez à y mettre la prime.` : '')); PR.ym = v.mois}
+  }
+  if(!d || !d.ok) return loadPrimes();
+  if(PR.vue === 'an') PR.vue = 'mois';
+  if(!ids.some(u => eqHas(PR.who, u))) PR.who = 'all'; PR.type = PR.etat = 'all';   // ce qu'on vient de créer doit être visible
+  if(!ids.includes(PR.sel)){PR.sel = ids[0]; if(n === 1 && innerWidth > 760) PR.det = true}
   loadPrimes();
+}
+/* Terminer le mois (étape 70) : quatre étapes, avec une seule action à la fois. Les filtres du tableau de bord ne comptent pas ici. */
+function finData(){
+  const abs = pxAbsentes(), ym = PR.ym, all = PR.tout.filter(a => a.actif && pxIn(a, ym)), hors = all.filter(a => a.s === 'p' && (!pxFiche(a.user_id) || abs.has(a.k)) && PR.members.some(m => m.id === a.user_id));
+  const due = PR.tout.filter(a => a.statut === 'a_payer' && a.mois_debut.slice(0, 7) <= ym), F = PR.fic.ym === ym ? PR.fic.rows : [], br = F.filter(f => f.statut !== 'publiee'), np = all.filter(a => !a.publiee && (a.s === 'm' || can('paie', 'valider')));
+  let vu = ''; try{vu = localStorage.getItem('dc_primes_vu') || ''}catch(e){}
+  const S = [{t:'Vérifier les primes', e:all.length ? `${all.length} ${plural(all.length, 'prime', 'primes')}, ${fnum(pxSum(all))} DA` : 'Aucune prime', ok:!!all.length && (PR.vuOk === ym || vu.split(' ').includes(ym))},
+    {t:'Mettre sur les fiches', e:hors.length ? `${hors.length} à mettre` : 'Rien à mettre', ok:!hors.length},
+    ...(motivOn() ? [{t:'Payer en espèces', e:due.length ? `${fnum(pxSum(due))} DA à payer` : 'Rien à payer', ok:!due.length}] : []),
+    {t:'Publier', e:br.length ? `${br.length} ${plural(br.length, 'fiche en brouillon', 'fiches en brouillon')}` : np.length ? `${np.length} ${plural(np.length, 'prime cachée', 'primes cachées')}` : F.length ? 'Tout est publié' : 'Pas de fiche de paie', ok:!br.length && !np.length && !!F.length}].map((x, i) => ({...x, k:motivOn() ? i : [0, 1, 3][i]}));
+  return {all, hors, due, br, np, F, S, abs};
+}
+function drawFin(){
+  const box = $('#prBox'), ym = PR.ym, cur = todayDZ().slice(0, 7), D = finData(), lab = ptYmLabel(ym), S = D.S;
+  if(PR.act && PR.etp !== null && (S[PR.etp] || {}).ok) PR.etp = null; PR.act = false;
+  const fini = S.every(x => x.ok), i = PR.etp !== null && S[PR.etp] ? PR.etp : Math.max(0, S.findIndex(x => !x.ok)), voirFin = fini && PR.etp === null, st = S[i], der = i === S.length - 1;
+  const qui = l => [...new Set(l.map(a => a.user_id))].sort((a, b) => pxNom(a).localeCompare(pxNom(b), 'fr', {sensitivity:'base'})).map(u => [u, l.filter(a => a.user_id === u)]);
+  const rang = (u, t, m, w) => `<div class="pxn"><span><b>${esc(pxNom(u))}</b><span class="pxs${w ? ' w' : ''}">${t}</span></span><span class="num">${m}</span></div>`;
+  const noms = l => l.map(a => esc(a.nom_type) + (a.s === 'm' && a.mois_debut.slice(0, 7) !== ym ? ` (${esc(pxMoisDe(a.mois_debut.slice(0, 7)))})` : '')).join(', ');
+  const suite = `<button data-fin="suite">${der ? 'Revenir au début' : 'Étape suivante'}</button>`;
+  let h = '';
+  if(st.k === 0){
+    const src = can('paie', 'ajouter') ? pxSource() : null, sans = PR.members.filter(m => !D.all.some(a => a.user_id === m.id));
+    h = `<h2>Les primes sont-elles justes ?</h2><p class="mut">Regardez les montants. Pour en corriger un, ouvrez le tableau de bord.</p>${qui(D.all).map(([u, l]) => rang(u, noms(l), fnum(pxSum(l)))).join('') || '<p>Aucune prime pour ce mois.</p>'}
+      ${sans.length && D.all.length ? `<p class="mut"><small>Sans prime ce mois-ci : ${sans.map(m => esc(m.full_name || '(sans nom)')).join(', ')}.</small></p>` : ''}
+      <div class="acts" style="margin-top:1rem">${D.all.length ? '<button class="pri" data-fin="vu">Tout est juste, continuer</button>' : ''}${can('paie', 'ajouter') || motivOn() ? '<button data-fin="creer">+ Ajouter</button>' : ''}${src ? `<button data-fin="copie">Reprendre les primes de ${esc(pxMoisDe(src.ym))} (${src.rows.length})</button>` : ''}</div>`;
+  }else if(st.k === 1){
+    h = D.hors.length ? `<h2>${D.hors.length} ${plural(D.hors.length, 'prime n’est pas sur une fiche de paie', 'primes ne sont pas sur une fiche de paie')}</h2><p class="mut">Vous verrez le net avant et après, puis vous confirmerez. Une fiche déjà publiée sera dépubliée le temps du changement.</p>
+      ${qui(D.hors).map(([u, l]) => {const f = pxFiche(u); return rang(u, `${noms(l)}. ${!f ? 'Fiche à créer' : f.statut === 'publiee' ? 'Fiche déjà publiée' : 'Fiche en brouillon'}`, fnum(pxSum(l)))}).join('')}
+      <div class="acts" style="margin-top:1rem"><button class="pri" data-fin="fiches">Mettre sur les fiches de paie (${fnum(pxSum(D.hors))} DA)</button>${suite}</div>` : `<h2>Toutes les primes sont sur les fiches de paie</h2><div class="acts">${suite}</div>`;
+  }else if(st.k === 2){
+    h = D.due.length ? `<h2>${fmoney(pxSum(D.due))} à payer en espèces</h2><p class="mut">Chaque paiement est aussi noté dans la caisse. Vous pourrez décocher une personne.</p>${qui(D.due).map(([u, l]) => rang(u, noms(l), fnum(pxSum(l)))).join('')}
+      <div class="acts" style="margin-top:1rem"><button class="pri" data-fin="payer">Payer en espèces</button><button data-fin="mot">Plutôt sur les fiches de paie</button>${suite}</div>` : `<h2>Aucune motivation à payer</h2><div class="acts">${suite}</div>`;
+  }else{
+    const val = can('paie', 'valider');
+    h = `<h2>${!D.F.length ? 'Pas encore de fiche de paie pour ce mois' : D.br.length ? `${D.br.length} ${plural(D.br.length, 'fiche de paie à publier', 'fiches de paie à publier')}` : D.np.length ? 'Les fiches de paie sont publiées' : 'Tout est publié'}</h2>
+      ${D.br.length ? '<p class="mut">Une fiche publiée est visible par l’employé dans « Ma paie ».</p>' : !D.F.length ? '<p class="mut">Les fiches se créent dans Paie.</p>' : ''}
+      ${D.br.map(f => {const n = D.hors.filter(a => a.user_id === f.user_id).length; return rang(f.user_id, n ? `Attention : ${n} ${plural(n, 'prime n’est pas encore dessus', 'primes ne sont pas encore dessus')}` : 'En brouillon', f.net === null || f.net === undefined ? '' : 'Net ' + fmoney(f.net), n)}).join('')}
+      ${D.np.length ? `<p>${D.np.length} ${plural(D.np.length, 'prime est encore cachée', 'primes sont encore cachées')} à l’employé dans son espace.</p>` : ''}
+      <div class="acts" style="margin-top:1rem">${val && D.br.length ? `<button class="pri" data-fin="pub">Publier ${D.br.length > 1 ? `les ${D.br.length} fiches` : 'la fiche'}</button>` : ''}${D.np.length ? `<button${D.br.length ? '' : ' class="pri"'} data-fin="np">Montrer ${D.np.length > 1 ? `les ${D.np.length} primes` : 'la prime'}</button>` : ''}${!D.F.length || D.br.length ? '<button data-fin="paie">Ouvrir Paie</button>' : ''}${suite}</div>`;
+  }
+  if(voirFin) h = `<h2 class="t-ok">${esc(lab)} est terminé</h2><p>${D.all.length} ${plural(D.all.length, 'prime', 'primes')}, <b class="num">${fmoney(pxSum(D.all))}</b>. Tout est payé ou sur une fiche publiée.</p><div class="acts"><button class="pri" data-fin="bord">Voir le tableau de bord</button></div>`;
+  box.innerHTML = `<div class="fin"><div class="pxyr"><button data-fin="m-1" aria-label="Mois précédent">‹</button><b>${esc(lab)}</b><button data-fin="m+1" aria-label="Mois suivant"${ym >= cur ? ' disabled' : ''}>›</button></div>
+    ${ym > cur ? `<div class="card"><p>Ce mois n’a pas encore commencé.</p><div class="acts"><button class="pri" data-fin="auj">Aller à ${esc(pxMoisDe(cur))}</button></div></div>` : `<div class="fint" style="grid-template-columns:${innerWidth > 760 ? `repeat(${S.length},minmax(0,1fr))` : ''}" role="group" aria-label="Étapes">${S.map((x, j) => `<button data-fin="e${j}" class="${j === i && !voirFin ? 'on' : ''}${x.ok ? ' ok' : ''}" aria-pressed="${j === i && !voirFin}"><i aria-hidden="true">${x.ok ? '✓' : j + 1}</i><span><b>${x.t}</b><small class="${x.ok ? 'k' : 'w'}">${x.e}</small></span></button>`).join('')}</div>
+    <div class="card" style="margin-top:.8rem">${h}</div>`}</div>`;
+  box.querySelectorAll('[data-fin]').forEach(b => b.onclick = () => finAction(b.dataset.fin, i, S.length));
+}
+async function finAction(a, i, n){
+  const D = finData();
+  if(/^e\d$/.test(a)){PR.etp = Number(a[1]); return drawFin()}
+  if(a === 'm-1' || a === 'm+1' || a === 'auj'){PR.etp = null; return pxMois(a === 'auj' ? todayDZ().slice(0, 7) : pxPlus(PR.ym, a === 'm-1' ? -1 : 1))}
+  if(a === 'suite'){PR.etp = (i + 1) % n; return drawFin()}
+  if(a === 'vu'){PR.vuOk = PR.ym; try{localStorage.setItem('dc_primes_vu', [...new Set([...(localStorage.getItem('dc_primes_vu') || '').split(' '), PR.ym])].filter(Boolean).slice(-24).join(' '))}catch(e){} PR.etp = null; return drawFin()}
+  if(a === 'bord'){PR.sec = 'bord'; return drawPrimes()}
+  if(a === 'paie'){PA.ym = PR.ym; tab = 'paie'; return render()}
+  if(a === 'creer') return pxCreer({});
+  if(a === 'copie') return pxReprendre();
+  PR.act = true; PR.etp = i;   // l'étape finie, on passe toute seule à la suivante
+  if(a === 'fiches') return pxVersFiche(D.hors);
+  if(a === 'payer') return motPayerTous(D.due);
+  if(a === 'mot') return pxVersFiche(D.due);
+  if(a === 'np') return pxPublier(D.np, true);
+  if(a === 'pub'){
+    const w = D.br.filter(f => D.hors.some(x => x.user_id === f.user_id)).length, k = D.br.length;
+    if(!confirm(`Publier ${k > 1 ? `les ${k} fiches` : 'la fiche'} de paie de ${pxMoisDe(PR.ym)} ? ${k > 1 ? 'Chaque employé verra la sienne' : 'L’employé la verra'}.` + (w ? `\nAttention : ${w} ${plural(w, 'fiche n’a', 'fiches n’ont')} pas encore toutes ses primes.` : ''))) return;
+    const d = await paRpc('paie_fiche_publier', {p_ids:D.br.map(f => f.id)}); if(d && d.ok) toast(k > 1 ? `${k} fiches publiées.` : 'Fiche publiée.');
+    return loadPrimes();
+  }
 }
 async function primeModifier(x){
   const typ = PR.types.filter(t => t.actif || t.id === x.type_id).map(t => [t.id, t.nom]);
