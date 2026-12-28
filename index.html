@@ -128,6 +128,7 @@ button.danger{border-color:var(--bad);color:var(--bad)}
 #fovf{max-width:430px!important;max-height:92vh;overflow:auto}
 .flist{max-height:34vh;overflow:auto;margin:.2rem 0 .6rem}
 .fgrp{font-weight:600;color:var(--mut);margin:.6rem 0 .2rem;font-size:.9rem}
+.eqb{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0}.eqb button{width:auto;flex:0 0 auto;padding:.4rem .8rem;border-radius:99px;min-height:2.5rem}
 .fopt{display:flex!important;gap:.6rem;align-items:center;padding:.55rem .7rem;border:1px solid var(--line);border-radius:8px;margin:.3rem 0!important;cursor:pointer;background:var(--bg)}
 .fopt:has(input:checked){border-color:var(--pri);outline:2px solid var(--pri)}
 .fnew{border-top:1px solid var(--line);padding-top:.5rem;margin-top:.3rem}
@@ -1515,7 +1516,8 @@ async function start(manual){
   // avec le code PIN et les droits de la personne identifiée.
   if(isPoste()&&perm['commandes/voir']) ['ajouter','modifier','supprimer','valider'].forEach(a=>perm['commandes/'+a]=1);
   if(isPoste()&&perm['messagerie/voir']) perm['messagerie/ajouter']=1;   // messages de l'équipe : le PIN décide
-  await loadCfg();   // réglages de l'administrateur (interrupteur du pointage, tolérance…)
+  EQ = {ok:false, rows:[], at:0};
+  await Promise.all([loadCfg(), eqLoad(true)]);   // réglages de l'administrateur (interrupteur du pointage, tolérance…) et équipes
   show('app');
   MS = {convs:[], members:[], active:null, msgs:[], more:false, gm:[], err:null}; msgUnread = 0; CQ = cqFresh(); DR = drFresh();
   if(can('messagerie','voir')){msgWatch(); refreshUnread()}
@@ -2761,7 +2763,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 65 (Motivation : publication)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 66 (Équipes et primes)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -3831,6 +3833,43 @@ function askForm(o){return new Promise(res => {
   $('#hovX').onclick = () => end(null);
   ov.onkeydown = e => {if(e.key === 'Escape'){e.preventDefault(); end(null)}};
 })}
+/* ---- Équipes (étape 66) : ex. « Vente », « Sécurité ». Proposées à côté de « Toute l’équipe » dans les filtres,
+   et en boutons au-dessus des listes à cocher ---- */
+let EQ = {ok:false, rows:[], at:0};
+async function eqLoad(force){
+  if(!me || me.role === 'partenaire' || (!force && Date.now() - EQ.at < 20000)) return;
+  const {data, error} = await db.rpc('equipes_liste');
+  EQ = {ok:!error && Array.isArray(data), rows:!error && Array.isArray(data) ? data : [], at:Date.now()};   // étape 66 pas encore lancée : rien ne s'affiche
+}
+const eqRow = v => EQ.rows.find(e => 'eq:' + e.id === String(v)) || null;
+const eqFor = ids => {const s = new Set(ids); return EQ.rows.filter(e => e.membres.some(u => s.has(u)))};   // équipes utiles dans cette liste
+const eqOpts = ids => eqFor(ids).map(e => ['eq:' + e.id, 'Équipe : ' + e.nom]);
+const eqIs = v => v === 'all' || String(v).startsWith('eq:');
+const eqHas = (v, uid) => v === 'all' || (eqRow(v) ? eqRow(v).membres.includes(uid) : v === uid);
+const eqName = v => eqRow(v) ? 'Équipe : ' + eqRow(v).nom : 'Toute l’équipe';
+const eqSel = (opts, v) => opts.map(([k, l]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('');
+const eqTri = l => [...l].sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'fr', {sensitivity:'base'}));
+// boutons « Tous / Équipe / Aucun » pour une liste de cases d'askForm ; pick(ids) coche exactement ces personnes
+const eqBar = ids => `<div class="eqb" role="group" aria-label="Cocher rapidement"><button type="button" data-eqp="all">Tous</button>${eqFor(ids).map(e => `<button type="button" data-eqp="eq:${e.id}">${esc(e.nom)}</button>`).join('')}<button type="button" data-eqp="none">Aucun</button></div>`;
+function eqBarBind(root, boxOf, ids, after){
+  root.querySelectorAll('[data-eqp]').forEach(b => b.onclick = () => {
+    const v = b.dataset.eqp;
+    ids.forEach(u => {const c = boxOf(u); if(c) c.checked = v !== 'none' && eqHas(v, u)});
+    if(after) after();
+  });
+}
+// liste « Pour qui ? » : une case par personne, avec les boutons d'équipe
+function whoFields(list, coches){
+  return [{k:'_w', type:'sep', label:'Pour qui ?'}, {k:'_eq', type:'html', html:eqBar(list.map(m => m.id)) + '<small class="mut" id="whoN" aria-live="polite"></small>'},
+    ...list.map((m, i) => ({k:'w' + i, type:'check', label:m.full_name || '(sans nom)', value:(coches || []).includes(m.id)}))];
+}
+function whoInit(box, list, mot){
+  const cb = u => box.querySelector('#hf_w' + list.findIndex(m => m.id === u));
+  const cnt = () => {const n = list.filter(m => cb(m.id).checked).length; box.querySelector('#whoN').textContent = n ? `${n} ${plural(n, 'personne choisie', 'personnes choisies')}` : 'Personne n’est encore choisi.'; $('#hovOk').textContent = n > 1 ? `${mot} (${n})` : mot};
+  eqBarBind(box, cb, list.map(m => m.id), cnt);
+  list.forEach(m => cb(m.id).addEventListener('change', cnt)); cnt();
+}
+const whoIds = (list, v) => list.filter((m, i) => v['w' + i]).map(m => m.id);
 async function saveRow(table, id, vals, okMsg){
   const {data, error} = id
     ? await db.from(table).update(vals).eq('id', id).select('id')
@@ -3859,7 +3898,7 @@ async function loadAccueil(){
     P.prod = db.from('produits_a_travailler').select('*').limit(100);
     P.tac = db.from('taches').select('*').limit(300);
     P.fait = db.from('taches_faites').select('*').gte('jour', addDays(today, -90)).limit(2000);
-    P.team = db.rpc('team_members');
+    P.team = db.rpc('team_members'); await eqLoad();
     P.pres = db.rpc('presents_today');   // facultatif (étape 9)
     if(hsOn() && can('heures_supp', 'valider') && !isPoste()) P.hsp = db.from('heures_supp').select('id,user_id').eq('statut', 'en_attente').limit(500);   // facultatif (étape 10)
     if(pMine()) P.pay = db.rpc('paie_mes_fiches');   // facultatif (étape 11)
@@ -3967,11 +4006,13 @@ function drawAccueil(){
     const tacs = R.tac.data || [], fait = R.fait.data || [];
     const doneOf = t => fait.find(f => f.tache_id === t.id && f.jour === (t.repetition === 'aucune' ? t.date_debut : today));
     const todo = tacs.filter(t => dueToday(t, today)), lateAll = late;
-    const rank = t => (t.assigne_a === me.id ? 0 : !t.assigne_a ? 1 : 2);
+    const tEq = t => t.equipe_id ? eqRow('eq:' + t.equipe_id) : null, tMoi = t => t.equipe_id ? !!tEq(t) && tEq(t).membres.includes(me.id) : !t.assigne_a || t.assigne_a === me.id;
+    const tQui = t => t.equipe_id ? 'Équipe : ' + esc(tEq(t) ? tEq(t).nom : '') : !t.assigne_a ? 'Toute l’équipe' : null;
+    const rank = t => (t.assigne_a === me.id ? 0 : tMoi(t) ? 1 : 2);
     const sortT = (a, b) => (!!doneOf(a) - !!doneOf(b)) || (rank(a) - rank(b)) || (a.id - b.id);
     const taskRow = (t, isLate) => {
-      const d = doneOf(t), mine = !t.assigne_a || t.assigne_a === me.id || mod;
-      const who = !t.assigne_a ? 'Toute l’équipe' : t.assigne_a === me.id ? 'Pour vous' : 'Pour ' + esc(tname(t.assigne_a) || 'une autre personne');
+      const d = doneOf(t), mine = tMoi(t) || mod;
+      const who = tQui(t) || (t.assigne_a === me.id ? 'Pour vous' : 'Pour ' + esc(tname(t.assigne_a) || 'une autre personne'));
       const canUntick = isP || (d && (d.fait_par === me.id || mod));
       const dis = isP ? '' : (d ? (canUntick ? '' : ' disabled') : (mine ? '' : ' disabled'));
       return `<div class="card task${d ? ' done' : ''}"><input type="checkbox" data-tick="${t.id}"${d ? ' checked' : ''}${dis} aria-label="Tâche faite : ${esc(t.titre)}">
@@ -3985,7 +4026,7 @@ function drawAccueil(){
     if(isP) tHtml += '<div class="card station"><small class="mut">Cochez une tâche : votre code PIN personnel sera demandé.</small></div>';
     if(lateAll.length) tHtml += `<div class="tsub">En retard</div>` + lateAll.sort(sortT).map(t => taskRow(t, true)).join('');
     if(todo.length) tHtml += (lateAll.length ? '<div class="tsub">Aujourd’hui</div>' : '') + todo.sort(sortT).map(t => taskRow(t, false)).join('');
-    if(mod || del) tHtml += `<details style="margin:.6rem 0"><summary class="mut" style="cursor:pointer">Toutes les tâches programmées (${tacs.length})</summary>${tacs.length ? tacs.slice().sort((a, b) => a.id - b.id).map(t => `<div class="card item"><div><b>${esc(t.titre)}</b><br><small class="mut">${!t.assigne_a ? 'Toute l’équipe' : 'Pour ' + esc(tname(t.assigne_a) || 'une autre personne')} · ${REPET[t.repetition].toLowerCase()} · à partir du ${fday(t.date_debut)}</small></div><div class="acts">${mod ? btn('tac-edit', t.id, 'Modifier') : ''}${del ? btn('tac-del', t.id, 'Supprimer', 'danger') : ''}</div></div>`).join('') : none('Aucune tâche.')}</details>`;
+    if(mod || del) tHtml += `<details style="margin:.6rem 0"><summary class="mut" style="cursor:pointer">Toutes les tâches programmées (${tacs.length})</summary>${tacs.length ? tacs.slice().sort((a, b) => a.id - b.id).map(t => `<div class="card item"><div><b>${esc(t.titre)}</b><br><small class="mut">${tQui(t) || 'Pour ' + esc(tname(t.assigne_a) || 'une autre personne')} · ${REPET[t.repetition].toLowerCase()} · à partir du ${fday(t.date_debut)}</small></div><div class="acts">${mod ? btn('tac-edit', t.id, 'Modifier') : ''}${del ? btn('tac-del', t.id, 'Supprimer', 'danger') : ''}</div></div>`).join('') : none('Aucune tâche.')}</details>`;
     const tTitle = 'À faire aujourd’hui' + (todo.length ? ` <small class="mut" style="font-family:system-ui">(${nbDone}/${todo.length})</small>` : '');
     if(todo.length || lateAll.length || add) html += sec('h-tac', tTitle, 'tac-add', tHtml || none('Rien à faire pour aujourd’hui.'));
 
@@ -4085,10 +4126,10 @@ async function homeAction(a, id){
     const v = await askForm({title: x ? 'Modifier la tâche' : 'Nouvelle tâche', fields:[
       {k:'titre', label:'Tâche', value:x && x.titre, req:true, max:120},
       {k:'detail', label:'Précisions (facultatif)', value:x && x.detail, max:300},
-      {k:'assigne_a', label:'Pour qui ?', type:'select', value:x ? (x.assigne_a || '') : '', opts:[['', 'Toute l’équipe'], ...team.map(m => [m.id, m.full_name || '(sans nom)'])]},
+      {k:'assigne_a', label:'Pour qui ?', type:'select', value:x ? (x.equipe_id ? 'eq:' + x.equipe_id : x.assigne_a || '') : '', opts:[['', 'Toute l’équipe'], ...EQ.rows.map(e => ['eq:' + e.id, 'Équipe : ' + e.nom]), ...team.map(m => [m.id, m.full_name || '(sans nom)'])]},
       {k:'repetition', label:'Répétition', type:'select', value:x ? x.repetition : 'aucune', opts:Object.entries(REPET)},
       {k:'date_debut', label:'Date (ou début de la répétition)', type:'date', value:x ? x.date_debut : today, req:true, hint:'Pour « Toutes les semaines », le jour de la semaine est celui de cette date.'}]});
-    if(v){ v.assigne_a = v.assigne_a || null; done = await saveRow('taches', x && x.id, v, x ? 'Tâche modifiée.' : 'Tâche ajoutée.'); }
+    if(v){ const q = eqRow(v.assigne_a); if(EQ.ok) v.equipe_id = q ? q.id : null; v.assigne_a = q ? null : v.assigne_a || null; done = await saveRow('taches', x && x.id, v, x ? 'Tâche modifiée.' : 'Tâche ajoutée.'); }
   }else if(a === 'tac-del'){
     const x = find('tac'); if(x) done = await deleteRow('taches', id, `Supprimer la tâche « ${x.titre} » ?` + (x.repetition !== 'aucune' ? '\nElle ne sera plus proposée les jours suivants.' : ''), 'Tâche supprimée.');
   }
@@ -4345,7 +4386,9 @@ async function msgAction(a){
     const v = await askForm({title:edit ? 'Modifier le groupe' : 'Nouveau groupe', fields:[
       {k:'titre', label:'Nom du groupe', value:edit && c ? c.conv_titre : '', req:true, max:60},
       {k:'s', type:'sep', label:'Membres', hint:'Vous en faites partie automatiquement.'},
+      ...(eqFor(others.map(m => m.id)).length ? [{k:'_eq', type:'html', html:eqBar(others.map(m => m.id))}] : []),
       ...others.map(m => ({k:'u_' + m.id, type:'check', label:(m.full_name || '(sans nom)') + (ROLEL[m.role] || ''), value:edit && MS.gm.includes(m.id)}))],
+      init:box => eqBarBind(box, u => box.querySelector('#hf_u_' + u), others.map(m => m.id)),
       check:v => others.some(m => v['u_' + m.id]) ? '' : 'Choisissez au moins une autre personne.'});
     if(!v) return;
     const ids = others.filter(m => v['u_' + m.id]).map(m => m.id);
@@ -4503,7 +4546,7 @@ async function loadPointage(){
     showEc && !poste && from <= today ? db.rpc('pointage_ecarts', {p_from:from, p_to:lastDay, p_user:null}) : none,
     showEc && !poste ? db.rpc('pointage_ecarts', {p_from:today, p_to:today, p_user:null}) : none,
     showEc && !poste && dmOn() ? db.rpc('demandes_calendrier', {p_from:from, p_to:to}) : none,
-    mgr && !poste ? db.from('pointages').select('*').is('depart', null).order('arrivee').limit(500) : none]);
+    mgr && !poste ? db.from('pointages').select('*').is('depart', null).order('arrivee').limit(500) : none, eqLoad()]);
   // étape 16 : mes dernières heures supplémentaires pointées + (pour qui valide) celles qui attendent
   const dpq = !poste && dmOn() && can('demandes', 'valider') ? await db.from('demandes').select('id,user_id').eq('statut', 'en_attente').limit(200) : {data:[]};
   PT.dp = dpq.error ? [] : (dpq.data || []).filter(x => x.user_id !== me.id);
@@ -4661,7 +4704,7 @@ function drawPointage(){
     return;
   }
   const nm = ptNames(), mgr = ptMgr(), punch = can('pointage', 'ajouter'), mod = can('pointage', 'modifier'), del = can('pointage', 'supprimer'), showEc = can('horaires', 'valider');
-  const opts = []; if(mgr) opts.push(['all', 'Toute l’équipe']); if(punch) opts.push([me.id, 'Moi']);
+  const opts = []; if(mgr) opts.push(['all', 'Toute l’équipe'], ...eqOpts(PT.members.map(x => x.id))); if(punch) opts.push([me.id, 'Moi']);
   PT.members.filter(x => x.id !== me.id).forEach(x => opts.push([x.id, x.full_name || '(sans nom)']));
   let who = PT.who; if(!who || !opts.some(o => o[0] === who)) who = opts[0] ? opts[0][0] : me.id;
   PT.whoNow = who;
@@ -4697,8 +4740,8 @@ function drawPointage(){
     <div class="ptnav"><button data-pt="prev" aria-label="Mois précédent">‹</button><span class="grow">${esc(ptYmLabel(PT.ym))}</span><button data-pt="next" aria-label="Mois suivant"${isCur ? ' disabled' : ''}>›</button></div>
     ${opts.length > 1 ? `<label>Afficher<select id="ptWho">${opts.map(o => `<option value="${esc(o[0])}"${o[0] === who ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select></label>` : ''}
     ${mod ? '<div class="row"><button data-pt="add">+ Ajouter un pointage</button></div>' : ''}${showEc ? ecLegend() : ''}`;
-  if(who === 'all'){
-    const ids = [...new Set([...PT.members.map(x => x.id), ...PT.month.map(r => r.user_id), ...PT.ec.map(e => e.user_id)])];
+  if(eqIs(who)){
+    const ids = [...new Set([...PT.members.map(x => x.id), ...PT.month.map(r => r.user_id), ...PT.ec.map(e => e.user_id)])].filter(id => eqHas(who, id));
     const lines = ids.map(id => {
       const rs = PT.month.filter(r => r.user_id === id), jours = new Set(rs.map(r => r.jour)).size, tot = rs.reduce((t, r) => t + ptMin(r), 0), nb = rs.filter(r => !r.depart && (r.oublie || ptStale(r))).length;
       const st = showEc ? ecStats(PT.ec.filter(e => e.user_id === id)) : null;
@@ -4925,8 +4968,8 @@ async function hrAction(a, id, ds){
   const fields = [{k:'_p', type:'sep', label:'Programme de ' + (x.full_name || '(sans nom)'), hint:'Un créneau de nuit (par exemple 22:00 à 06:00) se termine le lendemain. Si l’équipe ne pointe pas à la pause, mettez un seul créneau par jour.'},
     {k:'depuis', label:'Valable à partir du', type:'date', req:true, value:today, hint:'L’ancien programme reste valable jusqu’à la veille : le passé ne change pas.'},
     {k:'week', type:'week', value:init}];
-  if(others.length){fields.push({k:'_o', type:'sep', label:'Appliquer le même programme à'}); others.forEach(o => fields.push({k:'c_' + o.id, type:'check', label:o.full_name || '(sans nom)'}))}
-  const r = await askForm({title:'Programme hebdomadaire', fields, check:v => weekOverlap(v.week) ? HERR.chevauchement : ''});
+  if(others.length){fields.push({k:'_o', type:'sep', label:'Appliquer le même programme à'}); if(eqFor(others.map(o => o.id)).length) fields.push({k:'_eq', type:'html', html:eqBar(others.map(o => o.id))}); others.forEach(o => fields.push({k:'c_' + o.id, type:'check', label:o.full_name || '(sans nom)'}))}
+  const r = await askForm({title:'Programme hebdomadaire', fields, init:box => eqBarBind(box, u => box.querySelector('#hf_c_' + u), others.map(o => o.id)), check:v => weekOverlap(v.week) ? HERR.chevauchement : ''});
   if(!r) return;
   const targets = [id, ...others.filter(o => r['c_' + o.id]).map(o => o.id)], bad = [];
   for(const t of targets){
@@ -4990,7 +5033,7 @@ async function loadRecap(){
   if(tab !== 'recap') return;
   if(!RC.ym) RC.ym = todayDZ().slice(0, 7);
   const tok = ++RC.tok;
-  const {data, error} = await db.rpc('pointage_recap', {p_mois:RC.ym + '-01'});
+  const [{data, error}] = await Promise.all([db.rpc('pointage_recap', {p_mois:RC.ym + '-01'}), eqLoad()]);
   if(tab !== 'recap' || tok !== RC.tok) return;
   RC.data = !error && data && data.ok ? data : null;
   RC.err = error ? error.message + ' · Avez-vous bien lancé l’étape 36 dans Supabase ?' : data && !data.ok ? (RCERR[data.error] || 'Lecture impossible.') : null;
@@ -5018,19 +5061,22 @@ function drawRecap(){
   const cur = todayDZ().slice(0, 7), isCur = RC.ym >= cur, mgr = rcMgr();
   let h = `<div class="card"><div class="ptnav"><button data-rc="prev" aria-label="Mois précédent">‹</button><span class="grow">${esc(ptYmLabel(RC.ym))}</span><button data-rc="next" aria-label="Mois suivant"${isCur ? ' disabled' : ''}>›</button></div>`;
   if(RC.err){box.innerHTML = h + `<div class="t-bad" role="alert">${esc(RC.err)}</div></div>`; return rcWire(box)}
-  const L = RC.data ? RC.data.personnes : [];
+  const L0 = RC.data ? RC.data.personnes : [];
   let who = mgr ? RC.who : 'me';
-  if(mgr && who !== 'all' && !L.some(x => x.user_id === who)) who = RC.who = 'all';
-  if(mgr && L.length > 1) h += `<label>Afficher<select id="rcWho"><option value="all"${who === 'all' ? ' selected' : ''}>Toute l’équipe</option>${L.map(x => `<option value="${esc(x.user_id)}"${x.user_id === who ? ' selected' : ''}>${esc(x.nom)}</option>`).join('')}</select></label>`;
+  const rcO = [['all', 'Toute l’équipe'], ...eqOpts(L0.map(x => x.user_id)), ...L0.map(x => [x.user_id, x.nom])];
+  if(mgr && !rcO.some(o => o[0] === who)) who = RC.who = 'all';
+  const grp = eqIs(who), L = grp ? L0.filter(x => eqHas(who, x.user_id)) : L0;
+  if(grp) RC.grp = who;
+  if(mgr && L0.length > 1) h += `<label>Afficher<select id="rcWho">${eqSel(rcO, who)}</select></label>`;
   if(!L.length){box.innerHTML = h + '<span class="mut">Aucun pointage à afficher pour ce mois.</span></div>'; return rcWire(box)}
-  if(mgr && who === 'all' && L.length > 1){
+  if(mgr && grp && L0.length > 1){
     const tot = L.reduce((a, x) => ({jours:a.jours + x.jours, fait_min:a.fait_min + x.fait_min, prevu_min:a.prevu_min + x.prevu_min, net_min:a.net_min + x.net_min, retards:a.retards + x.retards, retard_min:a.retard_min + x.retard_min, anticipes:a.anticipes + x.anticipes, absences:a.absences + x.absences, justifiees:a.justifiees + x.justifiees, oublis:a.oublis + x.oublis, hs_valide_min:a.hs_valide_min + x.hs_valide_min, hs_attente_min:a.hs_attente_min + x.hs_attente_min, hs_montant:null}), {jours:0, fait_min:0, prevu_min:0, net_min:0, retards:0, retard_min:0, anticipes:0, absences:0, justifiees:0, oublis:0, hs_valide_min:0, hs_attente_min:0});
-    h += `<div class="acts"><button id="rcPrintAll" data-rc="printall">Imprimer le récapitulatif de l’équipe</button></div><h3>Toute l’équipe</h3>${rcTiles(tot)}`
+    h += `<div class="acts"><button id="rcPrintAll" data-rc="printall">Imprimer le récapitulatif de l’équipe</button></div><h3>${esc(eqName(who))}</h3>${rcTiles(tot)}`
       + L.map(x => `<div class="rrow" data-rcu="${esc(x.user_id)}"><div class="rl"><b>${esc(x.nom)}</b><br><small class="mut">${x.jours} ${plural(x.jours, 'jour', 'jours')} · ${fdur(x.fait_min)} faites sur ${fdur(x.prevu_min)} prévues${x.retards ? ` · <span class="t-warn">${x.retards} ${plural(x.retards, 'retard', 'retards')}</span>` : ''}${x.absences ? ` · <span class="t-bad">${x.absences} ${plural(x.absences, 'absence', 'absences')}</span>` : ''}${x.justifiees ? ` · ${x.justifiees} justifiée${x.justifiees > 1 ? 's' : ''}` : ''}${x.oublis ? ` · <span class="t-warn">${x.oublis} non pointé${x.oublis > 1 ? 's' : ''}</span>` : ''}</small></div>
         <div class="rr"><b class="num">${fsig(x.net_min)}</b> <button data-rc="who" data-id="${esc(x.user_id)}">Détail</button></div></div>`).join('') + '</div>';
   }else{
-    const p = who === 'all' || who === 'me' ? L[0] : L.find(x => x.user_id === who);
-    h += `<div class="acts"><button id="rcPrint" data-rc="print" data-id="${esc(p.user_id)}">Imprimer / PDF</button>${mgr && L.length > 1 ? '<button data-rc="team">‹ Toute l’équipe</button>' : ''}${mgr && can('paie', 'modifier') && tabOk('paie') ? `<button id="rcPay" data-rc="pay" data-id="${esc(p.user_id)}">Préparer sa fiche de paie</button>` : ''}</div>
+    const p = grp || who === 'me' ? L[0] : L.find(x => x.user_id === who);
+    h += `<div class="acts"><button id="rcPrint" data-rc="print" data-id="${esc(p.user_id)}">Imprimer / PDF</button>${mgr && L0.length > 1 ? `<button data-rc="team">‹ ${esc(eqName(RC.grp || 'all'))}</button>` : ''}${mgr && can('paie', 'modifier') && tabOk('paie') ? `<button id="rcPay" data-rc="pay" data-id="${esc(p.user_id)}">Préparer sa fiche de paie</button>` : ''}</div>
       <h3>${esc(p.nom)}</h3>${rcTiles(p)}`;
     if(p.hs_attente_min && Number(p.hs_valide_min)) h += `<small class="mut">Il y a aussi ${fdur(p.hs_attente_min)} d’heures supplémentaires en attente de validation.</small>`;
     if(p.hs_integrees) h += `<br><small class="mut">${p.hs_integrees} ${plural(p.hs_integrees, 'ligne d’heures supplémentaires est', 'lignes d’heures supplémentaires sont')} déjà intégrée${p.hs_integrees > 1 ? 's' : ''} à une fiche de paie.</small>`;
@@ -5045,7 +5091,7 @@ function rcWire(box){
 function rcAction(a, id){
   if(a === 'prev' || a === 'next'){RC.ym = ptShift(RC.ym, a === 'next' ? 1 : -1); return loadRecap()}
   if(a === 'who'){RC.who = id; drawRecap(); return window.scrollTo(0, 0)}
-  if(a === 'team'){RC.who = 'all'; drawRecap(); return window.scrollTo(0, 0)}
+  if(a === 'team'){RC.who = RC.grp || 'all'; drawRecap(); return window.scrollTo(0, 0)}
   if(a === 'printall') return rcPrint(null);
   if(a === 'print') return rcPrint(id);
   if(a === 'pay'){PA.ym = RC.ym; PA.jump = {a:'new', id}; sel.clear(); editId = null; tab = 'paie'; window.scrollTo(0, 0); return render()}
@@ -5064,12 +5110,12 @@ function rcPrintDoc(html, title){
 }
 function rcPrint(uid){
   if(!RC.data) return;
-  const L = RC.data.personnes, mois = ptYmLabel(RC.ym), tol = RC.data.tolerance;
+  const L = uid ? RC.data.personnes : RC.data.personnes.filter(x => eqHas(RC.who, x.user_id)), mois = ptYmLabel(RC.ym), tol = RC.data.tolerance;
   const money = L.some(x => x.hs_montant != null);
   if(!uid){
     const head = ['Employé', 'Jours', 'Faites', 'Prévues', 'Écart', 'Retards', 'Absences', 'Justifiées', 'Non pointés', 'H. supp.'].concat(money ? ['Montant H. supp.'] : []);
     const rows = L.map(x => [esc(x.nom), x.jours, fdur(x.fait_min), fdur(x.prevu_min), fsig(x.net_min), x.retards ? `${x.retards} (${fdur(x.retard_min)})` : '0', x.absences, x.justifiees, x.oublis, fdur(x.hs_valide_min)].concat(money ? [x.hs_montant != null ? fmoney(x.hs_montant) : ''] : []));
-    return rcPrintDoc(`<div class="slip"><div class="sliph"><b>Récapitulatif mensuel de pointage</b><br><small>${esc(mois)} · toute l’équipe</small></div>
+    return rcPrintDoc(`<div class="slip"><div class="sliph"><b>Récapitulatif mensuel de pointage</b><br><small>${esc(mois)} · ${esc(eqName(RC.who).replace(/^T/, 't').replace(/^É/, 'é'))}</small></div>
       <table class="slipt"><thead><tr>${head.map((x, i) => `<th${i ? ' class="r"' : ''}>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${i ? ' class="r num"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>
       <p><small class="mut">Retard : arrivée après l’heure prévue de plus de ${tol} min. Les absences justifiées (congé ou absence acceptés) et les départs non pointés ne sont pas comptés dans les heures.</small></p></div>`, ('Recapitulatif pointage equipe ' + mois).replace(/\s+/g, ' '));
   }
@@ -5283,16 +5329,16 @@ function drawHS(){
   }
   // ----- Historique du mois -----
   const cur = todayDZ().slice(0, 7), isCur = HS.ym >= cur;
-  const opts = []; if(mgr){opts.push(['all', 'Toute l’équipe']); HS.members.forEach(x => opts.push([x.id, x.full_name || '(sans nom)']))}
+  const opts = []; if(mgr){opts.push(['all', 'Toute l’équipe'], ...eqOpts(HS.members.map(x => x.id))); HS.members.forEach(x => opts.push([x.id, x.full_name || '(sans nom)']))}
   let who = mgr ? HS.who : 'me'; if(mgr && !opts.some(o => o[0] === who)) who = 'all';
   HS.whoNow = who;
   html += `<h3>${mgr ? 'Historique du mois' : 'Mes déclarations'}</h3><div class="card">
     <div class="ptnav"><button data-hs="prev" aria-label="Mois précédent">‹</button><span class="grow">${esc(ptYmLabel(HS.ym))}</span><button data-hs="next" aria-label="Mois suivant"${isCur ? ' disabled' : ''}>›</button></div>
     ${mgr && opts.length > 1 ? `<label>Afficher<select id="hsWho">${opts.map(o => `<option value="${esc(o[0])}"${o[0] === who ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select></label>` : ''}`;
-  if(mgr && who === 'all'){
-    const ids = [...new Set([...HS.members.map(x => x.id), ...HS.rows.map(x => x.user_id)])];
+  if(mgr && eqIs(who)){
+    const ids = [...new Set([...HS.members.map(x => x.id), ...HS.rows.map(x => x.user_id)])].filter(id => eqHas(who, id));
     const lines = ids.map(id => ({id, name:nm[id] || 'Ancien membre', s:hsSum(HS.rows.filter(x => x.user_id === id))})).filter(l => l.s.n).sort((a, b) => a.name.localeCompare(b.name, 'fr', {sensitivity:'base'}));
-    const tot = hsSum(HS.rows);
+    const tot = hsSum(HS.rows.filter(x => eqHas(who, x.user_id)));
     html += lines.length ? hsTiles(tot).replace('class="hsum"', 'class="hsum" id="hsTot"') + lines.map(l => `<div class="rrow"><div class="rl"><b>${esc(l.name)}</b><br><small class="mut">${l.s.n} ${plural(l.s.n, 'déclaration', 'déclarations')}${l.s.att ? ` · <span class="t-warn">${fdur(l.s.att)} en attente</span>` : ''}</small></div>
         <div class="rr"><b class="num">${fdur(l.s.val)}</b>${l.s.val ? ` <span class="num t-ok">${fmoney(l.s.amt)}</span>` : ''} <button data-hs="who" data-id="${l.id}">Détail</button></div></div>`).join('')
       : '<span class="mut">Aucune déclaration ce mois-ci.</span>';
@@ -5513,7 +5559,7 @@ async function loadDM(){
     db.from('demandes').select('*').order('created_at', {ascending:false}).limit(500),
     mgr ? db.rpc('demande_members') : none,
     db.rpc('demandes_calendrier', {p_from:today, p_to:addDays(today, 60)}),
-    db.rpc('team_members')]);
+    db.rpc('team_members'), eqLoad()]);
   if(tab !== 'demandes') return;
   if(r.error) return $('#view').innerHTML = `<h2>Demandes</h2><div class="card t-bad">Lecture impossible : ${esc(r.error.message)}<br><small>Avez-vous bien lancé l’étape 12 dans Supabase ?</small></div>`;
   DM.rows = [...(r.data || [])].sort((a, b) => a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : b.id - a.id);
@@ -5562,14 +5608,14 @@ function drawDM(){
   if(mgr){
     let hist = rows.filter(r => r.user_id !== me.id && !(canDec && r.statut === 'en_attente'));
     const nAll = hist.length;
-    if(f.who !== 'all') hist = hist.filter(r => r.user_id === f.who);
+    if(f.who !== 'all') hist = hist.filter(r => eqHas(f.who, r.user_id));
     if(f.type !== 'all') hist = hist.filter(r => r.type === f.type);
     if(f.st !== 'all') hist = hist.filter(r => r.statut === f.st);
     const people = [...new Map(rows.filter(r => r.user_id !== me.id).map(r => [r.user_id, DM.names[r.user_id] || 'Ancien membre'])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'fr', {sensitivity:'base'}));
     const yr = today.slice(0, 4), tot = new Map();
     rows.filter(r => r.type === 'conge' && r.statut === 'acceptee' && String(r.date_debut).slice(0, 4) === yr).forEach(r => tot.set(r.user_id, (tot.get(r.user_id) || 0) + (r.jours || 0)));
     h += `<h3>Historique de l’équipe</h3><div class="card" id="dmHist">
-      <div class="row"><label style="flex:1 1 9rem">Personne<select id="dmFw"><option value="all">Toute l’équipe</option>${people.map(([id, n]) => `<option value="${esc(id)}"${f.who === id ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+      <div class="row"><label style="flex:1 1 9rem">Personne<select id="dmFw">${eqSel([['all', 'Toute l’équipe'], ...eqOpts(people.map(x => x[0])), ...people], f.who)}</select></label>
         <label style="flex:1 1 9rem">Type<select id="dmFt">${[['all', 'Tous'], ['conge', 'Congés'], ['absence', 'Absences'], ['document', 'Documents']].map(([v, l]) => `<option value="${v}"${f.type === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
         <label style="flex:1 1 9rem">Statut<select id="dmFs">${[['all', 'Tous'], ['acceptee', 'Acceptées'], ['refusee', 'Refusées'], ['annulee', 'Annulées'], ['en_attente', 'En attente']].map(([v, l]) => `<option value="${v}"${f.st === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
       ${hist.length ? hist.slice(0, 100).map(r => dmRow(r, true)).join('') + (hist.length > 100 ? `<small class="mut">Les 100 plus récentes sur ${hist.length}. Affinez avec les filtres.</small>` : '') : `<span class="mut">${nAll ? 'Aucune demande ne correspond à ces filtres.' : 'Aucune demande pour le moment.'}</span>`}
@@ -7345,7 +7391,7 @@ const PAERR = {
   bareme_invalide:'Barème invalide : tranches croissantes, taux de 0 à 100 et dernière tranche sans limite.',
   nom_invalide:'Nom du type de prime invalide (1 à 80 caractères).', nom_deja_utilise:'Ce nom de type de prime est déjà utilisé.',
   type_invalide:'Type de prime invalide ou introuvable : il a peut-être été archivé.', montant_invalide:'Montant de prime invalide.',
-  periode_invalide:'Période invalide : le dernier mois doit être après le premier.', aucun_employe:'Choisissez au moins un employé.'};
+  periode_invalide:'Période invalide : le dernier mois doit être après le premier.', aucun_employe:'Choisissez au moins un employé.', prime_introuvable:'Cette prime n’existe plus.'};
 const pOn = () => can('paie', 'voir') && !isPoste();
 const pMine = () => can('mes_fiches', 'voir') && !can('paie', 'voir') && !isPoste();
 const pYm = ym => ym + '-01';
@@ -7400,7 +7446,7 @@ async function loadPA(){
     db.rpc('paie_members'),
     db.from('paie_fiches').select('*').eq('mois', pYm(PA.ym)).limit(500),
     db.from('paie_params').select('*'), db.from('paie_bareme').select('*').order('rang'), db.from('paie_entete').select('*').limit(1),
-    db.from('heures_supp').select('*').eq('statut', 'validee').limit(3000)]);
+    db.from('heures_supp').select('*').eq('statut', 'validee').limit(3000), eqLoad()]);
   if(tab !== 'paie') return;
   const bad = mem.error || fi.error || pr.error || ba.error || en.error;
   if(bad) return $('#view').innerHTML = `<h2>Paie</h2><div class="card t-bad">Lecture impossible : ${esc(bad.message)}<br><small>Avez-vous bien lancé l’étape 11 dans Supabase ?</small></div>`;
@@ -7598,7 +7644,7 @@ async function paGen(){
   const missing = PA.members.filter(m => !PA.fiches.some(f => f.user_id === m.id) && m.has_profil), sans = PA.members.filter(m => !m.has_profil);
   const v = await askForm({title:'Générer les brouillons de ' + ptYmLabel(PA.ym), ok:'Générer', fields:[
     {k:'_i', type:'sep', label:'Employés pour qui créer un brouillon', hint:'Décochez ceux pour qui vous ne voulez pas de fiche ce mois-ci. Chaque brouillon reprend le profil de paie (salaire de base et primes). Rien n’est visible par les employés avant la publication.'},
-    {k:'_all', type:'html', html:'<div class="row" style="margin:.2rem 0"><button type="button" id="pgAll">Tout cocher</button><button type="button" id="pgNone">Tout décocher</button><small class="mut" id="pgN" aria-live="polite"></small></div>'},
+    {k:'_all', type:'html', html:eqBar(missing.map(m => m.id)) + '<small class="mut" id="pgN" aria-live="polite"></small>'},
     ...missing.map((m, i) => ({k:'u' + i, type:'check', label:m.full_name || '(sans nom)', value:true})),
     {k:'_h', type:'sep', label:'Heures supplémentaires'},
     {k:'hs', label:'Intégrer toutes les heures supplémentaires validées', type:'check', value:true},
@@ -7606,8 +7652,7 @@ async function paGen(){
     init:box => {
       const cs = () => missing.map((m, i) => box.querySelector('#hf_u' + i)).filter(Boolean);
       const cnt = () => {const n = cs().filter(c => c.checked).length; box.querySelector('#pgN').textContent = `${n} ${plural(n, 'fiche sera créée', 'fiches seront créées')}`; $('#hovOk').textContent = n ? `Générer (${n})` : 'Générer'};
-      box.querySelector('#pgAll').onclick = () => {cs().forEach(c => c.checked = true); cnt()};
-      box.querySelector('#pgNone').onclick = () => {cs().forEach(c => c.checked = false); cnt()};
+      eqBarBind(box, u => box.querySelector('#hf_u' + missing.findIndex(m => m.id === u)), missing.map(m => m.id), cnt);
       cs().forEach(c => c.addEventListener('change', cnt)); cnt();
     },
     check:w => missing.some((m, i) => w['u' + i]) ? '' : 'Cochez au moins un employé.'});
@@ -7972,27 +8017,34 @@ function viewPrimes(){
 }
 async function loadPrimes(){
   if(tab !== 'primes') return;
-  const [mem, ty, at] = await Promise.all([db.rpc('paie_members'), db.rpc('primes_types_liste'), db.rpc('primes_attributions_liste', {p_user:null})]);
+  const [mem, ty, at] = await Promise.all([db.rpc('paie_members'), db.rpc('primes_types_liste'), db.rpc('primes_attributions_liste', {p_user:null}), eqLoad()]);
   if(tab !== 'primes') return;
-  if(mem.error || ty.error || at.error) return $('#view').innerHTML = `<h2>Primes</h2><div class="card t-bad">Lecture impossible : ${esc((mem.error || ty.error || at.error).message)}<br><small>Avez-vous bien lancé l’étape 62 dans Supabase ?</small></div>`;
+  if(mem.error || ty.error || at.error) return $('#view').innerHTML = `<h2>Primes</h2><div class="card t-bad">Lecture impossible : ${esc((mem.error || ty.error || at.error).message)}<br><small>Avez-vous bien lancé les étapes 62 et 66 dans Supabase ?</small></div>`;
   PR.members = mem.data || []; PR.types = ty.data || []; PR.attrs = at.data || []; PR.loaded = true;
   drawPrimes();
 }
+const pubTag = on => on ? '<span class="tag t-ok">Publiée</span>' : '<span class="tag t-gray">Non publiée</span>';
 function drawPrimes(){
   const box = $('#prBox'); if(!box) return;
-  const canAdd = can('paie', 'ajouter'), canDel = can('paie', 'supprimer');
-  const opts = [['all', 'Tous les employés'], ...[...PR.members].sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'fr', {sensitivity:'base'})).map(m => [m.id, m.full_name || '(sans nom)'])];
-  let h = `<div class="card"><label>Employé<select id="prWho">${opts.map(([k, l]) => `<option value="${k}"${PR.who === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-    <div class="row">${canAdd ? `<button class="pri" data-pr="add" id="prAdd"${PR.types.filter(t => t.actif).length ? '' : ' disabled'}>+ Attribuer une prime</button>` : ''}<button data-pr="types">Gérer les types de primes…</button></div>
-    ${canAdd && !PR.types.filter(t => t.actif).length ? '<p class="mut" style="margin-top:.4rem"><small>Créez d’abord un type de prime (bouton ci-dessus).</small></p>' : ''}</div>`;
-  const rows = PR.attrs.filter(a => PR.who === 'all' || a.user_id === PR.who).sort((a, b) => (b.actif - a.actif) || String(a.nom_employe || '').localeCompare(String(b.nom_employe || ''), 'fr', {sensitivity:'base'}) || (b.mois_debut || '').localeCompare(a.mois_debut || ''));
-  h += '<div class="card"><h2>Primes attribuées</h2>' + (rows.length ? rows.map(a => {
+  const canAdd = can('paie', 'ajouter'), canMod = can('paie', 'modifier'), canDel = can('paie', 'supprimer'), canPub = can('paie', 'valider');
+  const mem = eqTri(PR.members), actifs = PR.types.filter(t => t.actif).length;
+  const opts = [['all', 'Tous les employés'], ...eqOpts(mem.map(m => m.id)), ...mem.map(m => [m.id, m.full_name || '(sans nom)'])];
+  if(!opts.some(o => o[0] === PR.who)) PR.who = 'all';
+  let h = `<div class="card"><label>Employé<select id="prWho">${eqSel(opts, PR.who)}</select></label>
+    <div class="row">${canAdd ? `<button class="pri" data-pr="add" id="prAdd"${actifs ? '' : ' disabled'}>+ Attribuer une prime</button>` : ''}<button data-pr="types">Gérer les types de primes…</button></div>
+    ${canAdd && !actifs ? '<p class="mut" style="margin-top:.4rem"><small>Créez d’abord un type de prime (bouton ci-dessus).</small></p>' : ''}</div>`;
+  const rows = PR.attrs.filter(a => eqHas(PR.who, a.user_id)).sort((a, b) => (b.actif - a.actif) || String(a.nom_employe || '').localeCompare(String(b.nom_employe || ''), 'fr', {sensitivity:'base'}) || (b.mois_debut || '').localeCompare(a.mois_debut || ''));
+  const np = rows.filter(a => a.actif && !a.publiee);
+  h += `<div class="card"><h2>Primes attribuées</h2><p class="mut" style="margin:.1rem 0 .5rem"><small>Une prime publiée apparaît tout de suite dans « Ma paie » de l’employé. Sinon, il la découvre sur sa fiche de paie.</small></p>
+    ${canPub && np.length > 1 ? `<div class="row"><button data-pr="puball">Publier les ${np.length} primes non publiées</button></div>` : ''}` + (rows.length ? rows.map(a => {
     const per = a.recurrent ? `Récurrente depuis ${ptYmLabel(a.mois_debut.slice(0, 7))}${a.mois_fin ? ` jusqu’à ${ptYmLabel(a.mois_fin.slice(0, 7))}` : ' (sans fin prévue)'}` : `Ponctuelle · ${ptYmLabel(a.mois_debut.slice(0, 7))}`;
-    return `<div class="rrow" data-aid="${a.id}"><div class="rl"><b>${esc(a.nom_type)}</b> ${fmoney(a.montant)} ${!a.actif ? '<span class="tag t-gray">Annulée</span>' : ''}
+    const b = [a.actif && canPub ? `<button data-pr="${a.publiee ? 'unpub' : 'pub'}" data-id="${a.id}"${a.publiee ? '' : ' class="pri"'}>${a.publiee ? 'Ne plus publier' : 'Publier'}</button>` : '',
+      a.actif && canMod ? `<button data-pr="edit" data-id="${a.id}">Modifier</button>` : '', canDel ? `<button class="danger" data-pr="del" data-id="${a.id}">Supprimer</button>` : ''].join('');
+    return `<div class="rrow" data-aid="${a.id}"><div class="rl"><b>${esc(a.nom_type)}</b> ${fmoney(a.montant)} ${a.actif ? pubTag(a.publiee) : '<span class="tag t-gray">Annulée</span>'}
       <br><small>${esc(a.nom_employe || '(ancien membre)')} · ${per}</small>
       ${a.note ? `<br><small class="mut">${esc(a.note)}</small>` : ''}</div>
-      ${a.actif && canDel ? `<div class="rr"><div class="acts"><button class="danger" data-pr="cancel" data-id="${a.id}">Annuler</button></div></div>` : ''}</div>`;
-  }).join('') : '<span class="mut">Aucune prime attribuée pour l’instant.</span>') + '</div>';
+      ${b ? `<div class="rr"><div class="acts">${b}</div></div>` : ''}</div>`;
+  }).join('') : `<span class="mut">Aucune prime attribuée${PR.who === 'all' ? ' pour l’instant' : ' pour ce choix'}.</span>`) + '</div>';
   box.innerHTML = h;
   $('#prWho').onchange = e => {PR.who = e.target.value; drawPrimes()};
   box.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => primesAction(b.dataset.pr, b.dataset.id));
@@ -8001,31 +8053,53 @@ async function primesAction(a, id){
   if(a === 'types'){sel.clear(); editId = null; renId = null; fRen = null; tab = 'param'; render();
     setTimeout(() => {const f = $('#prmprimes'); if(f) f.scrollIntoView({block:'start', behavior:'smooth'})}, 150); return}
   if(a === 'add') return primeEdit();
-  if(a === 'cancel'){
-    if(!confirm('Annuler cette prime ? Les fiches déjà publiées ne changent pas.')) return;
-    const d = await paRpc('primes_attribution_annuler', {p_id:Number(id)}, 'Prime annulée.'); loadPrimes();
+  if(a === 'puball'){
+    const l = PR.attrs.filter(x => x.actif && !x.publiee && eqHas(PR.who, x.user_id));
+    if(!confirm(`Publier ${l.length} primes ? Chaque employé verra la sienne dans « Ma paie ».`)) return;
+    await paRpc('primes_attributions_publier', {p_ids:l.map(x => x.id), p_publier:true}, 'Primes publiées.'); return loadPrimes();
+  }
+  const x = PR.attrs.find(z => String(z.id) === String(id)); if(!x) return loadPrimes();
+  if(a === 'edit') return primeModifier(x);
+  if(a === 'pub' || a === 'unpub'){
+    await paRpc('primes_attributions_publier', {p_ids:[x.id], p_publier:a === 'pub'}, a === 'pub' ? 'Prime publiée : l’employé la voit dans « Ma paie ».' : 'Prime retirée de la vue de l’employé.'); return loadPrimes();
+  }
+  if(a === 'del'){
+    if(!confirm(`Supprimer « ${x.nom_type} » (${fmoney(x.montant)}) de ${x.nom_employe || 'cet employé'} ?\nLes fiches de paie déjà faites ne changent pas.`)) return;
+    await paRpc('primes_attribution_supprimer', {p_id:x.id}, 'Prime supprimée.'); loadPrimes();
   }
 }
+const primeChamps = (typ, x) => [
+    {k:'type_id', label:'Type de prime', type:'select', req:true, opts:typ, value:x ? x.type_id : ''},
+    {k:'montant', label:x ? 'Montant (DA)' : 'Montant par personne (DA)', type:'number', req:true, value:x ? x.montant : ''},
+    {k:'recurrent', type:'check', label:'Prime récurrente (se répète chaque mois)', value:!!x && x.recurrent},
+    {k:'mois_debut', label:'Mois (premier mois si récurrente)', type:'month', req:true, value:x ? x.mois_debut.slice(0, 7) : todayDZ().slice(0, 7)},
+    {k:'mois_fin', label:'Dernier mois (si récurrente avec une fin prévue)', type:'month', value:x && x.recurrent && x.mois_fin ? x.mois_fin.slice(0, 7) : '', hint:'Laissez vide : prime ponctuelle → un seul mois ; récurrente → sans fin pour l’instant.'},
+    {k:'note', label:'Note (optionnel, non visible par l’employé)', max:200, value:x ? x.note || '' : ''}];
+const primeMoisOk = v => v.recurrent && v.mois_fin && v.mois_fin < v.mois_debut ? 'Le dernier mois doit être après le mois de début.' : '';
 async function primeEdit(){
-  const emp = [...PR.members].sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'fr', {sensitivity:'base'})).map(m => [m.id, m.full_name || '(sans nom)']);
-  const typ = PR.types.filter(t => t.actif).map(t => [t.id, t.nom]);
-  const cur = todayDZ().slice(0, 7);
+  const mem = eqTri(PR.members), typ = PR.types.filter(t => t.actif).map(t => [t.id, t.nom]);
   const v = await askForm({title:'Attribuer une prime', ok:'Attribuer', fields:[
-    {k:'user', label:'Employé', type:'select', req:true, opts:emp},
-    {k:'type_id', label:'Type de prime', type:'select', req:true, opts:typ},
-    {k:'montant', label:'Montant (DA)', type:'number', req:true},
-    {k:'recurrent', type:'check', label:'Prime récurrente (se répète chaque mois)', value:false},
-    {k:'mois_debut', label:'Mois (premier mois si récurrente)', type:'month', req:true, value:cur},
-    {k:'mois_fin', label:'Dernier mois (si récurrente avec une fin prévue)', type:'month', hint:'Laissez vide : prime ponctuelle → un seul mois ; récurrente → sans fin pour l’instant.'},
-    {k:'note', label:'Note (optionnel)', max:200}],
-    check:v => v.mois_fin && v.mois_fin < v.mois_debut ? 'Le dernier mois doit être après le mois de début.' : ''});
+    ...whoFields(mem, PR.who === 'all' ? [] : mem.filter(m => eqHas(PR.who, m.id)).map(m => m.id)),
+    {k:'_p', type:'sep', label:'La prime'}, ...primeChamps(typ, null),
+    ...(can('paie', 'valider') ? [{k:'pub', type:'check', label:'Publier tout de suite (visible dans « Ma paie »)', value:false}] : [])],
+    init:box => whoInit(box, mem, 'Attribuer'),
+    check:v => whoIds(mem, v).length ? primeMoisOk(v) : 'Choisissez au moins une personne.'});
   if(!v) return;
-  const d = await paRpc('primes_attribution_creer', {p_user:v.user, p_type_id:Number(v.type_id), p_montant:Number(v.montant), p_recurrent:!!v.recurrent,
-    p_mois_debut:pYm(v.mois_debut), p_mois_fin:v.recurrent && v.mois_fin ? pYm(v.mois_fin) : null, p_note:v.note || null});
+  const d = await paRpc('primes_attributions_creer_lot', {p_users:whoIds(mem, v), p_type_id:Number(v.type_id), p_montant:Number(v.montant), p_recurrent:!!v.recurrent,
+    p_mois_debut:pYm(v.mois_debut), p_mois_fin:v.recurrent && v.mois_fin ? pYm(v.mois_fin) : null, p_note:v.note || null, p_publier:!!v.pub});
   if(!d || !d.ok) return;   // paRpc a déjà affiché le message d'erreur
-  toast(d.info === 'des_fiches_deja_publiees' ? `Prime attribuée. ${d.deja_publiees_non_affectees} ${plural(d.deja_publiees_non_affectees, 'fiche déjà publiée', 'fiches déjà publiées')} pour cette période ne ${plural(d.deja_publiees_non_affectees, 'change', 'changent')} pas.`
-    : d.info === 'brouillon_existant' ? 'Prime attribuée. Un brouillon existe déjà pour ce mois : ajoutez-la depuis la fiche si besoin.'
-    : 'Prime attribuée.');
+  toast((d.n > 1 ? `Prime attribuée à ${d.n} personnes.` : 'Prime attribuée.')
+    + (d.fiches_publiees ? ` ${d.fiches_publiees} ${plural(d.fiches_publiees, 'personne a', 'personnes ont')} déjà une fiche publiée pour cette période : elle ne change pas.` : '')
+    + (d.brouillons ? ` ${d.brouillons} ${plural(d.brouillons, 'brouillon existe', 'brouillons existent')} déjà : ajoutez-y la prime depuis la fiche.` : ''));
+  loadPrimes();
+}
+async function primeModifier(x){
+  const typ = PR.types.filter(t => t.actif || t.id === x.type_id).map(t => [t.id, t.nom]);
+  const v = await askForm({title:'Modifier la prime', fields:[{k:'_p', type:'sep', label:x.nom_employe || '(ancien membre)'}, ...primeChamps(typ, x)], check:primeMoisOk});
+  if(!v) return;
+  const d = await paRpc('primes_attribution_modifier', {p_id:x.id, p_type_id:Number(v.type_id), p_montant:Number(v.montant), p_recurrent:!!v.recurrent,
+    p_mois_debut:pYm(v.mois_debut), p_mois_fin:v.recurrent && v.mois_fin ? pYm(v.mois_fin) : null, p_note:v.note || null});
+  if(d && d.ok) toast('Prime modifiée.' + (d.fiches ? ' La fiche de paie déjà faite pour cette période garde l’ancien contenu : corrigez-la si besoin.' : ''));
   loadPrimes();
 }
 
@@ -8040,13 +8114,15 @@ const MOTERR = {
   deja_cloture:'Cet objectif est déjà clôturé.', repartition_requise:'Indiquez la répartition entre les employés avant de clôturer.',
   repartition_invalide:'Répartition invalide : vérifiez les employés et les montants (supérieurs à 0).', montant_invalide:'Montant invalide.',
   introuvable_ou_reglee:'Introuvable, ou déjà réglée.', deja_reglee:'Cette prime est déjà réglée.', caisse_echec:'L’enregistrement dans la caisse a échoué.',
+  aucun_employe:'Choisissez au moins une personne.', fiche_publiee:'Cette prime est sur une fiche de paie publiée. Allez dans Paie, appuyez sur « Dépublier », puis recommencez.',
+  ligne_introuvable:'La ligne de cette prime a été changée à la main dans la fiche de paie : corrigez-la directement dans la fiche.', fiche_echec:'Le brouillon de la fiche de paie n’a pas pu être recalculé. Rien n’a été changé.',
   publication_invalide:'Choix de publication invalide.', date_invalide:'Date invalide : entre le début de l’objectif et aujourd’hui.', date_ancienne:'Un résultat plus récent existe déjà : mettez la même date ou une date plus récente.'};
 const motDate = d => d ? cap(new Date(d + 'T00:00:00Z').toLocaleDateString('fr-FR', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'})) : '';
 const motPeriode = o => o.periode_fin ? `Du ${motDate(o.periode_debut)} au ${motDate(o.periode_fin)}` : `Depuis le ${motDate(o.periode_debut)}`;
 const MOT_STATUTS = {a_payer:'En attente de paiement', payee_caisse:'Payée en espèces', integree_paie:'Intégrée à la fiche de paie', annulee:'Annulée'};
 const MOT_EVO = {non:'Non publiée', soi:'Chacun voit la sienne', equipe:'Chacun voit celle de toute l’équipe'};
 const MOT_PAI = {non:'Non publié', soi:'Chacun voit le sien', equipe:'Chacun voit celui de toute l’équipe'};
-let MOT = {view:'list', objectifs:[], primes:[], members:[], detail:null, resultats:[], repart:null, loaded:false};
+let MOT = {view:'list', objectifs:[], primes:[], members:[], detail:null, resultats:[], repart:null, who:'all', loaded:false};
 function viewMotivation(){
   MOT.view = 'list'; MOT.detail = null; MOT.repart = null;
   $('#view').innerHTML = '<h2>Motivation</h2><div id="motBox"><div class="card mut">Chargement…</div></div>';
@@ -8054,10 +8130,10 @@ function viewMotivation(){
 }
 async function loadMotivation(){
   if(tab !== 'motivation') return;
-  const [ob, pr, mem] = await Promise.all([db.rpc('motiv_objectifs_liste'), db.rpc('motiv_primes_liste', {p_user:null}), db.rpc('paie_members')]);
+  const [ob, pr, mem] = await Promise.all([db.rpc('motiv_objectifs_liste'), db.rpc('motiv_primes_liste', {p_user:null}), db.rpc('paie_members'), eqLoad()]);
   if(tab !== 'motivation') return;
   const bad = ob.error || pr.error || mem.error;
-  if(bad) return $('#view').innerHTML = `<h2>Motivation</h2><div class="card t-bad">Lecture impossible : ${esc(bad.message)}<br><small>Avez-vous bien lancé les étapes 63, 64 et 65 dans Supabase ?</small></div>`;
+  if(bad) return $('#view').innerHTML = `<h2>Motivation</h2><div class="card t-bad">Lecture impossible : ${esc(bad.message)}<br><small>Avez-vous bien lancé les étapes 63 à 66 dans Supabase ?</small></div>`;
   MOT.objectifs = ob.data || []; MOT.primes = pr.data || []; MOT.members = mem.data || []; MOT.loaded = true;
   if(MOT.view === 'objectif' && MOT.detail) MOT.detail = MOT.objectifs.find(o => o.id === MOT.detail.id) || null;
   if(MOT.view === 'objectif' && !MOT.detail) MOT.view = 'list';
@@ -8090,14 +8166,20 @@ function drawMotivList(){
   }).join('') : '<span class="mut">Aucun objectif pour l’instant.</span>';
   h += '<div class="row" style="margin-top:.6rem"><button class="pri" data-mot="newobj">+ Nouvel objectif</button></div></div>';
 
-  const primes = [...MOT.primes];
-  h += `<div class="card"><h2>Primes</h2>`;
-  h += primes.length ? primes.map(p => `<div class="rrow" data-pid="${p.id}"><div class="rl"><b>${esc(p.titre)}</b> ${fmoney(p.montant)}<br><small>${esc(p.nom || '(ancien membre)')} · ${p.source === 'objectif' ? 'Issue d’un objectif' : 'Ponctuelle'} · <span class="${p.statut === 'a_payer' ? 't-warn' : p.statut === 'annulee' ? 'mut' : 't-ok'}">${MOT_STATUTS[p.statut] || p.statut}</span></small>${p.note ? `<br><small class="mut">${esc(p.note)}</small>` : ''}</div>
-    ${p.statut === 'a_payer' ? `<div class="rr"><div class="acts"><button class="pri" data-mot="payer" data-id="${p.id}">Payer en espèces</button><button class="danger" data-mot="annuler" data-id="${p.id}">Annuler</button></div></div>` : ''}</div>`).join('')
-    : '<span class="mut">Aucune prime pour l’instant.</span>';
+  const mem = eqTri(MOT.members), opts = [['all', 'Tous les employés'], ...eqOpts(mem.map(m => m.id)), ...mem.map(m => [m.id, m.full_name || '(sans nom)'])];
+  if(!opts.some(o => o[0] === MOT.who)) MOT.who = 'all';
+  const primes = MOT.primes.filter(p => eqHas(MOT.who, p.user_id)), np = primes.filter(p => p.statut !== 'annulee' && !p.publiee);
+  h += `<div class="card"><h2>Primes</h2><label>Afficher<select id="motWho">${eqSel(opts, MOT.who)}</select></label>
+    ${np.length > 1 ? `<div class="row"><button data-mot="puball">Publier les ${np.length} primes non publiées</button></div>` : ''}`;
+  h += primes.length ? primes.map(p => {
+    const an = p.statut === 'annulee';
+    return `<div class="rrow" data-pid="${p.id}"><div class="rl"><b>${esc(p.titre)}</b> ${fmoney(p.montant)} ${an ? '' : pubTag(p.publiee)}<br><small>${esc(p.nom || '(ancien membre)')} · ${p.source === 'objectif' ? 'Issue d’un objectif' : 'Ponctuelle'} · <span class="${p.statut === 'a_payer' ? 't-warn' : an ? 'mut' : 't-ok'}">${MOT_STATUTS[p.statut] || p.statut}${p.statut === 'payee_caisse' && p.payee_le ? ' le ' + fday(dayOf(p.payee_le)) : ''}</span></small>${p.note ? `<br><small class="mut">${esc(p.note)}</small>` : ''}</div>
+    <div class="rr"><div class="acts">${p.statut === 'a_payer' ? `<button class="pri" data-mot="payer" data-id="${p.id}">Payer en espèces</button>` : ''}${an ? '' : `<button data-mot="${p.publiee ? 'unpub' : 'pub'}" data-id="${p.id}">${p.publiee ? 'Ne plus publier' : 'Publier'}</button><button data-mot="modprime" data-id="${p.id}">Modifier</button>`}<button class="danger" data-mot="supprime" data-id="${p.id}">Supprimer</button></div></div></div>`}).join('')
+    : `<span class="mut">Aucune prime${MOT.who === 'all' ? ' pour l’instant' : ' pour ce choix'}.</span>`;
   h += '<div class="row" style="margin-top:.6rem"><button class="pri" data-mot="newprime">+ Prime ponctuelle</button></div></div>';
 
   box.innerHTML = h; motClics(box, motivAction);
+  $('#motWho').onchange = e => {MOT.who = e.target.value; drawMotivList()};
 }
 // un seul gestionnaire de clic à la fois, remplacé à chaque écran
 function motClics(box, f){box.onclick = e => {const b = e.target.closest('[data-mot]'); if(b) f(b.dataset.mot, b.dataset.id)}}
@@ -8109,15 +8191,14 @@ async function motResultats(){
 async function motivAction(a, id){
   if(a === 'newobj') return objectifEdit(null);
   if(a === 'newprime') return primeMotivEdit();
-  if(a === 'payer'){
-    if(!confirm('Marquer cette prime comme payée en espèces ? Une sortie de caisse sera créée automatiquement.')) return;
-    const d = await motRpc('motiv_prime_payer_caisse', {p_id:Number(id)}, 'Prime payée : sortie de caisse enregistrée.'); if(d) loadMotivation();
-    return;
+  if(a === 'puball'){
+    const l = MOT.primes.filter(p => p.statut !== 'annulee' && !p.publiee && eqHas(MOT.who, p.user_id));
+    if(!confirm(`Publier ${l.length} primes ? Chaque employé verra la sienne dans « Ma motivation ».`)) return;
+    await motRpc('motiv_primes_publier', {p_ids:l.map(p => p.id), p_publier:true}, 'Primes publiées.'); return loadMotivation();
   }
-  if(a === 'annuler'){
-    if(!confirm('Annuler cette prime ? Elle ne sera pas payée.')) return;
-    const d = await motRpc('motiv_prime_annuler', {p_id:Number(id)}, 'Prime annulée.'); if(d) loadMotivation();
-    return;
+  if(['payer', 'pub', 'unpub', 'modprime', 'supprime'].includes(a)){
+    const p = MOT.primes.find(x => String(x.id) === String(id)); if(p) await motPrimeAction(a, p);
+    return loadMotivation();
   }
   if(a === 'obj'){
     const o = MOT.objectifs.find(x => String(x.id) === String(id)); if(!o) return loadMotivation();
@@ -8190,10 +8271,17 @@ function drawMotivObjectif(){
 async function resultatsSaisir(o){
   const act = {}; MOT.resultats.forEach(x => {act[x.user_id || ''] = Number(x.total)});
   const gens = o.mode === 'equipe' ? [{id:'', full_name:'Total de l’équipe'}] : [...MOT.members].sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'fr', {sensitivity:'base'}));
+  const ids = gens.map(m => m.id), eqs = o.mode === 'equipe' ? [] : eqOpts(ids);
+  let eq0 = 'all'; try{eq0 = localStorage.getItem('ph_moteq') || 'all'}catch(_){}
+  if(!eqs.some(x => x[0] === eq0)) eq0 = 'all';
   const v = await askForm({title:'Résultats · ' + o.titre, fields:[
     {k:'jour', label:'Résultats arrêtés au', type:'date', req:true, value:todayDZ()},
     {k:'s', type:'sep', label:o.mode === 'equipe' ? 'Total vendu depuis le début' : 'Total vendu par chacun depuis le début', hint:`Recopiez le total d’Easypharm depuis le ${motDate(o.periode_debut)}. La progression est calculée toute seule. Laissez vide ou ne touchez pas s’il n’y a rien de nouveau.`},
+    ...(eqs.length ? [{k:'_eq', type:'html', html:`<label>Afficher<select id="rsEq">${eqSel([['all', 'Tous les employés'], ...eqs], eq0)}</select></label>`}] : []),
     ...gens.map((m, i) => ({k:'t' + i, label:m.full_name || '(sans nom)', type:'number', value:act[m.id] ?? ''}))],
+    init:box => {const sl = box.querySelector('#rsEq'); if(!sl) return;
+      const f = () => {gens.forEach((m, i) => {box.querySelector('#hf_t' + i).closest('label').hidden = !eqHas(sl.value, m.id)}); try{localStorage.setItem('ph_moteq', sl.value)}catch(_){}};
+      sl.onchange = f; f()},
     check:v => gens.some((m, i) => v['t' + i] < 0) ? 'Un total ne peut pas être négatif.' : ''});
   if(!v) return;
   const lignes = gens.map((m, i) => ({user_id:m.id || null, total:v['t' + i]})).filter(x => x.total !== null && x.total !== (act[x.user_id || ''] ?? 0));
@@ -8220,6 +8308,7 @@ function drawMotivRepartir(){
   let h = `<div class="card"><div class="acts"><button data-mot="backobj">‹ Retour</button></div>
     <h3>Répartir « ${esc(R.objectif.titre)} »</h3>
     <p class="mut" style="margin:.1rem 0 .5rem"><small>${fnum(R.objectif.quantite_totale)} unités × ${fnum(R.objectif.taux_unite)} DA = <b>${fmoney(R.total)}</b> à répartir entre les employés qui ont contribué.</small></p>`;
+  h += eqBar(R.lines.map(x => x.user_id));
   h += R.lines.map((x, i) => `<label class="fopt"><input type="checkbox" data-ri="${i}" data-rf="inc"${x.include ? ' checked' : ''}><span>${esc(x.nom)}</span></label>
     <input type="number" min="0" step="any" inputmode="decimal" data-ri="${i}" data-rf="m" placeholder="Montant (DA)" value="${x.montant}"${x.include ? '' : ' disabled'} style="margin:.2rem 0 .6rem">`).join('');
   h += `<div class="row"><button data-mot="egal">Répartir également entre les cochés</button></div>
@@ -8227,6 +8316,7 @@ function drawMotivRepartir(){
     <div class="acts"><button class="pri" data-mot="confirmerCloture">Confirmer la clôture</button><button data-mot="backobj">Annuler</button></div></div>`;
   box.innerHTML = h;
   motClics(box, repartAction);
+  box.querySelectorAll('[data-eqp]').forEach(b => b.onclick = () => {const q = b.dataset.eqp; R.lines.forEach(x => {x.include = q !== 'none' && eqHas(q, x.user_id); if(!x.include) x.montant = ''}); drawMotivRepartir()});
   box.querySelectorAll('[data-rf="m"]').forEach(el => el.oninput = e => {
     const i = Number(e.target.dataset.ri), x = R.lines[i]; if(!x) return;
     x.montant = e.target.value;
@@ -8254,16 +8344,42 @@ async function repartAction(a){
     if(d && d.ok){MOT.repart = null; MOT.view = 'list'; MOT.detail = null; loadMotivation()}
   }
 }
-async function primeMotivEdit(){
-  const emp = MOT.members.map(m => [m.id, m.full_name || '(sans nom)']);
+async function primeMotivEdit(seul){   // seul = {id, full_name} : depuis le dossier d'un employé
+  const mem = seul ? [seul] : eqTri(MOT.members);
   const v = await askForm({title:'Prime ponctuelle', ok:'Créer', fields:[
-    {k:'user', label:'Employé', type:'select', req:true, opts:emp},
-    {k:'montant', label:'Montant (DA)', type:'number', req:true},
+    ...(seul ? [{k:'_w', type:'sep', label:'Pour ' + seul.full_name}] : [...whoFields(mem, MOT.who === 'all' ? [] : mem.filter(m => eqHas(MOT.who, m.id)).map(m => m.id)), {k:'_p', type:'sep', label:'La prime'}]),
+    {k:'montant', label:seul ? 'Montant (DA)' : 'Montant par personne (DA)', type:'number', req:true},
     {k:'titre', label:'Titre', max:120, req:true, hint:'Ex. « Prime trimestrielle T4 2026 ».'},
-    {k:'note', label:'Note (optionnel)', max:300}]});
+    {k:'note', label:'Note (optionnel, non visible par l’employé)', max:300},
+    {k:'pub', type:'check', label:'Publier tout de suite (visible dans « Ma motivation »)', value:false}],
+    init:box => {if(!seul) whoInit(box, mem, 'Créer')},
+    check:v => seul || whoIds(mem, v).length ? '' : 'Choisissez au moins une personne.'});
   if(!v) return;
-  const d = await motRpc('motiv_prime_creer', {p_user:v.user, p_montant:Number(v.montant), p_titre:v.titre, p_note:v.note || null}, 'Prime créée.');
-  if(d && d.ok) loadMotivation();
+  const ids = seul ? [seul.id] : whoIds(mem, v), n = ids.length;
+  const d = await motRpc('motiv_primes_creer_lot', {p_users:ids, p_montant:Number(v.montant), p_titre:v.titre, p_note:v.note || null, p_publier:!!v.pub}, n > 1 ? `Prime créée pour ${n} personnes.` : 'Prime créée.');
+  if(d && d.ok && !seul) loadMotivation();
+}
+// Publier, modifier, supprimer une prime (aussi depuis le dossier de l'employé). Renvoie vrai si quelque chose a changé.
+async function motPrimeAction(a, p){
+  let d = null;
+  const lie = p.statut === 'payee_caisse' ? 'caisse' : p.statut === 'integree_paie' ? 'fiche' : '', fm = p.fiche_mois ? ' de ' + ptYmLabel(String(p.fiche_mois).slice(0, 7)) : '';
+  if(a === 'payer'){
+    if(!confirm(`Payer « ${p.titre} » (${fmoney(p.montant)}) en espèces à ${p.nom || 'cet employé'} ? Une sortie de caisse sera créée automatiquement.`)) return false;
+    d = await motRpc('motiv_prime_payer_caisse', {p_id:p.id}, 'Prime payée : sortie de caisse enregistrée.');
+  }else if(a === 'pub' || a === 'unpub') d = await motRpc('motiv_primes_publier', {p_ids:[p.id], p_publier:a === 'pub'}, a === 'pub' ? 'Prime publiée : l’employé la voit dans « Ma motivation ».' : 'Prime retirée de la vue de l’employé.');
+  else if(a === 'modprime'){
+    const v = await askForm({title:'Modifier la prime', fields:[
+      {k:'_p', type:'sep', label:p.nom || '(ancien membre)', hint:lie === 'caisse' ? 'Déjà payée en espèces : la sortie de caisse sera corrigée aussi.' : lie === 'fiche' ? `Déjà sur la fiche de paie${fm} : son brouillon sera corrigé aussi.` : ''},
+      {k:'montant', label:'Montant (DA)', type:'number', req:true, value:p.montant}, {k:'titre', label:'Titre', max:120, req:true, value:p.titre},
+      {k:'note', label:'Note (optionnel, non visible par l’employé)', max:300, value:p.note || ''}]});
+    if(!v) return false;
+    d = await motRpc('motiv_prime_modifier', {p_id:p.id, p_montant:Number(v.montant), p_titre:v.titre, p_note:v.note || null}, 'Prime modifiée.' + (lie === 'caisse' ? ' La caisse est corrigée.' : ''));
+  }else if(a === 'supprime'){
+    if(!confirm(`Supprimer « ${p.titre} » (${fmoney(p.montant)}) de ${p.nom || 'cet employé'} ?` + (lie === 'caisse' ? '\nElle est déjà payée : la sortie de caisse sera supprimée aussi, et l’argent reviendra dans la caisse.' : lie === 'fiche' ? `\nElle sera aussi retirée du brouillon de la fiche de paie${fm}.` : ''))) return false;
+    d = await motRpc('motiv_prime_supprimer', {p_id:p.id});
+    if(d && d.ok) toast('Prime supprimée.' + (d.fiche_a_verifier ? ' Sa ligne n’a pas été retrouvée dans la fiche de paie : vérifiez le brouillon.' : ''));
+  }
+  return !!(d && d.ok);
 }
 
 /* ----- Ma motivation (employé) ----- */
@@ -8364,8 +8480,9 @@ function viewMyPay(){
 }
 async function loadMyPay(){
   if(tab !== 'mapaie') return;
-  const {data, error} = await db.rpc('paie_mes_fiches');
+  const [{data, error}, pm] = await Promise.all([db.rpc('paie_mes_fiches'), db.rpc('primes_mes_attributions')]);
   if(tab !== 'mapaie') return;
+  PA.minePr = pm.error || !Array.isArray(pm.data) ? [] : pm.data;
   if(error) return $('#view').innerHTML = `<h2>Ma paie</h2><div class="card t-bad">Lecture impossible : ${esc(error.message)}<br><small>Avez-vous bien lancé l’étape 11 dans Supabase ?</small></div>`;
   PA.mine = data || []; drawMyPay();
 }
@@ -8378,6 +8495,7 @@ function drawMyPay(){
     box.innerHTML = PA.mine.length ? `<div class="card"><p class="mut" style="margin:.1rem 0 .5rem"><small>Vos fiches de paie publiées par l’administrateur.</small></p>${PA.mine.map(f => `<div class="rrow"><div class="rl"><b>${esc(ptYmLabel(String(f.mois).slice(0, 7)))}</b>${f.vue_le ? '' : ' <span class="tag t-info">Nouvelle</span>'}${Number(f.hs_minutes) ? `<br><small class="mut">dont ${esc(fdur(f.hs_minutes))} d’heures supplémentaires</small>` : ''}</div>
       <div class="rr"><b class="num">${fmoney(f.net)}</b><div class="acts"><button data-mp="open" data-id="${f.id}">Voir ma fiche</button></div></div></div>`).join('')}</div>`
       : '<div class="card mut">Aucune fiche de paie n’a encore été publiée pour vous.</div>';
+    if((PA.minePr || []).length) box.innerHTML += `<div class="card"><h3 style="margin-top:0">Mes primes</h3>${PA.minePr.map(a => `<div class="rrow"><div class="rl"><b>${esc(a.nom_type)}</b><br><small class="mut">${a.recurrent ? `Chaque mois depuis ${esc(ptYmLabel(a.mois_debut.slice(0, 7)))}${a.mois_fin ? ' jusqu’à ' + esc(ptYmLabel(a.mois_fin.slice(0, 7))) : ''}` : esc(ptYmLabel(a.mois_debut.slice(0, 7)))}</small></div><div class="rr"><b class="num">${fmoney(a.montant)}</b></div></div>`).join('')}<p class="mut" style="margin:.5rem 0 0"><small>Montants avant retenues (CNAS, impôt). Elles sont versées avec la fiche de paie du mois.</small></p></div>`;
   }
   box.querySelectorAll('[data-mp]').forEach(b => b.onclick = async () => {
     const a = b.dataset.mp;
@@ -8614,7 +8732,7 @@ async function mdpReset(id, nom, role){
   if(tab === 'employes') loadEmpDossier(); else viewComptes();
 }
 /* ---- Employés (étape 28) : chaque employé relie son dossier, son compte DawaCore et son numéro de pointeuse ---- */
-const EMP = {id:null, list:null, dos:null, ym:null};
+const EMP = {id:null, list:null, dos:null, ym:null, eq:'all', primes:null};
 const empOn = () => !!me && !isPoste() && (me.role === 'owner' || can('paie', 'voir') || can('utilisateurs', 'voir'));
 const EMPERR = {pas_de_droit:'Action réservée à l’administrateur.', nom_invalide:'Indiquez un nom (80 caractères au plus).',
   salarie_introuvable:'Cette fiche salarié n’existe plus.', salarie_deja_lie:'Cette fiche salarié a déjà un dossier.',
@@ -8622,6 +8740,8 @@ const EMPERR = {pas_de_droit:'Action réservée à l’administrateur.', nom_inv
   email_invalide:'Adresse e-mail invalide.', mdp_invalide:'Le mot de passe doit faire de 8 à 72 caractères, sans espace au début ni à la fin.',
   email_utilise:'Cette adresse e-mail est déjà utilisée par un autre compte.', personne_invalide:'Cet employé ne peut pas être modifié ici.',
   rib_invalide:'Le RIB doit comporter 20 chiffres (les espaces sont acceptés).',
+  equipe_nom_invalide:'Donnez un nom à l’équipe (40 caractères au plus).', equipe_nom_pris:'Une équipe porte déjà ce nom.', aucun_employe:'Choisissez au moins une personne.', equipe_introuvable:'Cette équipe n’existe plus.',
+  equipe_a_des_taches:'Des tâches de l’Accueil sont données à cette équipe : changez-les ou supprimez-les d’abord.',
   a_des_donnees:'Impossible de le retirer : il a déjà des pointages, des fiches de paie, des heures supplémentaires ou des demandes.'};
 const EMPDM = {conge:'Congé', absence:'Absence', document:'Document'};
 const EMPDS = {en_attente:['En attente', 't-warn'], acceptee:['Acceptée', 't-ok'], refusee:['Refusée', 't-bad'], annulee:['Annulée', 't-gray']};
@@ -8637,7 +8757,7 @@ function viewEmployes(){
   if(EMP.id) loadEmpDossier(); else loadEmployes();
 }
 async function loadEmployes(){
-  const {data, error} = await db.rpc('employes_liste');
+  const [{data, error}] = await Promise.all([db.rpc('employes_liste'), eqLoad()]);
   if(tab !== 'employes' || EMP.id) return;
   const box = $('#empBox'); if(!box) return;
   if(error || !data) return box.innerHTML = '<div class="card t-bad">Lecture impossible.<br><small>Avez-vous bien lancé l’étape 30 dans Supabase ?</small></div>';
@@ -8671,10 +8791,21 @@ function drawEmployes(){
   const P = L.peut || {}, emps = L.employes || [];
   let h = `<div class="card"><p class="mut" style="margin:0 0 .6rem"><small>Chaque employé relie trois choses : son <b>dossier</b> (identité, paie, pointage, demandes), son <b>compte DawaCore</b> pour se connecter (facultatif) et son <b>numéro sur la pointeuse</b>. Cliquez sur un nom pour ouvrir son dossier.</small></p>
     ${P.creer ? '<div class="row"><button class="pri" data-emp="new">+ Nouvel employé sans compte DawaCore</button></div>' : ''}</div>`;
-  h += `<div class="card"><h3 style="margin-top:0">Employés (${emps.length})</h3>
+  if(me.role === 'owner' && EQ.ok){
+    const nomDe = u => (emps.find(e => e.id === u) || {}).nom;
+    h += `<div class="card" id="eqCard"><h3 style="margin-top:0">Équipes (${EQ.rows.length})</h3>
+      <p class="mut" style="margin:.1rem 0 .5rem"><small>Regroupez vos employés, par exemple « Vente » et « Sécurité ». Le nom de l’équipe apparaît ensuite partout où vous choisissez des personnes : primes, paie, motivation, pointage, heures supp., demandes, tâches.</small></p>
+      ${EQ.rows.map(e => `<div class="rrow"><div class="rl"><b>${esc(e.nom)}</b> <small class="mut">(${e.membres.length})</small><br><small>${e.membres.length ? e.membres.map(nomDe).filter(Boolean).map(esc).join(', ') : '<span class="mut">Personne pour l’instant</span>'}</small></div>
+        <div class="rr"><div class="acts"><button data-emp="eqedit" data-id="${e.id}">Modifier</button><button class="danger" data-emp="eqdel" data-id="${e.id}">Supprimer</button></div></div></div>`).join('')}
+      <div class="row" style="margin-top:.6rem"><button class="pri" data-emp="eqnew">+ Nouvelle équipe</button></div></div>`;
+  }
+  const eqNoms = u => EQ.rows.filter(q => q.membres.includes(u)).map(q => q.nom).join(', ');
+  const eO = [['all', 'Tous les employés'], ...eqOpts(emps.map(e => e.id))]; if(!eO.some(o => o[0] === EMP.eq)) EMP.eq = 'all';
+  const vus = emps.filter(e => eqHas(EMP.eq, e.id));
+  h += `<div class="card"><h3 style="margin-top:0">Employés (${vus.length})</h3>${eO.length > 1 ? `<label>Afficher<select id="empEq">${eqSel(eO, EMP.eq)}</select></label>` : ''}
     <div class="emphead${P.paie ? ' p' : ''}" aria-hidden="true"><span>Employé</span><span>Compte DawaCore</span><span>Pointeuse</span>${P.paie ? '<span>Salaire de base</span>' : ''}</div>`;
-  h += emps.length ? emps.map(e => `<div class="emprow${P.paie ? ' p' : ''}">
-      <div><button class="link" data-emp="open" data-id="${e.id}"><b>${esc(e.nom || '(sans nom)')}</b></button><br><small class="mut">${e.salarie ? esc(e.salarie.poste || 'Poste non renseigné') : 'Pas de fiche salarié'} · ${e.role === 'adjoint' ? 'Adjoint' : 'Employé'}</small></div>
+  h += vus.length ? vus.map(e => `<div class="emprow${P.paie ? ' p' : ''}">
+      <div><button class="link" data-emp="open" data-id="${e.id}"><b>${esc(e.nom || '(sans nom)')}</b></button><br><small class="mut">${e.salarie ? esc(e.salarie.poste || 'Poste non renseigné') : 'Pas de fiche salarié'} · ${e.role === 'adjoint' ? 'Adjoint' : 'Employé'}${eqNoms(e.id) ? ' · Équipe : ' + esc(eqNoms(e.id)) : ''}</small></div>
       <div>${empAccesTag(e)}</div>
       <div>${P.pointeuse ? empZkSelect(e.id, e.numero, e.nom) : e.numero ? 'N° ' + esc(e.numero) : '<span class="mut">—</span>'}</div>
       ${P.paie ? `<div class="num">${e.salaire != null ? fmoney(e.salaire) : '<span class="mut">—</span>'}</div>` : ''}</div>`).join('')
@@ -8686,16 +8817,18 @@ function drawEmployes(){
     ${seuls.map(x => `<div class="rrow"><div class="rl"><b>${esc([x.prenom, x.nom].filter(Boolean).join(' '))}</b>${x.poste ? ` <small class="mut">· ${esc(x.poste)}</small>` : ''}</div>${P.creer ? `<div class="acts"><button data-emp="mk" data-id="${x.id}">Créer son dossier</button></div>` : ''}</div>`).join('')}</div>`;
   box.innerHTML = h;
   box.onclick = ev => {const b = ev.target.closest('[data-emp]'); if(b) empAction(b.dataset.emp, b.dataset.id, b.dataset)};
+  if($('#empEq')) $('#empEq').onchange = e => {EMP.eq = e.target.value; drawEmployes()};
   empZkBind(box);
 }
 async function loadEmpDossier(){
   const id = EMP.id;
-  const [d, l] = await Promise.all([db.rpc('employe_dossier', {p_user:id, p_mois:EMP.ym ? EMP.ym + '-01' : null}), EMP.list ? Promise.resolve(null) : db.rpc('employes_liste')]);
+  const [d, l, pr] = await Promise.all([db.rpc('employe_dossier', {p_user:id, p_mois:EMP.ym ? EMP.ym + '-01' : null}), EMP.list ? Promise.resolve(null) : db.rpc('employes_liste'), me.role === 'owner' ? db.rpc('motiv_primes_liste', {p_user:id}) : Promise.resolve(null)]);
   if(tab !== 'employes' || EMP.id !== id) return;
   const box = $('#empBox'); if(!box) return;
   if(l && l.data && l.data.ok) EMP.list = l.data;
   if(d.error || !d.data) return box.innerHTML = '<div class="card t-bad">Lecture impossible.<br><small>Avez-vous bien lancé l’étape 30 dans Supabase ?</small></div>';
   if(!d.data.ok){EMP.id = null; return loadEmployes()}
+  EMP.primes = pr && !pr.error && Array.isArray(pr.data) ? pr.data : null;
   EMP.dos = d.data; EMP.ym = String(d.data.mois).slice(0, 7);
   drawEmpDossier();
 }
@@ -8706,7 +8839,7 @@ function drawEmpDossier(){
   const go = t => tabOk(t) ? `<button data-emp="go" data-t="${t}"` : null;
   let h = `<div class="card"><div class="acts"><button data-emp="back">‹ Tous les employés</button></div>
     <h2 style="margin:.6rem 0 .2rem">${esc(p.nom || '(sans nom)')}</h2>
-    <p style="margin:0">${x && x.poste ? esc(x.poste) + ' · ' : ''}${p.role === 'adjoint' ? 'Adjoint' : 'Employé'} &nbsp;${empAccesTag(p)}</p></div>`;
+    <p style="margin:0">${x && x.poste ? esc(x.poste) + ' · ' : ''}${p.role === 'adjoint' ? 'Adjoint' : 'Employé'} &nbsp;${empAccesTag(p)}</p>${me.role === 'owner' && EQ.ok && p.approved ? `<div class="item" style="align-items:center;margin-top:.5rem"><span>Équipe : <b>${esc(EQ.rows.filter(q => q.membres.includes(p.id)).map(q => q.nom).join(', ') || 'aucune')}</b></span><button data-emp="eqde">Changer</button></div>` : ''}</div>`;
   // Identité
   h += `<div class="card"><h3 style="margin-top:0">Identité</h3>
     ${it('Nom', x ? esc(x.nom) : no)}${it('Prénom', x && x.prenom ? esc(x.prenom) : no)}${it('Poste', x && x.poste ? esc(x.poste) : no)}
@@ -8735,6 +8868,7 @@ function drawEmpDossier(){
         <div class="rr"><span class="num">${fmoney(f.net)}</span>${go('paie') ? ` ${go('paie')} data-a="view" data-id="${f.id}" data-m="${String(f.mois).slice(0, 7)}">Ouvrir</button>` : ''}</div></div>`).join('') : '<span class="mut">Aucune fiche de paie.</span>'}
       ${P.paie_mod && pa.profil && go('paie') && !pa.fiches.some(f => String(f.mois).slice(0, 7) === EMP.ym) ? `<div class="row">${go('paie')} data-a="new" data-m="${EMP.ym}">Faire la fiche de ${esc(ptYmLabel(EMP.ym))}</button></div>` : ''}</div>`;
   }
+  h += empPrimesHtml();
   // Pointage + heures supplémentaires du mois
   if(pt || hs){
     h += `<div class="card"><div class="ptnav"><button data-emp="mois" data-id="-1" aria-label="Mois précédent">‹</button><span class="grow">${esc(ptYmLabel(EMP.ym))}</span><button data-emp="mois" data-id="1" aria-label="Mois suivant"${EMP.ym >= todayDZ().slice(0, 7) ? ' disabled' : ''}>›</button></div>`;
@@ -8753,11 +8887,61 @@ function drawEmpDossier(){
   box.onclick = ev => {const b = ev.target.closest('[data-emp]'); if(b) empAction(b.dataset.emp, b.dataset.id, b.dataset)};
   empZkBind(box);
 }
+async function eqEdit(q){
+  const l = eqTri(((EMP.list || {}).employes || []).filter(e => e.approved).map(e => ({id:e.id, full_name:e.nom})));
+  if(!l.length) return toast('Aucun employé pour l’instant.');
+  const v = await askForm({title:q ? 'Modifier l’équipe' : 'Nouvelle équipe', fields:[
+    {k:'nom', label:'Nom de l’équipe', max:40, req:true, value:q ? q.nom : '', hint:'Ex. Vente, Sécurité.'},
+    {k:'_w', type:'sep', label:'Qui en fait partie ?', hint:'Une personne peut être dans plusieurs équipes.'},
+    ...l.map((m, i) => ({k:'w' + i, type:'check', label:m.full_name || '(sans nom)', value:!!q && q.membres.includes(m.id)}))],
+    check:v => whoIds(l, v).length ? '' : 'Choisissez au moins une personne.'});
+  if(!v) return;
+  const d = await empRpc('equipe_save', {p_id:q ? q.id : null, p_nom:v.nom, p_membres:whoIds(l, v)}, q ? 'Équipe modifiée.' : 'Équipe créée.');
+  if(d){await eqLoad(true); drawEmployes()}
+}
+// les équipes d'une personne, depuis son dossier
+async function eqDe(p){
+  if(!EQ.rows.length) return eqEdit(null);
+  const v = await askForm({title:'Équipes de ' + (p.nom || 'cet employé'), fields:EQ.rows.map(q => ({k:'q' + q.id, type:'check', label:q.nom, value:q.membres.includes(p.id)}))});
+  if(!v) return;
+  let n = 0;
+  for(const q of EQ.rows){
+    const la = q.membres.includes(p.id), on = !!v['q' + q.id]; if(la === on) continue;
+    if(!on && q.membres.length === 1){toast(`${p.nom} est la seule personne de l’équipe « ${q.nom} » : supprimez l’équipe si elle ne sert plus.`); continue}
+    if(await empRpc('equipe_save', {p_id:q.id, p_nom:q.nom, p_membres:on ? [...q.membres, p.id] : q.membres.filter(u => u !== p.id)})) n++;
+  }
+  if(n) toast('Équipes mises à jour.');
+  await eqLoad(true); loadEmpDossier();
+}
+async function eqDel(q){
+  if(!q || !confirm(`Supprimer l’équipe « ${q.nom} » ?\nLes employés et leurs données ne changent pas.`)) return;
+  const d = await empRpc('equipe_supprimer', {p_id:q.id}, 'Équipe supprimée.');
+  if(d){await eqLoad(true); drawEmployes()}
+}
+// Dossier : primes de motivation reçues en espèces, mois par mois (mois du paiement)
+function empPrimesHtml(){
+  const L = EMP.primes; if(!L) return '';
+  const pay = L.filter(p => p.statut === 'payee_caisse' && p.payee_le), att = L.filter(p => p.statut === 'a_payer'), som = l => l.reduce((t, p) => t + Number(p.montant), 0);
+  const mois = [...new Set(pay.map(p => dayOf(p.payee_le).slice(0, 7)))].sort().reverse(), an = todayDZ().slice(0, 4);
+  const row = p => `<div class="rrow"><div class="rl"><b>${esc(p.titre)}</b> ${pubTag(p.publiee)}<br><small class="mut">${p.statut === 'payee_caisse' ? 'Payée le ' + fday(dayOf(p.payee_le)) : 'En attente de paiement'}${p.source === 'objectif' ? ' · objectif de vente' : ''}</small></div>
+    <div class="rr"><b class="num">${fmoney(p.montant)}</b><div class="acts">${p.statut === 'a_payer' ? `<button class="pri" data-emp="prime" data-a="payer" data-id="${p.id}">Payer en espèces</button>` : ''}<button data-emp="prime" data-a="${p.publiee ? 'unpub' : 'pub'}" data-id="${p.id}">${p.publiee ? 'Ne plus publier' : 'Publier'}</button><button data-emp="prime" data-a="modprime" data-id="${p.id}">Modifier</button><button class="danger" data-emp="prime" data-a="supprime" data-id="${p.id}">Supprimer</button></div></div></div>`;
+  return `<div class="card" id="empPrimes"><h3 style="margin-top:0">Primes reçues en espèces</h3>
+    ${pay.length ? `<div class="item"><span class="mut">Total ${an}</span><b class="num">${fmoney(som(pay.filter(p => dayOf(p.payee_le).slice(0, 4) === an)))}</b></div>` : ''}
+    ${mois.length ? mois.map((m, i) => {const l = pay.filter(p => dayOf(p.payee_le).slice(0, 7) === m), n = l.filter(p => !p.publiee).length;
+      return `<details class="mres"${i ? '' : ' open'}><summary><span>${esc(ptYmLabel(m))} <small class="${n ? 't-warn' : 't-ok'}">${n ? (n === l.length ? (l.length > 1 ? 'non publiées' : 'non publiée') : `${n} non ${plural(n, 'publiée', 'publiées')}`) : (l.length > 1 ? 'publiées' : 'publiée')}</small></span><b class="num">${fmoney(som(l))}</b></summary>${l.map(row).join('')}</details>`}).join('')
+      : '<span class="mut">Aucune prime payée en espèces pour l’instant.</span>'}
+    ${att.length ? `<div class="fgrp">À payer : ${fmoney(som(att))}</div>${att.map(row).join('')}` : ''}
+    <div class="row" style="margin-top:.6rem">${EMP.dos && EMP.dos.profil.approved ? '<button class="pri" data-emp="primenew">+ Nouvelle prime</button>' : ''}<button data-emp="go" data-t="motivation">Ouvrir Motivation</button></div></div>`;
+}
 function empGo(t){sel.clear(); editId = null; renId = null; fRen = null; tab = t; window.scrollTo(0, 0); render()}
 async function empAction(a, id, ds){
   if(a === 'open'){EMP.id = id; EMP.ym = null; EMP.dos = null; window.scrollTo(0, 0); $('#empBox').innerHTML = '<div class="card mut">Chargement…</div>'; return loadEmpDossier()}
   if(a === 'back'){EMP.id = null; EMP.dos = null; $('#empBox').innerHTML = '<div class="card mut">Chargement…</div>'; return loadEmployes()}
   if(a === 'new') return empNew();
+  if(a === 'eqnew') return eqEdit(null);
+  if(a === 'eqedit') return eqEdit(eqRow('eq:' + id));
+  if(a === 'eqdel') return eqDel(eqRow('eq:' + id));
+  if(a === 'prime'){const p = (EMP.primes || []).find(x => String(x.id) === String(id)); if(p) await motPrimeAction(ds.a, p); return loadEmpDossier()}
   if(a === 'mk'){
     const x = ((EMP.list || {}).salaries_seuls || []).find(z => String(z.id) === String(id)); if(!x) return loadEmployes();
     if(!confirm(`Créer le dossier de ${[x.prenom, x.nom].filter(Boolean).join(' ')} (sans accès DawaCore) ?`)) return;
@@ -8768,6 +8952,8 @@ async function empAction(a, id, ds){
   const D = EMP.dos; if(!D) return;
   const p = D.profil;
   if(a === 'mois'){EMP.ym = ptShift(EMP.ym, Number(id)); return loadEmpDossier()}
+  if(a === 'primenew'){await primeMotivEdit({id:p.id, full_name:p.nom || '(sans nom)'}); return loadEmpDossier()}
+  if(a === 'eqde') return eqDe(p);
   if(a === 'ident') return empIdentite();
   if(a === 'acces') return empAccesCreer();
   if(a === 'mdp') return mdpReset(p.id, p.nom, p.role);
@@ -8781,6 +8967,7 @@ async function empAction(a, id, ds){
     const t = ds.t;
     if(t === 'paie'){if(ds.m) PA.ym = ds.m; PA.jump = {a:ds.a, id:ds.a === 'view' ? Number(ds.id) : p.id}}
     if(t === 'pointage'){PT.who = p.id; PT.ym = EMP.ym; PT.sub = 'hist'}
+    if(t === 'motivation') MOT.who = p.id;
     if(t === 'recap'){RC.who = p.id; RC.ym = EMP.ym}
     if(t === 'hs' && typeof HS === 'object') HS.who = p.id;
     return empGo(t);
