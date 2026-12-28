@@ -112,6 +112,8 @@ button.pxn:hover{background:color-mix(in srgb,var(--pri) 8%,transparent)}.pxn>sp
 .fint button.on{background:color-mix(in srgb,var(--pri) 16%,var(--card));color:var(--txt);border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}.fint small{display:block;color:var(--mut)}.fint small.w{color:var(--warn)}.fint small.k{color:var(--ok)}
 .fint i{flex:none;width:2.1rem;height:2.1rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700;border:2px solid var(--line)}
 .fint .on i{border-color:var(--pri)}.fint .ok i{border-color:var(--ok);color:var(--ok)}
+.fcx{border-top:1px solid var(--line);padding:.55rem 0}.fcx .item{align-items:baseline}.fcq{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.35rem 0 .1rem}
+#hovFields .fcq label.fopt{margin:0!important;padding:.45rem .6rem;min-height:2.75rem}
 .fpv{border-top:1px solid var(--line);padding:.6rem 0}.fpv ul{margin:.2rem 0;padding:0;list-style:none}.fpv .item{align-items:baseline}
 .pxlg{display:flex;flex-wrap:wrap;gap:.2rem 1rem;color:var(--mut);font-size:.85rem;margin:.3rem 0}.pxlg .pxd{margin:0 .3rem 0 0}.pxlg .pxal{margin:0 .3rem 0 0}
 .pxcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:.7rem;margin-top:.7rem}
@@ -2824,7 +2826,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 70 (Vue par employé, création simple, Terminer le mois)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 71 (Cotisable et imposable demandés pour chaque prime)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -8423,14 +8425,21 @@ const FICERR = {pas_de_fiche:'pas de fiche de paie ce mois-là', pas_de_droit:'v
 async function pxVersFiche(items, ret){
   if(!items.length) return;
   const mot = items.filter(a => a.s === 'm'), cur = todayDZ().slice(0, 7), seulM = mot.length === items.length && !ret; let R = null, tour = 0;
+  // cotisable / imposable : une question par prime, avec son réglage habituel déjà en place (étape 71)
+  const CH = new Map();
+  if(!ret) items.forEach(a => {
+    const k = a.s + '|' + (a.s === 'p' ? a.type_id : cleanName(a.titre || '').toLowerCase()), t = a.s === 'p' ? PR.types.find(x => x.id === a.type_id) || {} : {}, c = t.cotisable !== false, i = t.imposable !== false;
+    if(!CH.has(k)) CH.set(k, {t:a.s === 'p' ? t : null, nom:a.nom_type, c, i, dc:c, di:i, l:[]}); CH.get(k).l.push(a)});
+  const rep = a => [...CH.values()].find(x => x.l.includes(a)), change = () => [...CH.values()].filter(x => x.t && x.t.id && (x.c !== x.dc || x.i !== x.di));
   const dep = ret ? items[0].mois_debut.slice(0, 7) : mot.length ? mot.map(a => a.mois_debut.slice(0, 7)).sort()[0] : PR.ym, ms = [];
   if(seulM) for(let m = dep; m <= cur && ms.length < 24; m = pxPlus(m, 1)) ms.push(m);
   const ym0 = seulM ? (ms.includes(PR.ym) ? PR.ym : cur) : ret && mot.length ? dep : PR.ym, val = k => {const e = $('#hf_' + k); return e ? e.type === 'checkbox' ? e.checked : e.value : null};
-  const args = ap => ({p_items:items.map(a => ({s:a.s, id:a.id})), p_mois:pYm(val('mois') || ym0), p_retirer:!!ret, p_cotisable:val('cot') !== false, p_imposable:val('imp') !== false, p_republier:val('suite') === 'rep', p_apercu:ap});
+  const args = ap => ({p_items:items.map(a => {const x = rep(a); return x ? {s:a.s, id:a.id, c:x.c, i:x.i} : {s:a.s, id:a.id}}), p_mois:pYm(val('mois') || ym0), p_retirer:!!ret, p_cotisable:true, p_imposable:true, p_republier:val('suite') === 'rep', p_apercu:ap});
   const voir = async () => {
     const t = ++tour, z = $('#fpv'); $('#hovOk').disabled = true; z.innerHTML = '<p class="mut">Calcul…</p>';
     const {data, error} = await db.rpc('primes_fiches', args(true)); if(t !== tour || !$('#fpv')) return;
     if(error || !data || !data.ok){R = null; z.innerHTML = `<p class="t-bad">${error ? 'Calcul impossible : ' + esc(error.message) + '<br><small>Avez-vous bien lancé l’étape 69 dans Supabase ?</small>' : esc(PAERR[data && data.error] || FICERR[data && data.error] || 'Action refusée.')}</p>`; return}
+    if(CH.size && !data.choix){R = null; z.innerHTML = '<p class="t-bad">Il manque l’étape 71 dans Supabase : lancez le fichier « etape71_cotisable_imposable.sql », puis réessayez.</p>'; return}
     R = data; const np = R.fiches.filter(f => f.avant === 'publiee').length, sem = R.fiches.flatMap(f => f.lignes).some(x => x.semblable);
     z.innerHTML = (sem ? '<p class="t-warn">Attention : une fiche a déjà une ligne du même montant sous un autre nom. Vérifiez que ce n’est pas la même prime, sinon elle serait payée deux fois.</p>' : '')
       + R.fiches.map(f => `<div class="fpv"><div class="item"><b>${esc(f.nom)}</b><small class="${f.avant === 'publiee' ? 't-warn' : 'mut'}">${f.avant === 'publiee' ? 'Fiche publiée' : f.avant ? 'Fiche en brouillon' : 'Fiche à créer'}</small></div>
@@ -8443,10 +8452,14 @@ async function pxVersFiche(items, ret){
   };
   const v = askForm({title:`${ret ? 'Retirer de' : 'Mettre sur'} ${items.length > 1 ? 'les fiches de paie' : 'la fiche de paie'}${seulM ? '' : ' · ' + pxMoisDe(ym0)}`, ok:ret ? 'Retirer' : 'Mettre sur la fiche', fields:[
     ...(seulM ? [{k:'mois', type:'select', label:'Fiche de paie du mois de', opts:ms.map(m => [m, ptYmLabel(m)]), value:ym0}] : []),
-    ...(mot.length && !ret ? [{k:'cot', type:'check', label:'Motivation cotisable (la CNAS est retenue dessus)', value:true}, {k:'imp', type:'check', label:'Motivation imposable (elle compte pour l’IRG)', value:true}] : []),
+    ...(CH.size ? [{k:'_c', type:'sep', label:CH.size > 1 ? 'Ces primes sont-elles cotisables, imposables ?' : 'Cette prime est-elle cotisable, imposable ?', hint:'Cotisable : la CNAS est retenue dessus. Imposable : elle compte pour l’IRG.'},
+      {k:'chx', type:'html', html:[...CH.values()].map((x, n) => `<div class="fcx" role="group" aria-label="${esc(x.nom)}"><div class="item"><b>${esc(x.nom)}</b><small class="mut">${x.l.length > 1 ? `${x.l.length} primes, ` : ''}${fmoney(pxSum(x.l))}</small></div><div class="fcq"><label class="fopt"><input type="checkbox" data-cx="${n}" data-q="c"${x.c ? ' checked' : ''}><span>Cotisable</span></label><label class="fopt"><input type="checkbox" data-cx="${n}" data-q="i"${x.i ? ' checked' : ''}><span>Imposable</span></label></div></div>`).join('')},
+      {k:'garde', type:'check', label:'Retenir ces réponses pour les prochaines fois', value:false}] : []),
     {k:'pv', type:'html', html:'<div id="fpv" aria-live="polite"></div>'},
     {k:'pubz', type:'html', html:`<div class="fpv"><p class="t-warn" id="pbN" style="margin:.2rem 0"></p><label>Ensuite<select id="hf_suite"><option value="rep">La republier tout de suite</option><option value="br">La laisser en brouillon pour vérifier</option></select></label><small class="mut">En brouillon, l’employé ne voit plus sa fiche jusqu’à sa nouvelle publication dans Paie. Si le salaire est déjà versé, pensez à payer la différence.</small></div>`}],
-    init:box => {box.querySelector('#hf_pubz').hidden = true; ['mois', 'cot', 'imp'].forEach(k => {const e = box.querySelector('#hf_' + k); if(e) e.addEventListener('change', voir)}); setTimeout(voir, 0)},
+    init:box => {box.querySelector('#hf_pubz').hidden = true; const e = box.querySelector('#hf_mois'), g = box.querySelector('#hf_garde'); if(e) e.addEventListener('change', voir);
+      const montre = () => {if(g) g.closest('label').style.setProperty('display', can('paie', 'modifier') && change().length ? 'flex' : 'none', 'important')};
+      box.querySelectorAll('[data-cx]').forEach(b => b.addEventListener('change', () => {[...CH.values()][b.dataset.cx][b.dataset.q] = b.checked; montre(); voir()})); montre(); setTimeout(voir, 0)},
     check:() => R && R.fiches.length ? (envoi = args(false), '') : 'Rien à changer.'});
   let envoi = null;
   const ok = await v; $('#hovOk').disabled = false; tour++;
@@ -8454,8 +8467,10 @@ async function pxVersFiche(items, ret){
   const {data, error} = await db.rpc('primes_fiches', envoi);
   if(error || !data || !data.ok) toast(error ? 'Action impossible : ' + error.message : PAERR[data && data.error] || FICERR[data && data.error] || 'Action refusée. Rien n’a été changé.');
   else {
+    let rate2 = false;
+    if(ok.garde) for(const x of change()){const {data:d, error:e} = await db.rpc('primes_types_save', {p_id:x.t.id, p_nom:x.t.nom, p_cotisable:x.c, p_imposable:x.i, p_actif:x.t.actif}); if(e || !d || !d.ok) rate2 = true}
     const n = data.fiches.length, br = data.fiches.filter(f => f.apres !== 'publiee').length;
-    toast(`${n} ${plural(n, 'fiche de paie mise à jour', 'fiches de paie mises à jour')}.` + (br ? ` ${br} en brouillon : à publier dans Paie.` : n > 1 ? ' Elles sont publiées.' : ' Elle est publiée.'));
+    toast(`${n} ${plural(n, 'fiche de paie mise à jour', 'fiches de paie mises à jour')}.` + (br ? ` ${br} en brouillon : à publier dans Paie.` : n > 1 ? ' Elles sont publiées.' : ' Elle est publiée.') + (rate2 ? ' Les réponses n’ont pas pu être retenues pour la prochaine fois.' : ''));
   }
   if(!ret && seulM && data && data.ok && envoi.p_mois.slice(0, 7) !== PR.ym){PR.ym = envoi.p_mois.slice(0, 7)}
   loadPrimes();
