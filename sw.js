@@ -22,3 +22,26 @@ self.addEventListener('fetch', e => {
     }
   })());
 });
+
+/* Notifications (etape 72) : affichees par l'appareil, meme quand DawaCore est ferme. */
+self.addEventListener('push', e => e.waitUntil((async () => {
+  let d = {}; try{ d = e.data ? e.data.json() : {}; }catch(err){}
+  const l = await self.clients.matchAll({type:'window', includeUncontrolled:true});
+  if(d.essai) l.forEach(c => c.postMessage({dcRecu:true}));
+  // DawaCore est deja sous les yeux de la personne : il affiche lui-meme la nouveaute (sauf sur iPhone, qui exige toujours une notification)
+  if(!d.essai && l.some(c => c.focused && c.visibilityState === 'visible') && !/iPhone|iPad|Macintosh/.test(self.navigator.userAgent || '')) return;
+  await self.registration.showNotification(d.titre || 'DawaCore', {
+    body: d.texte || 'Ouvrez DawaCore pour voir la nouveaut\u00e9.', icon: 'icon-192.png', lang: 'fr',
+    tag: 'dc-' + (d.groupe || 'info'), data: {id: d.id || null}, vibrate: [200, 100, 200]
+  });
+})()));
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const id = e.notification.data && e.notification.data.id;
+  e.waitUntil((async () => {
+    const l = await self.clients.matchAll({type:'window', includeUncontrolled:true});
+    const c = l.find(x => x.url.startsWith(self.registration.scope));
+    if(c){ try{ await c.focus(); if(id) c.postMessage({dcNotif:id}); return; }catch(err){} }
+    await self.clients.openWindow(self.registration.scope + (id ? '#notif=' + id : ''));
+  })());
+});

@@ -1356,7 +1356,7 @@ $('#go').onclick=async()=>{
   start();
 };
 ['#email','#pw','#fn'].forEach(s=>$(s).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#go').click()}}));
-const logout=async()=>{pendPoll(false);await db.auth.signOut();me=null;perm={};tab='accueil';H=null;sel.clear();editId=null;renId=null;fRen=null;pendingNames=0;cptArchives=false;CQ=cqFresh();DR=drFresh();ntStop();show('auth')};
+const logout=async()=>{pendPoll(false);if(PUSH.on||PUSH.ep) await Promise.race([pushStop(true),pushDors(3000)]);await db.auth.signOut();me=null;perm={};tab='accueil';H=null;sel.clear();editId=null;renId=null;fRen=null;pendingNames=0;cptArchives=false;CQ=cqFresh();DR=drFresh();ntStop();show('auth')};
 $('#out').onclick=logout; $('#pOut').onclick=logout; $('#mfOut').onclick=logout; setTimeout(()=>pwEyes(document));
 // mot de passe provisoire donné par l'administrateur (étape 27) : la personne choisit le sien avant d'entrer
 $('#mff').onsubmit=async e=>{e.preventDefault();
@@ -1402,6 +1402,7 @@ function ntShort(it){return it.body ? `${it.title} — ${it.body}` : it.title}
 function ntAlert(fresh){
   if(!fresh.length) return;
   if(document.hidden){
+    if(PUSH.on) return;   // l'appareil reçoit déjà la vraie notification (étape 72)
     // Alerte de l'appareil : seulement si la personne l'a autorisée (et selon le navigateur ; sans effet quand l'application est fermée)
     fresh.slice(0, 3).forEach(it => {
       try{
@@ -1429,6 +1430,7 @@ async function ntLoad(){
   ntBell();
   if(!$('#ntov').hidden) ntDraw();
   uiPinsRefresh('notif');
+  if(PUSH.go){const id = PUSH.go; PUSH.go = null; if(NT.items.some(i => i.id === id)) setTimeout(() => ntGo(id), 0); else ntOpen()}   // ouvert en touchant une notification du téléphone
   if(!first) ntAlert(fresh);
 }
 function ntStart(){
@@ -1440,7 +1442,7 @@ function ntStart(){
       () => {clearTimeout(ntLoad.t); ntLoad.t = setTimeout(ntLoad, 300)}).subscribe();
   }catch(e){}
   NT.poll = setInterval(ntLoad, 60000);
-  ntLoad();
+  ntLoad(); pushSync();
 }
 function ntStop(){
   clearInterval(NT.poll); NT.poll = null; clearTimeout(ntLoad.t);
@@ -1451,10 +1453,7 @@ function ntStop(){
 }
 function ntDraw(){
   const L = $('#ntlist'); if(!L) return;
-  const perm = typeof Notification === 'undefined' ? 'none' : Notification.permission;
-  $('#ntperm').innerHTML = perm === 'default'
-    ? '<button id="ntAsk">Activer les alertes sur cet appareil</button><small class="mut" style="display:block;margin-top:.3rem">Une alerte s’affiche quand DawaCore est ouvert en arrière-plan. Elle ne s’affiche pas quand l’application est fermée.</small>'
-    : perm === 'denied' ? '<small class="mut">Les alertes de cet appareil sont bloquées dans les réglages du navigateur.</small>' : '';
+  $('#ntperm').innerHTML = pushBox();
   $('#ntAll').disabled = !NT.n; $('#ntDel').disabled = !NT.items.length;
   L.innerHTML = NT.items.length ? NT.items.map(i => `<div class="ntit${i.lue ? '' : ' nw'}">
       <button class="ntgo" data-id="${i.id}"><b>${esc(i.title)}</b>${i.body ? `<span>${esc(i.body)}</span>` : ''}<small class="mut">${esc(ntWhen(i.created_at))}${i.actor_nom ? ' · ' + esc(i.actor_nom) : ''}${i.lue ? '' : ' · nouveau'}</small></button>
@@ -1505,14 +1504,119 @@ $('#ntlist').addEventListener('click', async e => {
     ntBell(); ntDraw();
   }
 });
-$('#ntperm').addEventListener('click', async e => {
-  if(e.target.id !== 'ntAsk') return;
+
+/* ---- Notifications sur l'appareil, même application fermée (étape 72) ---- */
+const PUSH = {on:false, occ:false, msg:'', go:null, ep:null, recu:0};
+const pushApple = () => /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (/Macintosh/.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1);
+const pushOk = () => ntOn() && pwaOk() && window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && typeof Notification !== 'undefined';
+const pushVeut = v => {const k = 'dc_push_' + (me ? me.id : ''); try{if(v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v)}catch(e){} return null};   // 'oui', 'non' ou rien
+const pushNom = () => {const u = navigator.userAgent || ''; return (/Android/i.test(u) ? 'Android' : pushApple() ? 'iPhone / iPad' : /Windows/.test(u) ? 'PC Windows' : 'Ordinateur') + (/Edg/.test(u) ? ', Edge' : /Firefox/.test(u) ? ', Firefox' : /SamsungBrowser/.test(u) ? ', Samsung Internet' : /Chrome/.test(u) ? ', Chrome' : '')};
+const pushOct = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const pushReg = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, n) => setTimeout(() => n(new Error('sw')), 8000))]);
+const pushDors = n => new Promise(f => setTimeout(f, n));
+const PUSHBAT = 'Si rien n’arrive quand DawaCore est fermé : dans les réglages du téléphone, ouvrez Applications › Chrome (ou DawaCore) › Batterie et choisissez « Sans restriction », puis vérifiez que ses notifications sont autorisées.';
+function pushBox(){
+  if(!ntOn()) return '';
+  if(!pushOk()) return pushApple() && !pwaStandalone() ? '<small class="mut">Pour recevoir les notifications sur cet iPhone : dans Safari, touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez ensuite DawaCore depuis sa nouvelle icône.</small>'
+    : apkPlug() ? '<small class="mut">Cette application Android ne reçoit pas les notifications. Ouvrez DawaCore dans Chrome pour les activer.</small>' : '<small class="mut">Ce navigateur ne permet pas les notifications. Essayez avec Chrome.</small>';
+  const m = PUSH.msg ? `<small style="display:block;margin-top:.4rem" role="status">${PUSH.msg}</small>` : '';
+  if(Notification.permission === 'denied') return `<p class="t-warn" style="margin:.2rem 0">Les notifications sont bloquées sur cet appareil.</p><small class="mut">${/Android/i.test(navigator.userAgent) ? 'Dans Chrome, ouvrez DawaCore, touchez l’icône à gauche de l’adresse, puis Autorisations › Notifications › Autoriser.' : 'Cliquez sur l’icône à gauche de l’adresse, puis autorisez les notifications.'} Revenez ensuite ici.</small>${m}`;
+  if(PUSH.on) return `<p class="t-ok" style="margin:.2rem 0">✓ Notifications activées sur cet appareil</p><div class="acts"><button data-push="essai"${PUSH.occ ? ' disabled' : ''}>Envoyer un essai</button><button data-push="stop"${PUSH.occ ? ' disabled' : ''}>Désactiver</button></div>${m}`;
+  return `<button class="pri" data-push="oui"${PUSH.occ ? ' disabled' : ''}>${PUSH.occ ? 'Activation…' : 'Activer les notifications sur cet appareil'}</button><small class="mut" style="display:block;margin-top:.3rem">Elles arrivent même quand DawaCore est fermé.</small>${m}`;
+}
+function pushDraw(){
+  const z = $('#ntperm'); if(z && !$('#ntov').hidden) z.innerHTML = pushBox();
+  document.querySelectorAll('[data-push-accueil]').forEach(e => {const h = pushAccueil(); if(h) e.outerHTML = h; else e.remove()});
+}
+// rappel sur l'accueil, tant que la personne n'a pas choisi
+function pushAccueil(){
+  if(!pushOk() || PUSH.on || pushVeut() || Notification.permission === 'denied') return '';
+  return `<div class="card" data-push-accueil style="border-left:5px solid var(--pri)"><b>Recevoir les notifications sur cet appareil</b><br><small class="mut">Même quand DawaCore est fermé.</small>${PUSH.msg ? `<br><small class="t-warn">${PUSH.msg}</small>` : ''}
+    <div class="acts" style="margin-top:.5rem"><button class="pri" data-push="oui"${PUSH.occ ? ' disabled' : ''}>${PUSH.occ ? 'Activation…' : 'Activer'}</button><button data-push="non"${PUSH.occ ? ' disabled' : ''}>Non merci</button></div></div>`;
+}
+// inscrit cet appareil ; attendre : le programme d'envoi fabrique sa clé la toute première fois
+async function pushInscrire(attendre){
+  let cle = null;
+  for(let i = 0; i < (attendre ? 12 : 1) && !cle; i++){
+    if(i) await pushDors(1500);
+    const {data, error} = await db.rpc('push_cle');
+    if(error || !data || !data.ok) return {err:'sql'};
+    cle = data.cle;
+  }
+  if(!cle) return {err:'programme'};
   try{
-    const r = await Notification.requestPermission();
-    toast(r === 'granted' ? 'Alertes activées sur cet appareil.' : 'Alertes non activées.');
-  }catch(err){toast('Ce navigateur ne permet pas les alertes de l’appareil.')}
-  ntDraw();
+    const reg = await pushReg(), k = pushOct(cle); let sub = await reg.pushManager.getSubscription();
+    if(sub){const a = sub.options && sub.options.applicationServerKey; if(a && new Uint8Array(a).join() !== k.join()){await sub.unsubscribe(); sub = null}}
+    if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:k});
+    const j = sub.toJSON(), {data, error} = await db.rpc('push_abonner', {p_endpoint:sub.endpoint, p_p256dh:j.keys.p256dh, p_auth:j.keys.auth, p_appareil:pushNom()});
+    if(error || !data || !data.ok) return {err:'refus'};
+    PUSH.ep = sub.endpoint; return {ok:true};
+  }catch(e){return {err:e && e.message === 'sw' ? 'sw' : 'navigateur', txt:String(e && e.message || e)}}
+}
+const PUSHERR = {sql:'L’étape 72 n’est pas encore lancée dans Supabase.', programme:'Le programme d’envoi « notifier » ne répond pas. Vérifiez qu’il est créé dans Supabase, avec ce nom exact.', refus:'Cet appareil n’a pas pu être enregistré. Réessayez.', sw:'DawaCore n’est pas encore prêt sur cet appareil. Fermez-le, rouvrez-le, puis réessayez.', navigateur:'Le navigateur a refusé l’inscription. Vérifiez la connexion internet, puis réessayez.'};
+async function pushDiag(){   // pour le propriétaire : pourquoi l'envoi ne marche pas
+  if(!me || me.role !== 'owner') return '';
+  const {data:d} = await db.rpc('push_etat'); if(!d || !d.ok) return '';
+  if(d.erreur === 'pg_net') return ' Il faut aussi activer l’extension « pg_net » dans Supabase (Database › Extensions).';
+  return d.code === 404 ? ' Supabase ne trouve pas de programme nommé « notifier » (code 404).' : d.code === 401 ? ' Supabase refuse l’appel (code 401) : dans la page du programme « notifier », onglet Details, désactivez « Verify JWT ».' : d.code === 403 ? ' Le programme refuse l’appel (code 403) : relancez l’étape 72 dans Supabase.' : d.code >= 500 ? ` Le programme a rencontré une erreur (code ${d.code}).` : d.erreur ? ' ' + esc(d.erreur) : '';
+}
+async function pushActiver(){
+  if(PUSH.occ || !pushOk()) return;
+  PUSH.occ = true; PUSH.msg = '';
+  let p = Notification.permission; const ask = p === 'default' ? Notification.requestPermission() : null; pushDraw();
+  try{if(ask) p = await ask}catch(e){p = 'default'}
+  if(p !== 'granted'){PUSH.occ = false; PUSH.msg = p === 'denied' ? '' : 'Vous n’avez pas autorisé les notifications. Touchez « Activer », puis « Autoriser ».'; return pushDraw()}
+  const u = me && me.id, x = await pushInscrire(true); if(!me || me.id !== u){PUSH.occ = false; return}
+  PUSH.on = !!x.ok; if(x.ok) pushVeut('oui'); else PUSH.msg = PUSHERR[x.err] + (x.err === 'programme' ? await pushDiag() : '');
+  PUSH.occ = false; pushDraw();
+  if(x.ok){toast('Notifications activées sur cet appareil.'); pushEssai()}
+}
+async function pushEssai(){
+  if(PUSH.occ || !PUSH.ep) return;
+  PUSH.occ = true; PUSH.msg = 'Envoi de l’essai…'; pushDraw(); const t0 = Date.now();
+  const {data, error} = await db.rpc('push_essai', {p_endpoint:PUSH.ep});
+  if(error || !data || !data.ok){PUSH.occ = false; PUSH.msg = data && data.error === 'trop_vite' ? 'Attendez quelques secondes avant un nouvel essai.' : 'Essai impossible. Désactivez, puis réactivez les notifications.'; return pushDraw()}
+  for(let i = 0; i < 30 && PUSH.recu < t0; i++) await pushDors(500);
+  PUSH.msg = PUSH.recu >= t0 ? '<span class="t-ok">✓ Essai reçu.</span> ' + (/Android/i.test(navigator.userAgent) ? PUSHBAT : '') : 'L’essai n’est pas arrivé après 15 secondes.' + (await pushDiag() || ' ' + PUSHBAT);
+  PUSH.occ = false; pushDraw();
+}
+async function pushStop(garde){   // garde : on se déconnecte seulement, le choix de la personne reste
+  const ep = PUSH.ep; PUSH.on = false; PUSH.ep = null; PUSH.msg = '';
+  if(!garde) pushVeut('non');
+  try{
+    const reg = await navigator.serviceWorker.getRegistration(), sub = reg && reg.pushManager && await reg.pushManager.getSubscription();
+    if(sub || ep) await db.rpc('push_desabonner', {p_endpoint:sub ? sub.endpoint : ep});
+    if(sub) await sub.unsubscribe();
+  }catch(e){}
+}
+// à chaque ouverture : l'inscription est rafraîchie, ou retirée si une autre personne utilisait cet appareil
+async function pushSync(){
+  PUSH.on = false; PUSH.ep = null; PUSH.msg = '';
+  if(!('serviceWorker' in navigator) || !pwaOk()) return;
+  const u = me && me.id;
+  if(pushOk() && Notification.permission === 'granted' && pushVeut() === 'oui'){
+    const x = await pushInscrire(false); if(!me || me.id !== u) return;
+    PUSH.on = !!x.ok;
+  }else try{
+    const reg = await navigator.serviceWorker.getRegistration(), sub = reg && reg.pushManager && await reg.pushManager.getSubscription();
+    if(sub){await db.rpc('push_desabonner', {p_endpoint:sub.endpoint}); await sub.unsubscribe()}
+  }catch(e){}
+  pushDraw();
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-push]'); if(!b) return;
+  const a = b.dataset.push;
+  if(a === 'oui') return pushActiver();
+  if(a === 'essai') return pushEssai();
+  if(a === 'non'){pushVeut('non'); toast('Vous pourrez les activer plus tard avec la cloche.'); return pushDraw()}
+  if(a === 'stop'){await pushStop(); toast('Notifications désactivées sur cet appareil.'); pushDraw()}
 });
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+  const d = e.data || {};
+  if(d.dcRecu){PUSH.recu = Date.now(); return}
+  if(d.dcNotif && ntOn()){PUSH.go = Number(d.dcNotif) || null; if(PUSH.go) ntLoad()}
+});
+{const m = /^#notif=(\d+)$/.exec(location.hash); if(m){PUSH.go = Number(m[1]); try{history.replaceState(null, '', location.pathname + location.search)}catch(e){}}}
 
 /* ---- Réglages des notifications (Paramètres, étape 18) ---- */
 const NTROLES = [['adjoint', 'Adjoints'], ['employe', 'Employés'], ['partenaire', 'Partenaires']];
@@ -1535,6 +1639,13 @@ async function viewNotifSettings(){
         : '<div class="ntroles"><small class="mut">Prévient directement la personne concernée.</small></div>'}
     </div>`).join('')}</div>`;
   if(!ed) return;
+  db.rpc('push_etat').then(({data:d}) => {
+    if(!d || !d.ok || !$('#prmnt')) return;
+    const oui = d.personnes.filter(p => p.n), non = d.personnes.filter(p => !p.n), nb = p => esc(p.nom || '(sans nom)') + (p.n > 1 ? ` (${p.n} appareils)` : '');
+    box.querySelector('.card').insertAdjacentHTML('beforeend', `<h3 style="margin:1.2rem 0 .3rem">Notifications sur les téléphones et les PC</h3>${d.pret ? '' : '<p class="t-warn">Le programme d’envoi « notifier » n’a pas encore répondu.</p>'}
+      <p><b>Activées :</b> ${oui.map(nb).join(', ') || 'personne'}</p>${non.length ? `<p class="mut">Pas encore : ${non.map(nb).join(', ')}</p>` : ''}
+      <small class="mut">Chaque personne les active sur son propre appareil, depuis la cloche ou l’accueil.</small>`);
+  });
   box.querySelectorAll('.ntrow').forEach(row => row.addEventListener('change', async () => {
     const on = row.querySelector('[data-k=on]').checked;
     const roles = row.dataset.c === 'permission' ? [...row.querySelectorAll('[data-r]')].filter(x => x.checked).map(x => x.dataset.r) : null;
@@ -2826,7 +2937,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 71 (Cotisable et imposable demandés pour chaque prime)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 72 (Notifications sur le téléphone, même application fermée)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -4036,7 +4147,7 @@ function drawAccueil(){
     ex.push(`<button data-go="msg" style="border-left:6px solid var(--bad)">Messagerie : ${n ? n + ' ' + plural(n, 'message non lu', 'messages non lus') : 'aucun message non lu'}</button>`)}
   if(R.rem && !R.rem.error && !isP) ex.push(`<button data-go="remises" style="border-left:6px solid var(--warn)">Opérations : ${R.rem.data.length ? R.rem.data.length + ' ' + plural(R.rem.data.length, 'opération en cours', 'opérations en cours') : 'aucune opération en cours'}</button>`);
   if(ex.length) html += `<div class="hgo" style="margin-top:.4rem">${ex.join('')}</div>`;
-  html += '</div>';
+  html += '</div>' + pushAccueil();
 
   // ----- Annonces (la pharmacie partenaire ne voit que celles qui lui sont destinées) -----
   const anns = (R.ann.data || []).slice().sort((a, b) => (b.epingle - a.epingle) || ((b.niveau === 'important') - (a.niveau === 'important')) || (b.created_at > a.created_at ? 1 : -1));
