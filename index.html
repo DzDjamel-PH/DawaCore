@@ -101,6 +101,8 @@ textarea{resize:vertical;min-height:4.5rem}
 .pxn{display:flex;justify-content:space-between;align-items:center;gap:.2rem 1rem;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:.5rem .1rem;min-height:3rem}
 button.pxn:hover{background:color-mix(in srgb,var(--pri) 8%,transparent)}.pxn>span:first-child{min-width:0;overflow-wrap:anywhere}.pxn .num{font-weight:700;white-space:nowrap}
 .pxf .pxst i{height:2.6rem}.pxbk{display:none}
+.lnk{background:none;border:0;padding:0 .2rem;min-height:0;color:var(--pri);text-decoration:underline}.epg{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:.8rem;margin-bottom:.8rem}.epg .card{margin:0;display:flex;flex-direction:column;gap:.5rem}.epg h3{margin:0;font-size:1.25rem}.epg .big{min-height:3.6rem;font-size:1.05rem}.epg .drop{outline:2px dashed var(--pri);outline-offset:-6px}
+.epl{max-height:14rem;overflow:auto;margin:.4rem 0 0;padding:0 0 0 1.1rem}.epb{display:flex;flex-wrap:wrap;gap:.5rem .8rem;align-items:center;justify-content:space-between;margin:.2rem 0 .6rem}.epb .pxsg{flex-wrap:wrap}
 .pxq{display:grid;grid-template-columns:repeat(auto-fit,minmax(5.5rem,1fr));gap:.5rem}
 .pxq button,.pxch button{border:1px solid var(--line);background:var(--bg);color:var(--txt);border-radius:10px;text-align:left}
 .pxq button{padding:.6rem .7rem;min-height:4.4rem;line-height:1.25}.pxq b,.pxq small{display:block}.pxq small{color:var(--mut)}
@@ -1399,7 +1401,16 @@ const ntWhen = iso => {
   return d.toLocaleDateString('fr-FR', {day:'2-digit', month:'2-digit', year:'numeric', ...tz}) + ' ' + hm;
 };
 function ntShort(it){return it.body ? `${it.title} — ${it.body}` : it.title}
+// notification déjà lue ailleurs (ou dans DawaCore) : elle disparaît aussi de l'écran de l'appareil (étape 75)
+async function ntRanger(){
+  try{
+    const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration(); if(!reg || !reg.getNotifications) return;
+    const lues = new Set(NT.items.filter(i => i.lue).map(i => i.id));
+    (await reg.getNotifications()).forEach(n => {if(n.data && lues.has(Number(n.data.id))) n.close()});
+  }catch(e){}
+}
 function ntAlert(fresh){
+  if(tab === 'msg' && MS.active && !document.hidden) fresh = fresh.filter(i => !(i.tab === 'msg' && Number(i.ref_id) === MS.active));   // conversation déjà sous les yeux
   if(!fresh.length) return;
   if(document.hidden){
     if(PUSH.on) return;   // l'appareil reçoit déjà la vraie notification (étape 72)
@@ -1429,7 +1440,7 @@ async function ntLoad(){
   const first = NT.first; NT.first = false;
   ntBell();
   if(!$('#ntov').hidden) ntDraw();
-  uiPinsRefresh('notif');
+  uiPinsRefresh('notif'); ntRanger();
   if(PUSH.go){const id = PUSH.go; PUSH.go = null; if(NT.items.some(i => i.id === id)) setTimeout(() => ntGo(id), 0); else ntOpen()}   // ouvert en touchant une notification du téléphone
   if(!first) ntAlert(fresh);
 }
@@ -1442,7 +1453,7 @@ function ntStart(){
       () => {clearTimeout(ntLoad.t); ntLoad.t = setTimeout(ntLoad, 300)}).subscribe();
   }catch(e){}
   NT.poll = setInterval(ntLoad, 60000);
-  ntLoad(); pushSync();
+  ntLoad(); pushSync(); epVeilleStart();
 }
 function ntStop(){
   clearInterval(NT.poll); NT.poll = null; clearTimeout(ntLoad.t);
@@ -1735,8 +1746,8 @@ const UI_LY = [['1', 'Pastilles', 'Tous les onglets en haut (l’ancienne dispos
   ['11', 'Mélange 3 + 5 + 8', 'Menu foncé, tuiles, colonne de droite'], ['12', 'Claire + comptoir', 'Barre claire ; gros boutons sur le poste comptoir']];
 const UI_PINS = [['auto', 'Automatique'], ['none', 'Aucun'], ['med', 'Cahier Médicaments'], ['para', 'Cahier Parapharmacie'], ['msg', 'Messagerie'], ['pres', 'Présents aujourd’hui'], ['notif', 'Notifications'], ['todo', 'À faire aujourd’hui']];
 const UI_PINT = {med:['💊', 'Médicaments', 'med'], para:['🧴', 'Parapharmacie', 'para'], msg:['💬', 'Messagerie', 'msg'], pres:['🟢', 'Présents aujourd’hui', 'pointage'], notif:['🔔', 'Notifications', null], todo:['✅', 'À faire aujourd’hui', 'accueil']};
-const NAVG = {med:'c', para:'c', histo:'c', achats:'c', inventairepsy:'c', inventaire:'c', psy:'c', surstock:'c', perem:'c', remises:'c', echanges:'c', msg:'e', pointage:'e', recap:'e', horaires:'e', hs:'e', demandes:'e', employes:'e', paie:'e', mapaie:'e', bordereaux:'g', comptesb:'g', caisse:'g', cheques:'g', comptes:'g', droits:'g', popup:'g', sauvegarde:'g', fichiers:'g', param:'g'};
-const NAVI = {accueil:'🏠', med:'💊', para:'🧴', histo:'🔎', achats:'📋', psy:'🔒', surstock:'📦', remises:'🏷', echanges:'🔄', msg:'💬', pointage:'⏱', recap:'📊', horaires:'🗓', hs:'➕', demandes:'📝', employes:'👤', paie:'💶', mapaie:'💶', cheques:'🧾', bordereaux:'🏦', comptesb:'🏛', comptes:'👥', droits:'🔑', popup:'📢', sauvegarde:'💾', fichiers:'🗂', param:'⚙', caisse:'💰', inventaire:'🧮', inventairepsy:'🔐', perem:'⏳'};
+const NAVG = {med:'c', para:'c', histo:'c', achats:'c', inventairepsy:'c', inventaire:'c', psy:'c', easypharm:'c', surstock:'c', perem:'c', remises:'c', echanges:'c', msg:'e', pointage:'e', recap:'e', horaires:'e', hs:'e', demandes:'e', employes:'e', paie:'e', mapaie:'e', bordereaux:'g', comptesb:'g', caisse:'g', cheques:'g', comptes:'g', droits:'g', popup:'g', sauvegarde:'g', fichiers:'g', param:'g'};
+const NAVI = {accueil:'🏠', med:'💊', para:'🧴', histo:'🔎', achats:'📋', psy:'🔒', easypharm:'📥', surstock:'📦', remises:'🏷', echanges:'🔄', msg:'💬', pointage:'⏱', recap:'📊', horaires:'🗓', hs:'➕', demandes:'📝', employes:'👤', paie:'💶', mapaie:'💶', cheques:'🧾', bordereaux:'🏦', comptesb:'🏛', comptes:'👥', droits:'🔑', popup:'📢', sauvegarde:'💾', fichiers:'🗂', param:'⚙', caisse:'💰', inventaire:'🧮', inventairepsy:'🔐', perem:'⏳'};
 let UIP = null, UIT = {timer:null, tabs:[]};
 function uiLoad(){
   let p = null; try{p = JSON.parse(localStorage.getItem('ph_ui_' + me.id) || 'null')}catch(_){}
@@ -2576,7 +2587,7 @@ document.addEventListener('input', e => {
 
 function render(){
   const v=can('commandes','voir');
-  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['primes','Primes',pOn()||motivOn()],['mapaie','Ma paie',pMine()],['mamotivation','Ma motivation',motivMineOn()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['inventairepsy','Inventaire Psychotropes',can('inventaire_psy','voir')&&!isPoste()],['inventaire','Inventaire Pharmacie',can('inventaire','voir')&&invOn()&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['perem','Alerte péremption',can('perem','voir')&&peremOn()&&!isPoste()],['bordereaux',bdLabel(),bdOn()],['comptesb','Comptes bancaires',bdOn()],['caisse','Caisse',can('caisse','voir')&&caisseOn()&&!isPoste()],['cheques','Chèques',can('cheques','voir')&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['sauvegarde','Sauvegarde',can('sauvegarde','voir')&&!isPoste()],['fichiers','Fichiers',can('fichiers','voir')&&!isPoste()],['param','Paramètres',true]].filter(t=>t[2]);
+  const all=[['accueil','Accueil',can('accueil','voir')],['med','Médicaments',v],['para','Parapharmacie',v],['histo','Historique produit',can('historique_produit','voir')&&!isPoste()],['msg','Messagerie'+(msgUnread?` (${msgUnread})`:''),can('messagerie','voir')],['pointage','Pointage',can('pointage','voir')&&ptOn()],['recap','Récapitulatif',can('pointage','voir')&&ptOn()&&!isPoste()],['horaires','Horaires',can('horaires','voir')&&ptOn()&&!isPoste()],['hs','Heures supp.',can('heures_supp','voir')&&hsOn()&&!isPoste()],['demandes','Demandes',can('demandes','voir')&&dmOn()&&!isPoste()],['employes','Employés',empOn()],['paie','Paie',pOn()],['primes','Primes',pOn()||motivOn()],['mapaie','Ma paie',pMine()],['mamotivation','Ma motivation',motivMineOn()],['remises','Opérations',can('remises','voir')&&!isPoste()],['achats','Bons de commande',can('bons_commande','voir')&&!isPoste()],['inventairepsy','Inventaire Psychotropes',can('inventaire_psy','voir')&&!isPoste()],['inventaire','Inventaire Pharmacie',can('inventaire','voir')&&invOn()&&!isPoste()],['psy','Psychotropes',can('bons_commande','voir')&&!isPoste()],['easypharm','Stock Easypharm',epOn()],['surstock','Surstock',can('surstock','voir')&&!isPoste()],['perem','Alerte péremption',can('perem','voir')&&peremOn()&&!isPoste()],['bordereaux',bdLabel(),bdOn()],['comptesb','Comptes bancaires',bdOn()],['caisse','Caisse',can('caisse','voir')&&caisseOn()&&!isPoste()],['cheques','Chèques',can('cheques','voir')&&!isPoste()],['echanges','Échanges'+(echNew?` (${echNew})`:''),can('echanges','voir')&&echOn()&&!isPoste()],['comptes','Comptes'+(pendingNames?` (${pendingNames})`:''),can('utilisateurs','voir')],['droits','Droits',can('droits','voir')&&!isPoste()],['popup','Message urgent',puOn()],['sauvegarde','Sauvegarde',can('sauvegarde','voir')&&!isPoste()],['fichiers','Fichiers',can('fichiers','voir')&&!isPoste()],['param','Paramètres',true]].filter(t=>t[2]);
   UIT.all=all;
   if(tab!=='profil' && !all.some(t=>t[0]===tab)) tab=all[0]?.[0];
   const tabs=navGroup(all);
@@ -2604,6 +2615,7 @@ function render(){
   else if(tab==='echanges') viewEchanges();
   else if(tab==='achats') viewAchats();
   else if(tab==='psy') viewPsy();
+  else if(tab==='easypharm') viewEasypharm();
   else if(tab==='surstock') viewSurstock();
   else if(tab==='comptes') viewComptes();
   else if(tab==='droits') viewDroits();
@@ -2633,8 +2645,9 @@ function viewCahier(){
     <div class="row"><input id="qte" type="number" min="1" placeholder="Quantité" aria-label="Quantité (facultatif)"><input id="note" placeholder="Note" aria-label="Note (facultatif)"></div>
     <small class="mut">La quantité et la note sont facultatives. Touche Entrée : nom → quantité → note → ajouter.</small>
     <div class="row"><button class="pri">Ajouter au cahier ${c.court}</button></div></form>`:''}
-  <div id="bar"></div><div id="list"></div>`;
+  <div id="epbar"></div><div id="bar"></div><div id="list"></div>`;
   if(c.cat==='medicament'&&$('#prod')) medAttach($('#prod'),$('#qte'));
+  if(epOn()&&$('#prod')) epSaisie($('#prod'),c);
   cmdEnterNav($('#prod'),$('#qte'),$('#note'));
   const f=$('#f'); if(f) f.onsubmit=async e=>{e.preventDefault();
     const r=await actAdd(c,$('#prod').value.trim(),$('#qte').value?+$('#qte').value:null,$('#note').value.trim()||null);
@@ -2644,9 +2657,10 @@ function viewCahier(){
 }
 async function loadList(){
   const key=tab, c=CAHIERS[key]; if(!c) return;
-  const [{data,error}]=await Promise.all([db.from('commandes').select('*').eq('categorie',c.cat).order('created_at',{ascending:false}).limit(300),loadFourn()]);
+  const [{data,error}]=await Promise.all([db.from('commandes').select('*').eq('categorie',c.cat).order('created_at',{ascending:false}).limit(300),loadFourn(),epOn()?epCharger():null,epOn()&&c.cat==='medicament'?medLoad():null]);
   const box=$('#list'), bar=$('#bar'); if(!box||tab!==key) return;
   if(error){bar.innerHTML='';return box.innerHTML=`<div class="card t-bad">Lecture impossible : ${esc(error.message)}</div>`}
+  const vus=epFiltrer(data,c);   // étiquettes de stock (propriétaire seulement, étape 73)
   if(!data.length){sel.clear();editId=null;bar.innerHTML='';return box.innerHTML=`<div class="card mut">Aucune ligne dans le cahier ${c.court}. Ajoutez le premier produit à commander.</div>`}
   const mod=can('commandes','modifier'), del=can('commandes','supprimer'), val=can('commandes','valider');
   const editable=r=>r.statut!=='commande'||val;      // une ligne commandée n'est modifiable que par ceux qui valident
@@ -2654,10 +2668,12 @@ async function loadList(){
   const urg=r=>!!(r.urgent&&r.statut==='a_commander');
   data.sort((a,b)=>urg(b)-urg(a));   // les produits URGENTS en tête
   const pinOk=can('commandes','ajouter')||mod;
-  const byId=new Map(data.map(r=>[r.id,r]));
+  vus.sort((a,b)=>urg(b)-urg(a));
+  const byId=new Map(vus.map(r=>[r.id,r]));
   [...sel].forEach(i=>{const r=byId.get(i); if(!r||!pickable(r)) sel.delete(i)});
   if(editId!==null&&!(byId.has(editId)&&editable(byId.get(editId))&&mod)) editId=null;
-  box.innerHTML=data.map(r=>{
+  if(!vus.length){sel.clear();editId=null;bar.innerHTML='';return box.innerHTML='<div class="card mut">Aucun produit du cahier dans cette catégorie.</div>'}
+  box.innerHTML=vus.map(r=>{
     const done=r.statut==='commande';
     if(r.id===editId) return `<div class="card line edit" style="border-left:6px solid ${c.col}">
       <form class="eform" data-id="${r.id}">
@@ -2673,7 +2689,7 @@ async function loadList(){
       +(val?(done?`<button data-a="sup" data-id="${r.id}">Fournisseur</button><button data-a="undo" data-id="${r.id}">Annuler</button>`:`<button class="pri" data-a="ord" data-id="${r.id}">Commandé</button>`):'');
     return `<${tag} class="card line${sel.has(r.id)?' sel':''}${done?' done':''}${ug?' urg':''}" style="border-left:6px solid ${c.col}">
     ${pick?`<input type="checkbox" class="pick" data-id="${r.id}"${sel.has(r.id)?' checked':''} aria-label="Sélectionner ${esc(r.produit)}">`:''}
-    <div class="grow">${ug?`<span class="tag urgt">📌 URGENT · ${r.urgent_qte}</span> `:''}<b>${esc(r.produit)}</b>${r.quantite?` × <b style="color:var(--ok)">${r.quantite}</b>`:''}${ug&&r.urgent_par?`<br><small class="t-bad">Épinglé par ${esc(r.urgent_par)} ${r.urgent_le?fdate(r.urgent_le):''}</small>`:''}${ug&&r.urgent_note?`<br><small class="t-bad"><b>📝 ${esc(r.urgent_note)}</b></small>`:''}<br>
+    <div class="grow">${ug?`<span class="tag urgt">📌 URGENT · ${r.urgent_qte}</span> `:''}<b>${esc(r.produit)}</b>${r.quantite?` × <b style="color:var(--ok)">${r.quantite}</b>`:''}${done?'':epLigne(r,c)}${ug&&r.urgent_par?`<br><small class="t-bad">Épinglé par ${esc(r.urgent_par)} ${r.urgent_le?fdate(r.urgent_le):''}</small>`:''}${ug&&r.urgent_note?`<br><small class="t-bad"><b>📝 ${esc(r.urgent_note)}</b></small>`:''}<br>
     <small class="mut">Écrit par ${esc(r.auteur_nom||'inconnu')} le ${fdate(r.created_at)}</small>${done&&r.fournisseur_id&&nomF(r.fournisseur_id)?`<br><small>Fournisseur : <b>${esc(nomF(r.fournisseur_id))}</b></small>`:''}${r.modifie_par&&!done?`<br><small class="mut">Modifié par ${esc(r.modifie_par)} le ${fdate(r.updated_at)}</small>`:''}${r.note?`<br><small>${esc(r.note)}</small>`:''}</div>
     ${badge||btns?`<div class="side">${badge}${btns?`<span class="btns">${btns}</span>`:''}</div>`:''}
   </${tag}>`}).join('');
@@ -2937,7 +2953,7 @@ function viewProfil(){
     <div class="item"><span class="mut">E-mail</span><b>${esc(me.email)}</b></div>
     <div class="item"><span class="mut">Rôle</span><b>${ROLES[me.role]}</b></div>
     <div class="item"><span class="mut">Compte créé le</span><b>${fdate(me.created_at,{dateStyle:'long'})}</b></div>
-    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 72 (Notifications sur le téléphone, même application fermée)</b></div>
+    <div class="item"><span class="mut">Version de DawaCore</span><b>étape 75 (Notifications de la messagerie)</b></div>
   </div>
   <div class="card"><div class="item"><span class="mut">Affichage (disposition, volets épinglés)</span><button id="pfGoSet">⚙ Paramètres</button></div></div>
   ${pwaOk()?`<div class="card"><h2>Application sur le bureau</h2><div data-pwa-box="full">${pwaBox(false)}</div></div>`:''}
@@ -6946,6 +6962,7 @@ async function surFetch(first){
   SUR.d = data;
   SUR.rows = (data.rows || []).map(r => ({id:r[0], nom:String(r[1] || ''), nn:achNorm(r[1]), stock:Number(r[2]) || 0, vs:nb(r[3]), vt:r[4] == null ? 0 : Number(r[4]), vv:nb(r[5]), ps:nb(r[6]), pv:nb(r[7])}));
   SUR.pub = {sur:new Set(data.pub_sur || []), sous:new Set(data.pub_besoin || [])};
+  if(can('commandes', 'voir')){const q = await db.from('commandes').select('produit').eq('statut', 'a_commander').limit(1000); if(tok !== SUR.tok || tab !== 'surstock') return; SUR.cah = new Set((q.data || []).flatMap(x => epCles(x.produit)))}
   SUR.loaded = true; surCalc(); drawSUR();
   if(first || SUR.cas === null) surCasFetch();
 }
@@ -7190,7 +7207,7 @@ function surPaintRes(){
         ${k === 'sur' && hasDorm ? `<label style="flex:1 1 8rem">Afficher<select id="surKind">${kinds.map(([v, l]) => `<option value="${v}"${SUR.kind === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}</div>
       ${!ro && SUR.pub[k].size ? `<label class="fopt"><input type="checkbox" id="surHide"${SUR.hideDone ? ' checked' : ''}><span>Masquer les produits déjà publiés dans Échanges</span></label>` : ''}
       <div class="acts">${ro ? '' : '<button data-sur="selall" id="surSelAll">Tout cocher</button><button data-sur="selnone" id="surSelNone">Tout décocher</button>'}
-        ${canPub ? '<button class="pri" data-sur="pub" id="surPub">Publier dans Échanges</button>' : ''}<button data-sur="xls" id="surXls">Exporter Excel</button>${surCanSave() && SUR.cas !== false ? '<button data-sur="casSave" id="surCasSave">Enregistrer ce cas</button>' : ''}</div>
+        ${k === 'sous' && !ro && can('commandes', 'ajouter') && !isPoste() ? '<button class="pri" data-sur="cah" id="surCah">Mettre au cahier de commandes</button>' : ''}${canPub ? `<button${k === 'sous' ? '' : ' class="pri"'} data-sur="pub" id="surPub">Publier dans Échanges</button>` : ''}<button data-sur="xls" id="surXls">Exporter Excel</button>${surCanSave() && SUR.cas !== false ? '<button data-sur="casSave" id="surCasSave">Enregistrer ce cas</button>' : ''}</div>
       ${why ? `<small class="mut">${esc(why)}</small>` : ''}<div><small class="mut" id="surSelInfo"></small></div>
       <div id="surPgT"></div><div id="surRows" class="sur-list"></div><div id="surPgB"></div></div>`;
   surRows();
@@ -7226,7 +7243,7 @@ function surValHtml(k, l, Q){
 function surItem(k, l){
   const ro = !!SUR.view, id = l.id, pub = !ro && SUR.pub[k].has(id), on = !ro && SUR.sel[k].has(id) && !pub, raw = SUR.qty[k][id], q = ro || raw === undefined ? l.qte : raw, ed = !ro && !(Number(q) === l.qte && q !== '');
   const Q = q !== '' && Number.isFinite(Number(q)) ? Number(q) : l.qte;
-  const tags = [l.rupture ? '<span class="tag t-bad">Rupture</span>' : '', l.dormant ? '<span class="tag t-gray">Jamais vendu</span>' : '', pub ? '<span class="tag t-info">Déjà publié</span>' : ''].filter(Boolean).join(' ');
+  const tags = [l.rupture ? '<span class="tag t-bad">Rupture</span>' : '', l.dormant ? '<span class="tag t-gray">Jamais vendu</span>' : '', pub ? '<span class="tag t-info">Déjà publié</span>' : '', !ro && k === 'sous' && SUR.cah && SUR.cah.has(l.nn) ? '<span class="tag t-ok">Déjà au cahier</span>' : ''].filter(Boolean).join(' ');
   return `<div class="sur-it${pub ? ' off' : ''}${ro ? ' ro' : ''}" data-id="${id}">
     ${ro ? '<span></span>' : `<input type="checkbox" class="surck" data-id="${id}"${on ? ' checked' : ''}${pub ? ' disabled' : ''} aria-label="Choisir : ${esc(l.nom)}">`}
     <div class="sur-b"><div class="sur-n"><b>${esc(l.nom)}</b>${tags ? ' ' + tags : ''}</div>
@@ -7259,6 +7276,7 @@ async function surAction(a, ds){
   if(a === 'selnone'){SUR.sel[SUR.sub].clear(); return surRows()}
   if(a === 'reset'){Object.assign(SUR, SUR_DEF); surPrefSet(); SUR.open = true; SUR.pg = {sur:1, sous:1}; surPaintSet(); surCalc(); surPaintSum(); surPaintRes(); const di = $('#surDormI'); if(di) di.innerHTML = surDormText(); return}
   if(a === 'pub') return surPublish();
+  if(a === 'cah') return surCahier();
   if(a === 'xls') return surExport();
   if(a === 'imp'){const f = $('#surFile'); if(f) f.click(); return}
   if(a === 'calc') return surDoCalc();
@@ -7269,6 +7287,29 @@ async function surAction(a, ds){
   if(a === 'casDel') return surCasDel(Number(ds.id));
 }
 
+// Sous-stock -> cahier de commandes (étape 73) : le cahier est choisi d'après la nomenclature
+async function surCahier(){
+  if(SUR.busy || !SUR.calc) return;
+  const L = SUR.calc.sous.filter(l => SUR.sel.sous.has(l.id)).map(l => {const raw = SUR.qty.sous[l.id]; return {...l, q:raw === undefined ? l.qte : raw === '' ? NaN : Number(raw)}});
+  if(!L.length) return toast('Cochez d’abord les produits à commander.');
+  const bad = L.find(x => !Number.isInteger(x.q) || x.q < 1 || x.q > 100000); if(bad) return toast(`Quantité invalide pour « ${bad.nom} ».`);
+  const neufs = L.filter(x => !SUR.cah || !SUR.cah.has(x.nn)), deja = L.length - neufs.length;
+  if(!neufs.length) return toast('Ces produits sont déjà au cahier.');
+  await medLoad(); const med = x => !MEDL.n || epCles(x.nom).some(k => epMed().has(k)), nm = neufs.filter(med).length;
+  const v = await askForm({title:'Mettre au cahier de commandes', ok:'Ajouter', fields:[
+    {k:'_i', type:'sep', label:`${fnum(neufs.length)} ${plural(neufs.length, 'produit', 'produits')} à ajouter`, hint:`${deja ? `${fnum(deja)} déjà au cahier : ${plural(deja, 'il ne sera pas ajouté', 'ils ne seront pas ajoutés')} une deuxième fois. ` : ''}Avec les quantités de la liste.`},
+    {k:'c', label:'Dans quel cahier ?', type:'select', value:'auto', opts:[['auto', `Selon la nomenclature : ${fnum(nm)} en médicaments, ${fnum(neufs.length - nm)} en parapharmacie`], ['medicament', 'Tout dans Médicaments'], ['parapharmacie', 'Tout dans Parapharmacie']]}]});
+  if(!v) return;
+  SUR.busy = true; let n = 0, err = '';
+  try{
+    for(let i = 0; i < neufs.length && !err; i += 100){
+      const part = neufs.slice(i, i + 100), {error} = await db.from('commandes').insert(part.map(x => ({categorie:v.c === 'auto' ? med(x) ? 'medicament' : 'parapharmacie' : v.c, produit:medFix(x.nom), quantite:x.q, note:null})));
+      if(error) err = error.message; else {n += part.length; part.forEach(x => {SUR.sel.sous.delete(x.id); SUR.cah && SUR.cah.add(x.nn)})}
+    }
+  }finally{SUR.busy = false}
+  toast(err ? 'Ajout impossible : ' + err : `${fnum(n)} ${plural(n, 'produit ajouté', 'produits ajoutés')} au cahier de commandes.`);
+  if(tab === 'surstock') surRows();
+}
 async function surPublish(){
   if(SUR.busy || !SUR.calc) return;
   const k = SUR.sub, need = k === 'sous';
@@ -7573,6 +7614,219 @@ async function surImportOne(p, i, n){
   if(!data || !data.ok){toast(`« ${p.file.name} » : ${surErr(data && data.error)}`); return 'stop'}
   return stock ? `Stock importé : ${fnum(data.produits)} produits${b.hasVa ? ', ' + surDA(data.valeur) : ''}.` : `Ventes importées : ${fnum(data.lignes)} produits vendus sur ${fnum(data.mois)} mois${data.nouveaux ? `, dont ${fnum(data.nouveaux)} sans stock` : ''}.`;
 }
+
+/* ---- Stock Easypharm (étape 73) : deux boutons, un par fichier. Le nom du fichier ne compte jamais. Réservé au propriétaire. ---- */
+const EP = {meta:null, map:null, p:null, le:0, filtre:'tous', occ:false, res:{}, auto:{}, timer:null, err:''};
+const epOn = () => !!me && me.role === 'owner' && !isPoste();
+const epCles = nom => [...new Set([achNorm(nom), achNorm(medFix(nom))])];   // accents abîmés dans les fichiers d'Easypharm : les deux écritures
+const epMed = () => {if(EP.medDe !== MEDL.noms){EP.medDe = MEDL.noms; EP.med = new Set((MEDL.noms || []).flatMap(epCles))} return EP.med};
+const EPERR = {pas_de_droit:'Seul le propriétaire peut faire cette action.', liste_invalide:'Liste invalide (30 000 noms au plus).', liste_vide:'Aucun nom trouvé dans le fichier.',
+  fichier_partiel:'Ce fichier contient beaucoup moins de noms que la liste actuelle : rien n’a été retiré.', seuils_invalides:'Seuils invalides : sous-stock, puis stock visé, puis surstock, du plus petit au plus grand.'};
+const epErr = c => EPERR[c] || SURERR[c] || 'Action refusée.';
+const epJours = iso => iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 864e5)) : null;
+const epAge = iso => {const j = epJours(iso); return j === null ? '' : j === 0 ? 'aujourd’hui' : j === 1 ? 'il y a 1 jour' : `il y a ${j} jours`};
+function epCharger(force){   // état et produits, gardés 10 minutes
+  if(!force && EP.p && Date.now() - EP.le < 6e5) return EP.p;
+  EP.le = Date.now();
+  return EP.p = db.rpc('easypharm_lire', {p_produits:true}).then(({data, error}) => {
+    if(error || !data || !data.ok){EP.meta = EP.map = null; EP.p = null; EP.err = error ? error.message : data && data.error; return EP}
+    EP.err = ''; EP.meta = data; EP.map = new Map();
+    for(const [d, q, v] of data.produits || []) for(const k of epCles(d)){const o = EP.map.get(k); if(!o || Number(q) > o.q) EP.map.set(k, {q:Number(q) || 0, v:Number(v) || 0})}
+    delete data.produits; return EP;
+  }).catch(() => {EP.p = null; return EP});
+}
+// état d'un produit : sur (surstock), ok, sous, rupture, dorm (en stock, aucune vente connue), vide (nom connu, pas en stock), inconnu
+function epEtat(nom, cahier){
+  const m = EP.meta; if(!m || !m.stock_le || !EP.map) return null;
+  const ks = epCles(nom), o = ks.map(k => EP.map.get(k)).find(Boolean), M = m.ventes ? Number(m.ventes.mois) : 0, dq = x => fnum(Math.round(x * 10) / 10);
+  if(!o) return cahier === 'medicament' && MEDL.n && !ks.some(k => epMed().has(k)) ? {k:'inconnu', c:'t-gray', t:'Nom non reconnu', d:'absent de la nomenclature'} : {k:'vide', c:'t-gray', t:'Pas en stock', d:'aucune vente connue'};
+  const R = M > 0 ? o.v / M : 0, c = R > 0 ? o.q / R : null, pr = R > 0 ? Math.max(1, Math.ceil(Math.round((Number(m.t) * R - o.q) * 1000) / 1000)) : null, vt = R > 0 ? R >= 1 ? `${dq(R)} vendus par mois` : `${fnum(o.v)} ${plural(o.v, 'vendu', 'vendus')} en ${dq(M)} mois` : '';
+  if(o.q < 1) return {k:'rupture', c:'t-bad', t:'Rupture', d:vt || 'aucune vente connue', pr};
+  if(!R) return {k:'dorm', c:'t-gray', t:`${fnum(o.q)} en stock`, d:M ? 'aucune vente connue' : 'ventes non importées'};
+  if(c > Number(m.s)) return {k:'sur', c:'t-warn', t:'Surstock', d:`${fnum(o.q)} en stock, ${surCouv(c)} de ventes`};
+  if(c < Number(m.o)) return {k:'sous', c:'t-bad', t:'Sous-stock', d:`${fnum(o.q)} en stock, ${surCouv(c)} de ventes`, pr};
+  return {k:'ok', c:'t-ok', t:'Stock normal', d:`${fnum(o.q)} en stock, ${surCouv(c)} de ventes`};
+}
+const epTag = e => `<span class="tag ${e.c}">${e.t}</span> <small>${esc(e.d)}${e.pr ? ` · conseillé : <b>${fnum(e.pr)}</b>` : ''}</small>`;
+function epLigne(r, c){const e = epOn() ? epEtat(r.produit, c.cat) : null; return e ? `<br><span class="eptag">${epTag(e)}</span>` : ''}
+const EPGR = {sur:['sur'], sous:['sous', 'rupture', 'vide']};
+// barre au-dessus du cahier : date du stock et filtres ; renvoie les lignes à montrer
+function epFiltrer(data, c){
+  const z = $('#epbar'); if(!z || !epOn()){if(z) z.innerHTML = ''; return [...data]}
+  const m = EP.meta; if(!m){z.innerHTML = ''; return [...data]}
+  const maj = '<button data-ep-go>Mettre à jour le stock</button>';
+  if(!m.stock_le){z.innerHTML = `<div class="epb"><small class="mut">Importez votre stock pour voir ici ce qui est en surstock. Vous seul le verrez.</small>${maj}</div>`; return [...data]}
+  const att = data.filter(r => r.statut !== 'commande'), et = new Map(att.map(r => [r.id, (epEtat(r.produit, c.cat) || {}).k])), nb = g => att.filter(r => EPGR[g].includes(et.get(r.id))).length, j = epJours(m.stock_du), vieux = j > 7;
+  z.innerHTML = `<div class="epb"><div class="pxsg" role="group" aria-label="Filtrer d’après le stock">${[['tous', 'Tout le cahier'], ['sur', `En surstock (${nb('sur')})`], ['sous', `À commander (${nb('sous')})`]].map(([k, l]) => `<button data-ep-f="${k}" class="${EP.filtre === k ? 'on' : ''}" aria-pressed="${EP.filtre === k}">${l}</button>`).join('')}</div>
+    <span><small class="${vieux ? 't-warn' : 'mut'}">Stock du ${fdate(m.stock_du, {day:'2-digit', month:'2-digit'})} (${epAge(m.stock_du)}). Visible par vous seul.</small>${vieux ? ' ' + maj : ''}</span></div>`;
+  return EP.filtre === 'tous' ? [...data] : att.filter(r => EPGR[EP.filtre].includes(et.get(r.id)));
+}
+document.addEventListener('click', e => {
+  const f = e.target.closest && e.target.closest('[data-ep-f]'); if(f){EP.filtre = f.dataset.epF; sel.clear(); editId = null; return loadList()}
+  if(e.target.closest && e.target.closest('[data-ep-go]')){tab = 'easypharm'; render()}
+});
+// pendant la saisie : l'état du produit écrit
+function epSaisie(inp, c){
+  const z = document.createElement('div'); z.setAttribute('aria-live', 'polite'); z.style.margin = '.3rem 0'; (inp.closest('.acw') || inp).after(z);
+  let t; const voir = async () => {const v = inp.value.trim(); if(v.length < 3){z.innerHTML = ''; return} await epCharger(); if(inp.value.trim() !== v) return; const e = epEtat(v, c.cat); z.innerHTML = e && !['inconnu', 'vide'].includes(e.k) ? epTag(e) : ''};
+  ['input', 'change'].forEach(n => inp.addEventListener(n, () => {clearTimeout(t); t = setTimeout(voir, 150)})); if(inp.form) inp.form.addEventListener('reset', () => {z.innerHTML = ''});
+}
+
+/* ----- Lecture des fichiers : le bouton dit ce que c'est, le contenu est seulement vérifié ----- */
+const EPNOM = /^\s*(produit|d[ée]signation|libell|article|m[ée]dicament|nom)/i;
+function epEntete(rows, exige){
+  for(let i = 0; i < Math.min(rows.length, 30); i++){const r = (rows[i] || []).map(x => String(x ?? '').trim()); if(r.some(x => EPNOM.test(x)) && (!exige || r.some(x => exige.test(x)))) return i}
+  return -1;
+}
+const epVentes = low => low.some(h => /^n\W*\s*vente|^client|vendu|m[ée]decin/.test(h)) || low.some(h => /%\s*ppa/.test(h)) && !low.some(h => /%\s*achat|shp/.test(h));
+function epLireStock(rows){
+  const Q = /stock|unit[ée]|qt[ée]|quantit|^\s*nbr/i, hr = epEntete(rows, Q), h0 = hr < 0 ? epEntete(rows) : hr;
+  const low = (rows[Math.max(0, h0)] || []).map(h => String(h ?? '').trim().toLowerCase());
+  if(epVentes(low)) return {err:'Ce fichier contient des ventes, pas votre stock. Exportez l’état du stock depuis Easypharm.'};
+  const NON = /initial|prix|valeur|%|marge|\blot\b|\bmin|\bmax|alerte|s[ée]curit/, f = (res, non) => {for(const re of res){const i = low.findIndex(h => re.test(h) && !(non && non.test(h))); if(i >= 0) return i} return -1};
+  const d = f([/^\s*(produit|d[ée]signation|libell|article|m[ée]dicament)/, /^\s*nom/]), q = f([/^stock$/, /stock.*(actuel|r[ée]el|restant|dispo)/, /nbr.*unit|unit[ée]s?\b/, /^stock/, /qt[ée]|quantit/], NON);
+  if(hr < 0 || d < 0 || q < 0) return {err:'Ce fichier n’a pas de colonne de stock. Si c’est la liste des noms de produits, utilisez le bouton de la nomenclature.'};
+  let va = f([/valeur.*achat/]), vp = f([/valeur.*ppa/]), vaU = false, vpU = false;
+  if(va < 0){va = f([/p\W*\s*achat.*ttc|prix.*achat.*ttc/, /p\W*\s*achat|prix.*achat/]); vaU = va >= 0}
+  if(vp < 0){vp = f([/^ppa$/, /^ppa/]); vpU = vp >= 0}
+  const b = surBuildFile(rows, hr, {d, q, va, vp, vaU, vpU});
+  if(!b.rows.length) return {err:'Aucun produit en stock trouvé dans ce fichier.'};
+  if(b.rows.length > 20000) return {err:SURERR.trop_de_lignes};
+  return {rows:b.rows, n:b.rows.length, q:b.q, va:b.va, col:String(rows[hr][q]).trim()};
+}
+function epLireNomen(rows){
+  let hr = epEntete(rows); const low = hr < 0 ? [] : rows[hr].map(h => String(h ?? '').trim().toLowerCase());
+  if(epVentes(low)) return {err:'Ce fichier contient des ventes, pas la nomenclature.'};
+  if(low.some(h => /^\s*lot|date\s+entr/.test(h)) || low.some(h => /nbr.*unit/.test(h)) && low.some(h => /valeur/.test(h))) return {err:'Ce fichier est un état du stock. Utilisez le bouton « Mettre à jour le stock ».'};
+  const f = re => low.findIndex(h => re.test(h)); let c = f(/^\s*(produit|d[ée]signation|libell|article|m[ée]dicament)/); if(c < 0) c = Math.max(0, f(EPNOM));
+  const fam = f(/^famille/), vus = new Map(); let para = 0;
+  for(let i = hr + 1; i < rows.length; i++){
+    const n = medFix((rows[i] || [])[c]); if(!n || n.length > 200 || /^\*+$/.test(n) || !/[a-zà-ÿ]/i.test(n) || /^(nom|total)$/i.test(n)) continue;
+    if(fam >= 0 && /parapharm|cosm[ée]t/i.test(String(rows[i][fam] ?? ''))){para++; continue}
+    const k = n.toUpperCase(); if(!vus.has(k)) vus.set(k, n);
+  }
+  if(!vus.size) return {err:'Aucun nom de produit trouvé dans ce fichier.'};
+  if(vus.size > 30000) return {err:EPERR.liste_invalide};
+  return {noms:[...vus.values()], n:vus.size, para};
+}
+// file : le fichier ; auto : pris dans un dossier surveillé, sans question
+async function epImporter(genre, file, auto){
+  if(EP.occ) return auto ? 'plus_tard' : toast('Un fichier est déjà en cours de lecture.');
+  EP.occ = true; EP.res[genre] = {txt:'Lecture du fichier…'}; epDraw();
+  const refus = async t => {EP.res[genre] = {bad:true, txt:t}; if(auto) await db.rpc('easypharm_alerte', {p_texte:`${genre === 'stock' ? 'Stock' : 'Nomenclature'} : ${t}`}); else toast('Fichier refusé.'); return 'refus'};
+  try{
+    let rows; try{rows = await achReadFile(file)}catch(_){return await refus('Ce fichier ne peut pas être lu. Exportez-le en Excel depuis Easypharm, puis réessayez.')}
+    const p = genre === 'stock' ? epLireStock(rows) : epLireNomen(rows); if(p.err) return await refus(p.err);
+    await epCharger(true); if(genre === 'nomen') await medLoad(true);
+    if(!EP.meta) return await refus('L’étape 73 n’est pas encore lancée dans Supabase.');
+    const av = Number(genre === 'stock' ? EP.meta.stock_n : EP.meta.nomen_n) || 0, le = new Date(file.lastModified || Date.now()), j = epJours(le.toISOString()), peu = av >= 50 && p.n < av * 0.7;
+    if(auto && peu) return await refus(`Le fichier contient ${fnum(p.n)} produits, contre ${fnum(av)} actuellement. Rien n’a été changé. S’il est bon, importez-le avec le bouton.`);
+    const neufs = genre === 'nomen' ? (() => {const h = new Set((MEDL.noms || []).map(n => n.toUpperCase())); return p.noms.filter(n => !h.has(n.toUpperCase()))})() : [];
+    if(!auto){
+      const v = await askForm({title:genre === 'stock' ? 'Mettre à jour le stock' : 'Mettre à jour la nomenclature', ok:'Mettre à jour', fields:[{k:'_i', type:'html', html:`<p style="margin-top:0" class="mut">${esc(file.name)}, fichier du ${fdate(le.toISOString(), {day:'2-digit', month:'2-digit', year:'numeric'})} (${epAge(le.toISOString())})</p>
+        ${genre === 'stock' ? `<p><b>${fnum(p.n)}</b> produits en stock, <b>${fnum(Math.round(p.q))}</b> unités${p.va ? `, <b>${surDA(p.va)}</b> d’achat` : ''}.</p><p class="mut">Quantité lue dans la colonne « ${esc(p.col)} ». Ce stock remplace l’ancien (${fnum(av)} produits).</p>`
+          : `<p><b>${fnum(p.n)}</b> noms lus, dont <b>${fnum(neufs.length)}</b> ${plural(neufs.length, 'nouveau', 'nouveaux')}.</p>${neufs.length ? `<ul class="epl">${neufs.slice(0, 100).map(n => `<li>${esc(n)}</li>`).join('')}</ul>${neufs.length > 100 ? `<small class="mut">et ${fnum(neufs.length - 100)} autres</small>` : ''}` : ''}${p.para ? `<p class="mut">${fnum(p.para)} produits de parapharmacie laissés de côté.</p>` : ''}`}
+        ${peu ? `<p class="t-warn">Attention : ce fichier contient beaucoup moins de produits qu’avant (${fnum(p.n)} contre ${fnum(av)}). Est-il complet ?</p>` : ''}${genre === 'stock' && j > 2 ? `<p class="t-warn">Ce fichier n’est pas récent : le stock a pu changer depuis.</p>` : ''}`}]});
+      if(!v){delete EP.res[genre]; return 'annule'}
+    }
+    const {data, error} = genre === 'stock' ? await db.rpc('easypharm_stock', {p_rows:p.rows, p_fichier:file.name, p_fichier_le:le.toISOString(), p_auto:!!auto})
+      : await db.rpc('easypharm_nomenclature', {p_noms:p.noms, p_fichier_le:le.toISOString(), p_auto:!!auto, p_retirer:false});
+    if(error || !data || !data.ok) return await refus(error ? 'Import impossible : ' + error.message : epErr(data && data.error));
+    if(genre === 'stock'){EP.res.stock = {txt:`Stock mis à jour : ${fnum(data.produits)} produits.`}; ACH.loaded = false; ACH.labs = null; ACH.sl = null}
+    else {EP.res.nomen = {txt:data.ajoutes ? `${fnum(data.ajoutes)} ${plural(data.ajoutes, 'nouveau nom ajouté', 'nouveaux noms ajoutés')}.` : 'Déjà à jour, aucun nouveau nom.', d:data, noms:p.noms, le:le.toISOString()}; await medLoad(true)}
+    toast(EP.res[genre].txt); await epCharger(true);
+    if(CAHIERS[tab] && editId === null && !sel.size) loadList();
+    return 'ok';
+  }finally{EP.occ = false; epDraw()}
+}
+async function epRetirer(){
+  const x = EP.res.nomen; if(!x || !x.noms || EP.occ) return;
+  if(!confirm(`Retirer de la liste ${fnum(x.d.absents)} ${plural(x.d.absents, 'nom qui n’est plus', 'noms qui ne sont plus')} dans Easypharm ? Les cahiers déjà écrits ne changent pas.`)) return;
+  const {data, error} = await db.rpc('easypharm_nomenclature', {p_noms:x.noms, p_fichier_le:x.le, p_auto:false, p_retirer:true});
+  if(error || !data || !data.ok) return toast(error ? 'Action impossible : ' + error.message : epErr(data && data.error));
+  EP.res.nomen = {txt:`${fnum(data.absents)} ${plural(data.absents, 'nom retiré', 'noms retirés')}. La liste contient ${fnum(data.total)} noms.`}; await medLoad(true); await epCharger(true); epDraw();
+}
+
+/* ----- Page ----- */
+async function viewEasypharm(){
+  $('#view').innerHTML = '<h2>Stock Easypharm</h2><div id="epBox"><div class="card mut">Chargement…</div></div>';
+  EP.res = {}; await epCharger(true); await epDossiers(); epDraw();
+}
+function epDraw(){
+  const z = $('#epBox'); if(!z || tab !== 'easypharm') return;
+  const m = EP.meta; if(!m){z.innerHTML = '<div class="card t-bad">Cette page n’est pas encore prête.<br><small>Avez-vous bien lancé l’étape 73 dans Supabase ?</small></div>'; return}
+  const res = g => {const x = EP.res[g]; if(!x) return ''; const d = x.d;
+    return `<div role="status"><p class="${x.bad ? 't-bad' : 't-ok'}" style="margin:.2rem 0">${esc(x.txt)}</p>${d && d.nouveaux && d.nouveaux.length ? `<details><summary>Voir les nouveaux noms</summary><ul class="epl">${d.nouveaux.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}
+      ${d && d.absents && !d.retires ? `<details><summary>${fnum(d.absents)} ${plural(d.absents, 'nom n’est plus', 'noms ne sont plus')} dans Easypharm</summary><ul class="epl">${d.noms_absents.map(n => `<li>${esc(n)}</li>`).join('')}</ul><div class="acts" style="margin-top:.4rem"><button data-ep="retirer">Les retirer de la liste</button></div></details>` : ''}</div>`};
+  const dos = g => {const a = EP.auto[g]; if(!window.showDirectoryPicker) return '';
+    if(!a || !a.dossier) return `<div><button data-ep="dossier" data-g="${g}">Envoi automatique : choisir un dossier</button></div>`;
+    return a.ok ? `<small class="mut">Envoi automatique depuis le dossier « ${esc(a.dossier.name)} », tant que DawaCore est ouvert sur ce PC. <button class="lnk" data-ep="oublier" data-g="${g}">Arrêter</button></small>`
+      : `<div><small class="t-warn">Le navigateur demande votre accord pour relire le dossier « ${esc(a.dossier.name)} ».</small><br><button data-ep="accord" data-g="${g}">Reprendre l’envoi automatique</button> <button data-ep="oublier" data-g="${g}">Arrêter</button></div>`};
+  const jS = epJours(m.stock_du), carte = (g, t, info, txt) => `<div class="card" data-ep-carte="${g}"><h3>${t}</h3><div>${info}</div>
+    <button class="pri big" data-ep="choisir" data-g="${g}"${EP.occ ? ' disabled' : ''}>${txt}</button><input type="file" hidden data-ep-file="${g}" accept=".xls,.xlsx,.csv,.txt" aria-label="${txt}">${res(g)}${dos(g)}</div>`;
+  const vt = m.ventes, jV = vt ? epJours(vt.fin || vt.le) : null;
+  z.innerHTML = `<div class="epg">
+    ${carte('stock', 'Stock', m.stock_le ? `<b>${fnum(m.stock_n)}</b> produits. <span class="${jS > 7 ? 't-warn' : 'mut'}">Stock du ${fdate(m.stock_du, {day:'2-digit', month:'2-digit', year:'numeric'})} (${epAge(m.stock_du)})</span>` : '<span class="mut">Pas encore importé.</span>', 'Mettre à jour le stock')}
+    ${carte('nomen', 'Nomenclature', `<b>${fnum(m.nomen_n)}</b> noms proposés dans le cahier. <span class="mut">${m.nomen_du ? `Liste du ${fdate(m.nomen_du, {day:'2-digit', month:'2-digit', year:'numeric'})} (${epAge(m.nomen_du)})` : ''}</span>`, 'Mettre à jour la nomenclature')}</div>
+    <div class="card"><h3 style="margin-top:0">Seuils des étiquettes</h3>
+      <div class="row"><label style="flex:1 1 10rem">Surstock au-delà de (mois)<input id="epS" type="number" min="0.5" max="60" step="0.5" inputmode="decimal" value="${Number(m.s)}"></label>
+        <label style="flex:1 1 10rem">Sous-stock en dessous de (mois)<input id="epO" type="number" min="0" max="24" step="0.5" inputmode="decimal" value="${Number(m.o)}"></label>
+        <label style="flex:1 1 10rem">Quantité conseillée pour (mois)<input id="epT" type="number" min="0.5" max="24" step="0.5" inputmode="decimal" value="${Number(m.t)}"></label></div>
+      <div class="acts" style="margin-top:.6rem"><button data-ep="seuils">Enregistrer les seuils</button></div>
+      <p class="${!vt || jV > 100 ? 't-warn' : 'mut'}" style="margin:.8rem 0 0"><small>${vt ? `Les mois sont calculés avec vos ventes sur ${fnum(Number(vt.mois))} mois, jusqu’au ${fday(String(vt.fin || vt.le).slice(0, 10))}.${jV > 100 ? ' Elles datent : importez des ventes plus récentes dans Surstock.' : ''}` : 'Aucune vente importée : sans elles, on ne peut pas savoir ce qui est en surstock. Importez vos ventes dans Surstock.'}</small></p></div>
+    <p class="mut"><small>Les étiquettes « Surstock », « Sous-stock » et « Rupture » apparaissent dans les cahiers de commandes, pour vous seul.</small></p>`;
+  z.onclick = e => {const b = e.target.closest('[data-ep]'); if(b) epAction(b.dataset.ep, b.dataset.g)};
+  z.querySelectorAll('[data-ep-file]').forEach(f => f.onchange = () => {const x = f.files[0]; f.value = ''; if(x) epImporter(f.dataset.epFile, x, false)});
+  z.querySelectorAll('[data-ep-carte]').forEach(c => {
+    c.ondragover = e => {if([...(e.dataTransfer.types || [])].includes('Files')){e.preventDefault(); c.classList.add('drop')}}; c.ondragleave = e => {if(!c.contains(e.relatedTarget)) c.classList.remove('drop')};
+    c.ondrop = e => {e.preventDefault(); c.classList.remove('drop'); const x = e.dataTransfer.files[0]; if(x) epImporter(c.dataset.epCarte, x, false)}});
+}
+async function epAction(a, g){
+  if(a === 'choisir') return document.querySelector(`[data-ep-file="${g}"]`).click();
+  if(a === 'retirer') return epRetirer();
+  if(a === 'seuils'){
+    const n = id => $(id).value === '' ? NaN : Number($(id).value), s = n('#epS'), o = n('#epO'), t = n('#epT');
+    if(![s, o, t].every(Number.isFinite) || o > t || t > s || s > 60 || s < 0.5 || o < 0 || t < 0.5) return toast(EPERR.seuils_invalides);
+    const {data, error} = await db.rpc('easypharm_reglages', {p_sur:s, p_sous:o, p_vise:t}); if(error || !data || !data.ok) return toast(error ? 'Enregistrement impossible : ' + error.message : epErr(data && data.error));
+    try{localStorage.setItem('ph_sur2', JSON.stringify({...surPrefGet(), s, o, t}))}catch(_){}   // le volet Surstock repart des mêmes seuils
+    toast('Seuils enregistrés.'); await epCharger(true); return epDraw();
+  }
+  if(a === 'dossier'){
+    let h; try{h = await window.showDirectoryPicker({id:'dawacore-' + g, mode:'read'})}catch(e){if(e && e.name !== 'AbortError') toast('Ce dossier ne peut pas être ouvert. Créez-en un dans Documents.'); return}
+    const au = EP.auto[g === 'stock' ? 'nomen' : 'stock']; if(au && au.dossier && await h.isSameEntry(au.dossier)) return toast('Choisissez deux dossiers différents : un pour le stock, un pour la nomenclature.');
+    await epIdb('put', g, {dossier:h, vu:''}); await epDossiers(); epDraw(); toast('Envoi automatique activé.'); return epVeille();
+  }
+  if(a === 'accord'){const x = EP.auto[g]; try{x.ok = await x.dossier.requestPermission({mode:'read'}) === 'granted'}catch(_){} epDraw(); return epVeille()}
+  if(a === 'oublier'){await epIdb('delete', g); await epDossiers(); return epDraw()}
+}
+/* ----- Dossiers surveillés : un pour le stock, un pour la nomenclature (Chrome et Edge sur PC) ----- */
+function epIdb(op, cle, val){return new Promise(ok => {
+  try{
+    const o = indexedDB.open('dawacore-easypharm', 1); o.onupgradeneeded = () => o.result.createObjectStore('d'); o.onerror = () => ok(null);
+    o.onsuccess = () => {const b = o.result, t = b.transaction('d', op === 'get' ? 'readonly' : 'readwrite').objectStore('d'), q = op === 'put' ? t.put(val, cle) : op === 'delete' ? t.delete(cle) : t.get(cle); q.onsuccess = () => {ok(q.result || null); b.close()}; q.onerror = () => {ok(null); b.close()}};
+  }catch(_){ok(null)}
+})}
+async function epDossiers(){
+  EP.auto = {}; if(!window.showDirectoryPicker) return;
+  for(const g of ['stock', 'nomen']){const x = await epIdb('get', g); if(!x || !x.dossier) continue; let ok = false; try{ok = await x.dossier.queryPermission({mode:'read'}) === 'granted'}catch(_){} EP.auto[g] = {...x, ok}}
+}
+async function epVeille(){
+  if(!epOn() || !window.showDirectoryPicker || EP.occ || EP.veille || !$('#hov').hidden) return;
+  EP.veille = true;
+  try{
+    await epDossiers();
+    for(const g of ['stock', 'nomen']){
+      const a = EP.auto[g]; if(!a || !a.ok) continue;
+      let der = null;
+      try{for await(const h of a.dossier.values()){if(h.kind !== 'file' || !/\.(xls|xlsx|csv|txt)$/i.test(h.name) || h.name.startsWith('~$')) continue; const f = await h.getFile(); if(!der || f.lastModified > der.lastModified) der = f}}catch(_){continue}
+      if(!der || !der.size || Date.now() - der.lastModified < 5000) continue;   // encore en cours d'écriture : au prochain passage
+      const id = `${der.name}|${der.lastModified}|${der.size}`; if(a.vu === id) continue;
+      const x = await epImporter(g, der, true); if(x === 'plus_tard') continue;
+      await epIdb('put', g, {dossier:a.dossier, vu:id}); EP.auto[g].vu = id;
+    }
+  }finally{EP.veille = false}
+}
+function epVeilleStart(){clearInterval(EP.timer); EP.p = null; EP.meta = EP.map = null; EP.filtre = 'tous'; if(epOn() && window.showDirectoryPicker){EP.timer = setInterval(epVeille, 30000); setTimeout(epVeille, 6000)}}
 
 /* ---- Paie : calculatrice, profils et fiches de paie (étape 11) ---- */
 let PA = {ym:null, view:'list', members:[], fiches:[], hsAll:[], params:{}, bareme:[], entete:{}, edit:null, detail:null, mine:[], loaded:false, tok:0};
